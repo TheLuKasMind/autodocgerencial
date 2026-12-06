@@ -1,0 +1,66 @@
+/* frmBoletimCaixaLcto.css — complementa /gerencial/css/design-system.css (laranja, claro/escuro via variáveis) */
+.lc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.lc-side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 14px; }
+.lc-req { color: var(--danger); }
+.lc-opt { color: var(--text-muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.lc-page .section-card-footer { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* Campo de valor com prefixo */
+.lc-money { position: relative; }
+.lc-money span {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--text-muted); font-weight: 600; font-size: 14px; pointer-events: none;
+}
+.lc-money .form-control {
+    padding-left: 44px; font-size: 20px; font-weight: 700; height: 48px;
+    text-align: right; font-variant-numeric: tabular-nums;
+}
+
+/* Resumo */
+.lc-mov {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: var(--radius);
+    background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 16px;
+}
+.lc-mov > i {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--surface); color: var(--text-muted); font-size: 16px; flex-shrink: 0;
+}
+.lc-mov-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); font-weight: 600; }
+.lc-mov-valor { font-weight: 700; color: var(--text); }
+.lc-mov[data-tipo="ent"] { background: var(--success-soft, rgba(22,163,74,.1)); border-color: var(--success); }
+.lc-mov[data-tipo="ent"] > i { background: var(--success); color: #fff; }
+.lc-mov[data-tipo="ent"] .lc-mov-valor { color: var(--success); }
+.lc-mov[data-tipo="sai"] { background: var(--danger-soft, rgba(220,38,38,.1)); border-color: var(--danger); }
+.lc-mov[data-tipo="sai"] > i { background: var(--danger); color: #fff; }
+.lc-mov[data-tipo="sai"] .lc-mov-valor { color: var(--danger); }
+.lc-mov[data-tipo="aju"] { background: var(--accent-soft); border-color: var(--accent-border); }
+.lc-mov[data-tipo="aju"] > i { background: var(--accent); color: #fff; }
+
+.lc-total { text-align: center; padding: 6px 0 16px; border-bottom: 1px dashed var(--border); margin-bottom: 14px; }
+.lc-total-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); font-weight: 600; }
+.lc-total-valor { font-size: 30px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.lc-total-valor[data-tipo="ent"] { color: var(--success); }
+.lc-total-valor[data-tipo="sai"] { color: var(--danger); }
+.lc-total-valor[data-tipo="aju"] { color: var(--accent-dark); }
+
+.lc-dl { display: grid; grid-template-columns: 70px 1fr; gap: 8px 10px; margin: 0; font-size: 13px; }
+.lc-dl dt { color: var(--text-muted); font-weight: 500; }
+.lc-dl dd { margin: 0; color: var(--text); font-weight: 600; word-break: break-word; }
+
+.lc-dica {
+    display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted);
+    padding: 12px 14px; border-radius: var(--radius); background: var(--accent-soft); border: 1px solid var(--accent-border);
+}
+.lc-dica i { color: var(--accent); margin-top: 2px; }
+.lc-dica kbd {
+    font-family: inherit; font-size: 11px; padding: 1px 5px; border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+}
+
+@media (max-width: 1024px) {
+    .lc-grid { grid-template-columns: 1fr; }
+    .lc-side { position: static; }
+}
+
+#dataLcto { height: 48px; }

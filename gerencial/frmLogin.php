@@ -357,1953 +357,737 @@ if (isset($_GET['sucesso'])) {
 $valorUsuarioAdicional = $config['valor_usuario_adicional'];
 
 ?>
+<?php
+/* ── Cache-busting ── */
+/* Login: força o navegador a baixar CSS/imagens novos a cada abertura */
+$_dsv = time();
+header('Cache-Control: no-cache, must-revalidate');
+header('Pragma: no-cache');
+?>
 <!DOCTYPE html>
-<html lang="pt-BR">
-
+<html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Autodoc Gerencial</title>
-    <link rel="icon" href="img/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-    .contrato-texto {
-
-        max-height: 300px;
-        overflow-y: auto;
-
-        margin-top: 20px;
-        padding: 20px;
-
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-
-        background: #f8fafc;
-
-        line-height: 1.7;
-        white-space: pre-line;
-    }
-
-    .aceite-termos {
-
-        margin-top: 20px;
-    }
-
-    .aceite-termos label {
-
-        display: flex;
-        gap: 10px;
-        align-items: flex-start;
-
-        font-size: 14px;
-        font-weight: 600;
-
-        color: #334155;
-    }
-
-    #aceitarContrato {
-
-        width: 18px;
-        height: 18px;
-    }
-
-    .modal-recuperar {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, .55);
-        backdrop-filter: blur(6px);
-        z-index: 9999;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        animation: fadeIn .25s ease;
-    }
-
-    .modal-box {
-        width: 100%;
-        max-width: 420px;
-        background: white;
-        border-radius: 28px;
-        padding: 35px;
-        position: relative;
-        box-shadow:
-            0 30px 60px rgba(0, 0, 0, .20),
-            0 10px 25px rgba(0, 0, 0, .08);
-        animation: modalUp .25s ease;
-    }
-
-    .modal-close {
-        position: absolute;
-        top: 16px;
-        right: 16px;
-        width: 38px;
-        height: 38px;
-        border: none;
-        border-radius: 12px;
-        background: #f8fafc;
-        color: #64748b;
-        font-size: 18px;
-        cursor: pointer;
-        transition: .2s ease;
-    }
-
-    .modal-close:hover {
-        background: #fff7ed;
-        color: #ea580c;
-        transform: rotate(90deg);
-    }
-
-    .modal-icon {
-        width: 78px;
-        height: 78px;
-        border-radius: 22px;
-        background: linear-gradient(135deg, #fff7ed, #ffedd5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 34px;
-        margin: 0 auto 22px auto;
-        box-shadow:
-            inset 0 0 0 1px #fed7aa;
-    }
-
-    .modal-box h3 {
-        margin: 0;
-        text-align: center;
-        font-size: 28px;
-        font-weight: 800;
-        color: #111827;
-    }
-
-    .modal-text {
-        margin-top: 14px;
-        text-align: center;
-        color: #64748b;
-        line-height: 1.6;
-        font-size: 15px;
-    }
-
-    .modal-input-group {
-        margin-top: 28px;
-    }
-
-    .modal-input-group input {
-        width: 100%;
-        height: 60px;
-        border-radius: 18px;
-        border: 2px solid #e2e8f0;
-        padding: 0 18px;
-        font-size: 15px;
-        font-weight: 600;
-        outline: none;
-        transition: .25s ease;
-        background: #fff;
-    }
-
-    .modal-input-group input:focus {
-        border-color: #f97316;
-        box-shadow:
-            0 0 0 5px rgba(249, 115, 22, .12);
-    }
-
-    .msg-recuperar {
-        margin-top: 18px;
-        padding: 14px;
-        border-radius: 14px;
-        background: #f0fdf4;
-        color: #166534;
-        font-size: 14px;
-        line-height: 1.5;
-        display: none;
-        border: 1px solid #bbf7d0;
-    }
-
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-        }
-
-        to {
-            opacity: 1;
-        }
-    }
-
-    @keyframes modalUp {
-        from {
-            opacity: 0;
-            transform: translateY(25px) scale(.96);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-    }
-
-    * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-    }
-
-    body {
-        font-family: 'Inter', sans-serif;
-        background: #f4f6f8;
-    }
-
-    .login-wrapper {
-        display: flex;
-        width: 100%;
-        min-height: 100vh;
-    }
-
-    .login-info {
-        flex: 1.2;
-        background: linear-gradient(135deg, #f97316, #ea580c);
-        color: white;
-        padding: 80px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-    }
-
-    .login-info h1 {
-        font-size: 36px;
-        margin-bottom: 15px;
-    }
-
-    .login-info p {
-        font-size: 18px;
-        opacity: .9;
-    }
-
-    .login-form {
-        flex: 1;
-        background: white;
-        padding: 60px 80px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-    }
-
-    .login-form h2 {
-        font-size: 32px;
-        font-weight: 800;
-        color: #111827;
-        margin-bottom: 10px;
-        letter-spacing: -1px;
-        position: relative;
-    }
-
-    .login-form h2::after {
-        content: "";
-        width: 70px;
-        height: 4px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, #f97316, #ea580c);
-        display: block;
-        margin-top: 12px;
-    }
-
-    h3 {
-        margin-top: 25px;
-        margin-bottom: 10px;
-        color: #374151;
-    }
-
-    .form-group label {
-        display: block;
-        margin-bottom: 10px;
-        font-size: 13px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .8px;
-        color: #475569;
-    }
-
-    .form-group {
-        margin-bottom: 20px;
-    }
-
-    .form-group label {
-        display: block;
-        margin-bottom: 8px;
-        font-size: 13px;
-        font-weight: 600;
-        color: #475569;
-        letter-spacing: .3px;
-    }
-
-    .form-group input {
-        width: 100%;
-        height: 58px;
-        padding: 0 18px;
-        border-radius: 16px;
-        border: 2px solid #dbe3ec;
-        background: #ffffff;
-        font-size: 15px;
-        font-weight: 600;
-        color: #0f172a;
-        transition: .28s ease;
-        outline: none;
-        box-shadow:
-            0 4px 10px rgba(15, 23, 42, .04);
-    }
-
-    .form-group input::placeholder {
-        color: #94a3b8;
-        font-weight: 500;
-    }
-
-    .form-group input:hover {
-        border-color: #fb923c;
-        box-shadow:
-            0 8px 18px rgba(249, 115, 22, .10);
-    }
-
-    .form-group input:focus {
-        border-color: #f97316;
-        background: #fff;
-        transform: translateY(-1px);
-        box-shadow:
-            0 0 0 5px rgba(249, 115, 22, .14),
-            0 14px 30px rgba(249, 115, 22, .18);
-    }
-
-    .btn-login {
-        width: 100%;
-        padding: 13px 18px;
-        border: none;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #f97316, #ea580c);
-        color: white;
-        font-size: 15px;
-        font-weight: 700;
-        letter-spacing: .2px;
-        cursor: pointer;
-        transition: .25s ease;
-        box-shadow:
-            0 10px 20px rgba(249, 115, 22, .18),
-            0 4px 8px rgba(249, 115, 22, .10);
-        margin-top: 12px;
-    }
-
-    .btn-login:hover {
-        transform: translateY(-2px);
-        background: linear-gradient(135deg, #fb923c, #f97316);
-        box-shadow:
-            0 14px 28px rgba(249, 115, 22, .24),
-            0 8px 14px rgba(249, 115, 22, .16);
-    }
-
-    .btn-login:active {
-        transform: scale(.98);
-    }
-
-    .planos {
-        display: flex;
-        gap: 18px;
-        margin-top: 18px;
-    }
-
-    .plano {
-        flex: 1;
-        position: relative;
-        padding: 24px 20px;
-        border-radius: 22px;
-        background: white;
-        border: 2px solid #e5e7eb;
-        cursor: pointer;
-        text-align: center;
-        transition: .28s ease;
-        overflow: hidden;
-        box-shadow:
-            0 10px 25px rgba(15, 23, 42, .05);
-    }
-
-    .plano::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 5px;
-        background: transparent;
-        transition: .28s ease;
-    }
-
-    .plano input {
-        display: none;
-    }
-
-    .plano strong {
-        display: block;
-        font-size: 20px;
-        font-weight: 800;
-        color: #111827;
-        margin-bottom: 14px;
-    }
-
-    .plano .valor {
-        font-size: 34px;
-        font-weight: 900;
-        color: #ea580c;
-        line-height: 1;
-    }
-
-    .plano .valor small {
-        font-size: 15px;
-        font-weight: 600;
-        color: #64748b;
-    }
-
-    .plano .periodo {
-        display: inline-block;
-        margin-top: 18px;
-        padding: 8px 14px;
-        border-radius: 999px;
-        background: #fff7ed;
-        color: #ea580c;
-        font-size: 13px;
-        font-weight: 700;
-    }
-
-    .plano:hover {
-        transform: translateY(-6px);
-        border-color: #fdba74;
-        box-shadow:
-            0 20px 45px rgba(249, 115, 22, .16);
-    }
-
-    .plano.selected {
-        border-color: #f97316;
-        background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
-        box-shadow:
-            0 22px 50px rgba(249, 115, 22, .22);
-    }
-
-    .plano.selected::before {
-        background: linear-gradient(135deg, #f97316, #ea580c);
-    }
-
-    .plano.selected strong {
-        color: #c2410c;
-    }
-
-    .login-error {
-        background: #fee2e2;
-        color: #991b1b;
-        padding: 10px;
-        border-radius: 6px;
-        margin-top: 10px;
-    }
-
-    .box-msg {
-        background: #ecfeff;
-        border-left: 4px solid #06b6d4;
-        padding: 12px;
-        border-radius: 8px;
-        margin-top: 15px;
-        color: #0c4a6e;
-    }
-
-    .password-wrapper {
-        position: relative;
-        display: flex;
-        align-items: center;
-    }
-
-    .password-wrapper input {
-        width: 100%;
-        padding-right: 45px;
-    }
-
-    .toggle-password {
-        position: absolute;
-        right: 12px;
-        cursor: pointer;
-        color: #6b7280;
-        display: flex;
-        align-items: center;
-    }
-
-    .toggle-password:hover {
-        color: #f97316;
-    }
-
-    @media (max-width:900px) {
-        .login-wrapper {
-            flex-direction: column;
-        }
-
-        .login-info {
-            padding: 40px;
-            text-align: center;
-        }
-
-        .planos {
-            flex-direction: column;
-        }
-    }
-
-    .login-links {
-        margin-top: 18px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    .link-button {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 11px 14px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-        transition: .25s ease;
-        cursor: pointer;
-    }
-
-    .primary-link {
-        background: #fff7ed;
-        color: #ea580c;
-        border: 1px solid #fed7aa;
-    }
-
-    .primary-link:hover {
-        background: #ffedd5;
-        border-color: #fb923c;
-        transform: translateY(-1px);
-    }
-
-    .secondary-link {
-        background: white;
-        color: #64748b;
-        border: 1px solid #e2e8f0;
-    }
-
-    .secondary-link:hover {
-        background: #f8fafc;
-        color: #0f172a;
-        border-color: #cbd5e1;
-    }
-
-    .back-login-wrapper {
-        margin-top: 18px;
-    }
-
-    .back-login-btn {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 12px 16px;
-        border-radius: 10px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        color: #475569;
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-        transition: .25s ease;
-    }
-
-    .back-login-btn:hover {
-        background: #fff7ed;
-        border-color: #fdba74;
-        color: #ea580c;
-        transform: translateY(-1px);
-    }
-
-    .back-login-btn span {
-        font-size: 16px;
-    }
-
-    .login-form {
-        flex: 1;
-        background: white;
-        padding: 70px 90px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        position: relative;
-    }
-
-    .login-form::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 6px;
-        background: linear-gradient(135deg, #f97316, #ea580c);
-    }
-
-    .login-subtitle {
-        color: #64748b;
-        font-size: 15px;
-        line-height: 1.5;
-        margin-bottom: 35px;
-    }
-
-
-    /* Autofill Chrome/Edge/Opera */
-    input:-webkit-autofill,
-    input:-webkit-autofill:hover,
-    input:-webkit-autofill:focus,
-    textarea:-webkit-autofill,
-    select:-webkit-autofill {
-        -webkit-text-fill-color: #0f172a !important;
-        font-weight: 700 !important;
-        font-size: 15px !important;
-
-        transition: background-color 9999s ease-in-out 0s;
-
-        -webkit-box-shadow: 0 0 0px 1000px #ffffff inset !important;
-        box-shadow: 0 0 0px 1000px #ffffff inset !important;
-    }
-
-    .form-group select {
-        width: 100%;
-        height: 58px;
-        padding: 0 18px;
-        border-radius: 16px;
-        border: 2px solid #dbe3ec;
-        background: #ffffff;
-        font-size: 15px;
-        font-weight: 600;
-        color: #0f172a;
-        transition: .28s ease;
-        outline: none;
-        box-shadow: 0 4px 10px rgba(15, 23, 42, .04);
-        cursor: pointer;
-        appearance: none;
-        -webkit-appearance: none;
-        -moz-appearance: none;
-
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2364748b' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 18px center;
-        padding-right: 50px;
-    }
-
-    .form-group select:hover {
-        border-color: #fb923c;
-        box-shadow: 0 8px 18px rgba(249, 115, 22, .10);
-    }
-
-    .form-group select:focus {
-        border-color: #f97316;
-        background-color: #fff;
-        transform: translateY(-1px);
-        box-shadow:
-            0 0 0 5px rgba(249, 115, 22, .14),
-            0 14px 30px rgba(249, 115, 22, .18);
-    }
-
-    .valor-plano{
-        margin-top:20px;
-        text-align:center;
-        font-size:42px;
-        font-weight:900;
-        color:#f97316;
-        letter-spacing:-1px;
-    }
-
-    #imgQrCode{
-        width:250px;
-        display:block;
-        margin:25px auto;
-        padding:15px;
-        background:white;
-        border-radius:20px;
-        box-shadow:0 10px 25px rgba(0,0,0,.08);
-    }
-
-    .contador-box{
-        margin-top:10px;
-        text-align:center;
-        padding:15px;
-        border-radius:16px;
-        background:#fff7ed;
-        border:1px solid #fed7aa;
-    }
-
-    .contador-box div{
-        font-size:13px;
-        color:#78716c;
-        font-weight:600;
-    }
-
-    #contadorPix{
-        display:block;
-        margin-top:5px;
-        font-size:32px;
-        font-weight:800;
-        color:#ea580c;
-    }
-
-    .modal-aviso {
-        display: none;
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background: rgba(0, 0, 0, 0.65);
-        justify-content: center;
-        align-items: center;
-        z-index: 99999;
-    }
-
-    .modal-aviso-box {
-        background: #fff;
-        width: 380px;
-        max-width: 90%;
-        border-radius: 15px;
-        padding: 30px;
-        text-align: center;
-        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
-    }
-
-    .modal-aviso-box p {
-        font-size: 18px;
-        color: #444;
-        line-height: 1.5;
-        margin-bottom: 25px;
-    }
-
-    .modal-aviso-box button {
-        width: 100%;
-        padding: 18px;
-        border: none;
-        border-radius: 10px;
-        background: #f57c00;
-        color: white;
-        font-size: 22px;
-        font-weight: bold;
-        cursor: pointer;
-    }
-
-    .modal-aviso-box button:hover {
-        opacity: 0.95;
-    }
-
-    .modal-avisoPix {
-        margin-top: 15px;
-        font-size: 14px;
-        color: #666;
-        text-align: center;
-        line-height: 1.4;
-    }
-
-    .usuarios-info{
-        margin-bottom:15px;
-        color:#666;
-        font-size:15px;
-    }
-
-    .usuarios-box{
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        gap:15px;
-        margin-bottom:15px;
-    }
-
-    .usuarios-box button{
-        width:45px;
-        height:45px;
-        border:none;
-        border-radius:50%;
-        background:#f57c00;
-        color:white;
-        font-size:28px;
-        cursor:pointer;
-        font-weight:bold;
-        transition:0.2s;
-    }
-
-    .usuarios-box button:hover{
-        transform:scale(1.05);
-    }
-
-    .usuarios-box input{
-        width:80px;
-        height:50px;
-        text-align:center;
-        border:2px solid #f57c00;
-        border-radius:10px;
-        font-size:22px;
-        font-weight:bold;
-        background:#fff;
-    }
-
-    .usuarios-total{
-        text-align:center;
-        font-size:18px;
-        color:#333;
-    }
-
-    .usuarios-total span{
-        color:#f57c00;
-        font-weight:bold;
-    }
-
-    </style>
-
-<!-- Meta Pixel Code -->
-<script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '1632726005237722');
-// fbq('track', 'PageView');
-/* a 1a carga sem "#" e recarregada pelo window.onload, assim a visita conta uma vez so 
-* sem isso, cada visita que entra direto no login é contada duas vezes. */
-if (window.location.hash) { fbq('track', 'PageView'); }
-</script>
-<noscript><img height="1" width="1" style="display:none"
-src="https://www.facebook.com/tr?id=1632726005237722&ev=PageView&noscript=1"
-/></noscript>
-<!-- End Meta Pixel Code -->
-
+    <title>Autodoc Gerencial — Login</title>
+    <link rel="icon" type="image/png" href="img/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..900;1,14..32,300..900&display=swap" rel="stylesheet">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="/gerencial/css/design-system.css?v=<?= $_dsv ?>">
+    <script>(function(){var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t);})();</script>
+<style>
+/* ── Layout Login ── */
+html,body{min-height:100vh;}
+.login-wrap{
+    min-height:100vh;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+}
+.login-left{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    padding:60px 40px;
+    background:var(--surface);
+    border-right:1px solid var(--border);
+}
+.login-right{
+    background:linear-gradient(145deg, var(--accent) 0%, var(--accent-dark) 55%, #7c2d12 100%);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    padding:60px 40px;
+    color:#fff;
+    position:relative;
+    overflow:hidden;
+}
+.login-right::before{
+    content:'';position:absolute;top:-80px;right:-80px;
+    width:320px;height:320px;border-radius:50%;
+    background:rgba(255,255,255,.07);pointer-events:none;
+}
+.login-right::after{
+    content:'';position:absolute;bottom:-60px;left:-60px;
+    width:220px;height:220px;border-radius:50%;
+    background:rgba(255,255,255,.05);pointer-events:none;
+}
+.login-box{width:100%;max-width:400px;}
+.login-logo{max-width:160px;height:80px;object-fit:contain;border-radius:12px;background:var(--surface);padding:8px;margin-bottom:32px;display:block;}
+.login-title{font-size:26px;font-weight:800;color:var(--text);margin-bottom:6px;letter-spacing:-.5px;}
+.login-sub{font-size:14px;color:var(--text-muted);margin-bottom:32px;}
+.form-label-login{display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;}
+.input-icon{position:relative;}
+.input-icon i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--text-subtle);font-size:14px;}
+.input-icon .form-control{padding-left:38px;}
+.input-icon .toggle-pw{left:auto;right:13px;cursor:pointer;font-size:13px;}
+.btn-login{
+    width:100%;height:46px;margin-top:4px;
+    background:var(--accent);color:#fff;border:none;
+    border-radius:var(--radius);font-size:15px;font-weight:700;
+    cursor:pointer;transition:background .18s,transform .12s;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-login:hover{background:var(--accent-dark);transform:translateY(-1px);}
+.btn-login:active{transform:scale(.98);}
+.link-login{font-size:13px;color:var(--accent);text-decoration:none;font-weight:600;}
+.link-login:hover{text-decoration:underline;}
+.divider-or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--text-subtle);font-size:12px;}
+.divider-or::before,.divider-or::after{content:'';flex:1;height:1px;background:var(--border);}
+/* Feature list no painel direito */
+.login-feat-title{font-size:28px;font-weight:800;line-height:1.2;margin-bottom:16px;position:relative;z-index:1;}
+.login-feat-sub{font-size:15px;opacity:.85;margin-bottom:36px;position:relative;z-index:1;}
+.login-feat-list{list-style:none;position:relative;z-index:1;}
+.login-feat-list li{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:14px;border-bottom:1px solid rgba(255,255,255,.12);}
+.login-feat-list li:last-child{border-bottom:0;}
+.login-feat-list i{width:20px;text-align:center;font-size:16px;opacity:.9;}
+/* Tabs login/cadastro */
+.login-tabs{display:flex;border-radius:var(--radius);background:var(--surface-2);padding:3px;margin-bottom:28px;}
+.login-tab{flex:1;height:36px;border:none;border-radius:calc(var(--radius) - 2px);background:transparent;font-size:13px;font-weight:600;color:var(--text-muted);cursor:pointer;transition:.15s;}
+.login-tab.active{background:var(--accent);color:#fff;}
+/* Planos card seleção */
+.plano-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;}
+.plano-card{
+    padding:12px 14px;border:2px solid var(--border);border-radius:var(--radius);
+    cursor:pointer;transition:border-color .15s,background .15s;text-align:center;
+}
+.plano-card:hover{border-color:var(--accent);}
+.plano-card.selected{border-color:var(--accent);background:var(--accent-soft);}
+.plano-card input{display:none;}
+.plano-nome{font-size:13px;font-weight:700;color:var(--text);}
+.plano-valor{font-size:18px;font-weight:800;color:var(--accent);}
+.plano-periodo{font-size:11px;color:var(--text-muted);}
+/* QR Code modal */
+.qr-valor{font-size:34px;font-weight:900;color:var(--accent);text-align:center;margin:10px 0;}
+#imgQrCode{width:220px;display:block;margin:16px auto;padding:12px;background:#fff;border-radius:16px;box-shadow:var(--shadow);}
+.contador-pix{text-align:center;padding:10px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid var(--accent-border);margin-top:10px;}
+.contador-pix small{font-size:11px;color:var(--text-muted);}
+.contador-pix #contadorPix{display:block;font-size:28px;font-weight:800;color:var(--accent-dark);}
+/* ── Slider de prints (painel direito) ── */
+.lr-inner{width:100%;max-width:620px;position:relative;z-index:1;}
+.login-right .login-feat-title{font-size:30px;letter-spacing:-.5px;}
+.login-right .login-feat-sub{margin-bottom:26px;}
+.lr-frame{border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 30px 60px -12px rgba(67,20,7,.55),0 0 0 1px rgba(255,255,255,.25);transform:perspective(1600px) rotateY(-4deg) rotateX(2deg);transition:transform .6s ease;}
+.lr-slider:hover .lr-frame{transform:perspective(1600px) rotateY(0) rotateX(0);}
+.lr-frame-bar{height:30px;background:#f3f4f6;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid #e5e7eb;}
+.lr-frame-bar>span{width:10px;height:10px;border-radius:50%;background:#fca5a5;}
+.lr-frame-bar>span:nth-child(2){background:#fcd34d;}.lr-frame-bar>span:nth-child(3){background:#86efac;}
+.lr-url{margin-left:12px;flex:1;max-width:280px;height:18px;border-radius:6px;background:#fff;border:1px solid #e5e7eb;color:#6b7280;font-size:10px;display:flex;align-items:center;gap:6px;padding:0 8px;}
+.lr-url i{font-size:9px;color:#16a34a;}
+.lr-shots{position:relative;aspect-ratio:16/10;background:#eceff4;overflow:hidden;}
+.lr-shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top left;opacity:0;transform:scale(1.04);transition:opacity .8s ease,transform 6s ease;}
+.lr-shot.active{opacity:1;transform:scale(1);}
+.lr-captions{position:relative;min-height:64px;margin-top:22px;}
+.lr-caption{position:absolute;inset:0;display:flex;gap:14px;align-items:center;opacity:0;transform:translateY(8px);transition:opacity .5s ease,transform .5s ease;pointer-events:none;}
+.lr-caption.active{opacity:1;transform:none;}
+.lr-cap-icon{width:44px;height:44px;flex-shrink:0;border-radius:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.lr-cap-title{font-size:16px;font-weight:700;}
+.lr-cap-text{font-size:13.5px;opacity:.85;margin-top:2px;}
+.lr-nav{display:flex;align-items:center;gap:12px;margin-top:18px;}
+.lr-arrow{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;transition:background .15s;}
+.lr-arrow:hover{background:rgba(255,255,255,.25);}
+.lr-dots{display:flex;gap:6px;flex:1;}
+.lr-dot{flex:1;height:4px;border:0;padding:0;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden;cursor:pointer;}
+.lr-dot span{display:block;height:100%;width:0;background:#fff;border-radius:4px;}
+.lr-dot.done span{width:100%;}
+.lr-dot.active span{animation:lrProg var(--lr-dur,5.5s) linear forwards;}
+.lr-slider.paused .lr-dot.active span{animation-play-state:paused;}
+@keyframes lrProg{from{width:0}to{width:100%}}
+.lr-foot{display:flex;gap:18px;flex-wrap:wrap;margin-top:26px;padding-top:18px;border-top:1px solid rgba(255,255,255,.18);font-size:12.5px;opacity:.85;}
+.lr-foot i{margin-right:6px;}
+@media(max-width:1100px){.login-right .login-feat-title{font-size:24px;}.lr-frame{transform:none;}}
+@media(prefers-reduced-motion:reduce){.lr-shot,.lr-caption,.lr-frame{transition:none;}.lr-dot.active span{animation:none;width:100%;}}
+/* ── Rodapé da página (largura total) ── */
+.login-footer{background:#1c1917;color:#e7e5e4;border-top:4px solid var(--accent);}
+.lf-inner{max-width:1200px;margin:0 auto;padding:28px 40px;display:flex;gap:28px;align-items:center;justify-content:space-between;flex-wrap:wrap;}
+.lf-brand{display:flex;gap:14px;align-items:center;max-width:460px;}
+.lf-logo{width:52px;height:52px;object-fit:contain;border-radius:12px;background:#fff;padding:5px;flex-shrink:0;}
+.lf-name{font-size:16px;font-weight:800;color:#fff;}
+.lf-text{font-size:12.5px;color:#a8a29e;margin-top:3px;line-height:1.5;}
+.lf-contacts{display:flex;gap:10px;flex-wrap:wrap;}
+.lf-btn{display:flex;align-items:center;gap:10px;padding:9px 16px 9px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff;text-decoration:none;font-size:13px;font-weight:600;transition:background .15s,border-color .15s,transform .15s;}
+.lf-btn:hover{background:rgba(249,115,22,.15);border-color:var(--accent);transform:translateY(-1px);}
+.lf-btn i{width:34px;height:34px;border-radius:9px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:16px;}
+.lf-btn.lf-wa i{background:#22c55e;}
+.lf-btn small{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#a8a29e;}
+.lf-bottom{border-top:1px solid rgba(255,255,255,.08);text-align:center;padding:12px 20px;font-size:12px;color:#78716c;}
+.lf-float-wa{position:fixed;right:22px;bottom:22px;z-index:50;width:56px;height:56px;border-radius:50%;background:#22c55e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 10px 24px rgba(34,197,94,.45);transition:transform .15s;}
+.lf-float-wa:hover{transform:scale(1.08);}
+@media(max-width:768px){.lf-inner{padding:24px 20px;}.lf-contacts{width:100%;}.lf-btn{flex:1 1 100%;}}
+@media(max-width:768px){
+    .login-wrap{grid-template-columns:1fr;}
+    .login-right{display:none;}
+    .login-left{padding:40px 20px;}
+}
+</style>
 </head>
-
 <body>
 
-    <div class="login-wrapper">
+<div class="login-wrap">
 
-        <div class="login-info">
-            <div style="text-align: center;">
-                <!-- Logo -->
-                <a href="Inicial">
-                    <img src="img/logoo.png" alt="Autodoc Gerencial" style="width: 256px; 
-                        height: 256px; 
-                        object-fit: contain; 
-                        border-radius: 28px; 
-                        background: white; 
-                        padding: 20px; 
-                        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
-                        margin-bottom: 30px;
-                        transition: .25s ease;
-                        cursor: pointer;">
-                </a>
+    <!-- ══ Painel esquerdo: formulário ══ -->
+    <div class="login-left">
+        <div class="login-box">
 
-                <!-- Título -->
-                <h1 style="font-size: 37px; margin-bottom: 10px; color: white;">
-                    Autodoc Gerencial
-                </h1>
-
-                <!-- Subtítulo -->
-                <p style="font-size: 17.5px; opacity: 0.93; max-width: 390px; margin: 0 auto; line-height: 1.4;">
-                    Gestão simples, moderna e eficiente para despachantes e empresas automotivas.
-                </p>
-            </div>
-        </div>
-
-
-        <div class="login-form">
-
-            <?php if (!$modoCadastro): ?>
-
-            <h2>Acesso ao sistema</h2>
-
-            <p class="login-subtitle">
-                Entre com suas credenciais para acessar a plataforma.
-            </p>
-
-            <?php if ($EM_MANUTENCAO == 1): ?>
-            <div class="login-error" style="
-                    background:#fff7ed;
-                    color:#c2410c;
-                    border:1px solid #fdba74;
-                    font-weight:700;
-                ">
-                ⚠ Sistema em manutenção no momento. O acesso está temporariamente indisponível.
-            </div>
-            <?php endif; ?>
-
-            <form method="post">
-
-                <input type="hidden" name="id_Asaas" id="id_Asaas">
-
-                <div class="form-group">
-                    <label>E-mail</label>
-                    <input type="email" name="email" autocomplete="email" required>
-                </div>
-
-                <div class="form-group">
-                    <label>Senha</label>
-                    <div class="password-wrapper">
-                        <input type="password" name="senha" autocomplete="current-password" id="senhaLogin"
-                            id="senhaLogin" required>
-                        <span class="toggle-password" onclick="toggleSenha('senhaLogin', this)"></span>
-                    </div>
-                </div>
-                <div id="campoEmpresaAdmin" style="display:none;" class="form-group">
-                    <label>ID da Empresa</label>
-                    <input type="number" name="empresa_admin" placeholder="Informe o ID da empresa">
-                </div>
-
-                <?php if ($erro): ?>
-                <div class="login-error"><?= $erro ?></div>
-                <?php endif; ?>
-
-                <?php if ($sucesso): ?>
-                <div class="box-msg"><?= $sucesso ?></div>
-                <?php endif; ?>
-
-                <button type="submit" class="btn-login">Entrar</button>
-
-                <div class="login-links">
-
-                    <a href="?cadastro=1" class="link-button primary-link">
-                        Criar conta
-                    </a>
-
-                    <button type="button" class="link-button secondary-link" onclick="abrirRecuperar()" formnovalidate>
-                        Esqueceu sua senha?
-                    </button>
-
-                </div>
-
-                <div id="modalRecuperar" class="modal-recuperar">
-
-                    <div class="modal-box">
-
-                        <button type="button" class="modal-close" onclick="fecharRecuperar()">
-                            ✕
-                        </button>
-
-                        <div class="modal-icon">
-                            🔐
-                        </div>
-
-                        <h3>Recuperar senha</h3>
-
-                        <p class="modal-text">
-                            Informe seu e-mail para receber as instruções de redefinição de senha.
-                        </p>
-
-                        <div class="modal-input-group">
-                            <input type="email" id="emailRecuperar" name="emailRecuperar"
-                                placeholder="Digite seu e-mail">
-                        </div>
-
-                        <button type="button" onclick="enviarRecuperacao()" class="btn-login">
-                            Enviar recuperação
-                        </button>
-
-                        <div id="msgRecuperar" class="msg-recuperar"></div>
-
-                    </div>
-
-                </div>
-        </div>
-
-        </form>
-
-        <?php else: ?>
-
-        <h2>Criar Conta</h2>
-
-        <form method="post" id="formCadastro">
-
-            <h3>Dados da Empresa</h3>
-
-            <input type="hidden" name="id_Asaas" id="id_Asaas">
-
-            <div class="form-group">
-                <label>Nome da Empresa *</label>
-                <input name="empresaNome" required>
-            </div>
-
-            <div class="form-group">
-                <label>CNPJ / CPF</label>
-                <input name="documento" id="documento" maxlength="18" oninput="mascararDocumento(this)">
-            </div>
-
-            <div class="form-group">
-                <label>Telefone</label>
-                <!-- <input name="telefone"> -->
-                <input type="text" id="telefone" name="telefone" oninput="formatarTelefone(this)">
-            </div>
-
-            <div class="form-group">
-                <label>E-mail Empresa</label>
-                <input name="emailEmpresa">
-            </div>
-
-            <div class="form-group">
-                <label>UF</label>
-                <select name="ufEmpresa" id="Estado" required>
-                    <option value="">Selecione a UF</option>
-                    <option value="AC">AC - Acre</option>
-                    <option value="AL">AL - Alagoas</option>
-                    <option value="AP">AP - Amapá</option>
-                    <option value="AM">AM - Amazonas</option>
-                    <option value="BA">BA - Bahia</option>
-                    <option value="CE">CE - Ceará</option>
-                    <option value="DF">DF - Distrito Federal</option>
-                    <option value="ES">ES - Espírito Santo</option>
-                    <option value="GO">GO - Goiás</option>
-                    <option value="MA">MA - Maranhão</option>
-                    <option value="MT">MT - Mato Grosso</option>
-                    <option value="MS">MS - Mato Grosso do Sul</option>
-                    <option value="MG">MG - Minas Gerais</option>
-                    <option value="PA">PA - Pará</option>
-                    <option value="PB">PB - Paraíba</option>
-                    <option value="PR">PR - Paraná</option>
-                    <option value="PE">PE - Pernambuco</option>
-                    <option value="PI">PI - Piauí</option>
-                    <option value="RJ">RJ - Rio de Janeiro</option>
-                    <option value="RN">RN - Rio Grande do Norte</option>
-                    <option value="RS">RS - Rio Grande do Sul</option>
-                    <option value="RO">RO - Rondônia</option>
-                    <option value="RR">RR - Roraima</option>
-                    <option value="SC">SC - Santa Catarina</option>
-                    <option value="SP">SP - São Paulo</option>
-                    <option value="SE">SE - Sergipe</option>
-                    <option value="TO">TO - Tocantins</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label>Cidade</label>
-                <input name="cidadeEmpresa" required>
-            </div>
-
-            <h3>Plano</h3>
-
-            <div class="planos">
-
-                <?php foreach ($listaPlanos as $i => $pl): ?>
-
-                <label class="plano <?= $i == 0 ? 'selected' : '' ?>">
-                    <input type="radio" name="plano" value="<?= $pl['id'] ?>" <?= $i == 0 ? 'checked' : '' ?>>
-                    <strong><?= $pl['Nome'] ?></strong>
-                    <div class="valor">
-                        R$ <?= number_format($pl['Valor'],2,',','.') ?>
-                    </div>
-                    <div class="periodo">
-                        <?= $pl['Periodo'] ?>
-                    </div>
-                </label>
-
-                <?php endforeach; ?>
-
-            </div>
-
-            <h3>Usuários</h3>
-            <p class="usuarios-info">
-                Cada usuário adicional custa
-                <strong>
-                    R$ <?= number_format($valorUsuarioAdicional, 2, ',', '.') ?>
-                </strong>.
-            </p>
-            <div class="usuarios-box">
-                <button type="button" onclick="alterarUsuarios(-1)">−</button>
-                <input type="text" id="totalUsuarios" name="totalUsuarios" value="1" readonly>
-                <button type="button" onclick="alterarUsuarios(1)">+</button>
-            </div>
-
-            <p class="usuarios-total">
-                Valor adicional: <span id="valorUsuarios">R$ 0,00</span>
-            </p>
-
-            <h3>Usuário Administrador</h3>
-
-            <div class="form-group">
-                <label>Nome *</label>
-                <input name="nome" required>
-            </div>
-
-            <div class="form-group">
-                <label>E-mail *</label>
-                <input type="email" name="email" required>
-            </div>
-
-            <div class="form-group">
-                <label>Senha *</label>
-                <div class="password-wrapper">
-                    <input type="password" name="senha" id="senhaCadastro" required>
-                    <span class="toggle-password" onclick="toggleSenha('senhaCadastro', this)"></span>
-                </div>
-            </div>
+            <img src="img/logoo.png?v=<?= $_dsv ?>" class="login-logo" alt="AutoDoc Gerencial">
 
             <?php if ($erro): ?>
-            <div class="login-error"><?= $erro ?></div>
+            <div class="alert alert-danger mb-4">
+                <i class="fa-solid fa-circle-xmark"></i> <?= htmlspecialchars($erro) ?>
+            </div>
+            <?php endif; ?>
+            <?php if ($sucesso): ?>
+            <div class="alert alert-success mb-4">
+                <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars($sucesso) ?>
+            </div>
             <?php endif; ?>
 
-            <!-- <button class="btn-login">Cadastrar</button> -->
-            <button type="button" class="btn-login" onclick="abrirModalContrato()">
-                Cadastrar
-            </button>
-
-            <div class="back-login-wrapper">
-                <a href="Login" class="back-login-btn">
-                    <span>←</span>
-                    Voltar para login
-                </a>
+            <!-- Tabs login / cadastro -->
+            <div class="login-tabs">
+                <button type="button" class="login-tab <?= !$modoCadastro ? 'active' : '' ?>"
+                        onclick="trocarAba(false)">
+                    <i class="fa-solid fa-right-to-bracket"></i> Entrar
+                </button>
+                <button type="button" class="login-tab <?= $modoCadastro ? 'active' : '' ?>"
+                        onclick="trocarAba(true)">
+                    <i class="fa-solid fa-building"></i> Cadastrar empresa
+                </button>
             </div>
 
-        </form>
+            <!-- ══ FORMULÁRIO LOGIN ══ -->
+            <div id="painel-login" <?= $modoCadastro ? 'style="display:none"' : '' ?>>
+                <div class="login-title">Bem-vindo de volta!</div>
+                <div class="login-sub">Acesse seu painel gerencial</div>
 
-        <?php endif; ?>
+                <form method="POST" action="?">
+                    <div class="form-group">
+                        <label class="form-label-login">E-mail</label>
+                        <div class="input-icon">
+                            <i class="fa-regular fa-envelope"></i>
+                            <input type="email" name="email" class="form-control"
+                                   placeholder="seuemail@empresa.com"
+                                   value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
+                                   autocomplete="email" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label-login">Senha</label>
+                        <div class="input-icon">
+                            <i class="fa-solid fa-lock"></i>
+                            <input type="password" name="senha" id="senhaLogin" class="form-control"
+                                   placeholder="••••••••" autocomplete="current-password" required>
+                            <i class="fa-regular fa-eye toggle-pw" onclick="toggleSenha('senhaLogin',this)"></i>
+                        </div>
+                    </div>
 
+                    <div style="text-align:right;margin-bottom:20px;">
+                        <a href="#" class="link-login" onclick="abrirRecuperar(event)">Esqueceu a senha?</a>
+                    </div>
+
+                    <button type="submit" class="btn-login">
+                        <i class="fa-solid fa-right-to-bracket"></i> Entrar no sistema
+                    </button>
+                </form>
+
+                <div class="divider-or">ou</div>
+
+                <div style="text-align:center;font-size:13px;color:var(--text-muted);">
+                    Ainda não tem conta?
+                    <a href="#" class="link-login" onclick="trocarAba(true)">Cadastre sua empresa</a>
+                </div>
+            </div><!-- /painel-login -->
+
+            <!-- ══ FORMULÁRIO CADASTRO ══ -->
+            <div id="painel-cadastro" <?= !$modoCadastro ? 'style="display:none"' : '' ?>>
+                <div class="login-title">Cadastrar empresa</div>
+                <div class="login-sub">Preencha os dados para criar sua conta</div>
+
+                <form method="POST" action="?cadastro" id="formCadastro">
+
+                    <div class="form-group">
+                        <label class="form-label-login">Nome da empresa *</label>
+                        <div class="input-icon">
+                            <i class="fa-solid fa-building"></i>
+                            <input type="text" name="empresaNome" class="form-control"
+                                   placeholder="Despachante Silva Ltda"
+                                   value="<?= htmlspecialchars($_POST['empresaNome'] ?? '') ?>" required>
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="form-group">
+                            <label class="form-label-login">CNPJ / CPF</label>
+                            <input type="text" name="documento" class="form-control"
+                                   placeholder="00.000.000/0001-00"
+                                   value="<?= htmlspecialchars($_POST['documento'] ?? '') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label-login">Telefone</label>
+                            <input type="text" name="telefone" class="form-control"
+                                   placeholder="(11) 99999-9999"
+                                   value="<?= htmlspecialchars($_POST['telefone'] ?? '') ?>">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label-login">E-mail da empresa *</label>
+                        <div class="input-icon">
+                            <i class="fa-regular fa-envelope"></i>
+                            <input type="email" name="emailEmpresa" class="form-control"
+                                   placeholder="contato@empresa.com"
+                                   value="<?= htmlspecialchars($_POST['emailEmpresa'] ?? '') ?>" required>
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="form-group">
+                            <label class="form-label-login">UF</label>
+                            <input type="text" name="ufNome" class="form-control" maxlength="2"
+                                   placeholder="SP"
+                                   value="<?= htmlspecialchars($_POST['ufNome'] ?? '') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label-login">Cidade</label>
+                            <input type="text" name="cidadeNome" class="form-control"
+                                   placeholder="São Paulo"
+                                   value="<?= htmlspecialchars($_POST['cidadeNome'] ?? '') ?>">
+                        </div>
+                    </div>
+
+                    <hr class="divider">
+
+                    <div class="form-group">
+                        <label class="form-label-login">Seu nome (responsável) *</label>
+                        <div class="input-icon">
+                            <i class="fa-solid fa-user"></i>
+                            <input type="text" name="nome" class="form-control"
+                                   placeholder="João Silva"
+                                   value="<?= htmlspecialchars($_POST['nome'] ?? '') ?>" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label-login">E-mail de acesso *</label>
+                        <div class="input-icon">
+                            <i class="fa-regular fa-envelope"></i>
+                            <input type="email" name="email" class="form-control"
+                                   placeholder="joao@empresa.com"
+                                   value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label-login">Senha *</label>
+                        <div class="input-icon">
+                            <i class="fa-solid fa-lock"></i>
+                            <input type="password" name="senha" id="senhaCadastro" class="form-control"
+                                   placeholder="Mínimo 6 caracteres" required>
+                            <i class="fa-regular fa-eye toggle-pw" onclick="toggleSenha('senhaCadastro',this)"></i>
+                        </div>
+                    </div>
+
+                    <hr class="divider">
+
+                    <!-- Planos -->
+                    <?php if (!empty($listaPlanos)): ?>
+                    <div class="form-group">
+                        <label class="form-label-login">Plano *</label>
+                        <div class="plano-grid">
+                            <?php foreach ($listaPlanos as $pl): ?>
+                            <label class="plano-card" onclick="selecionarPlano(this, <?= $pl['id'] ?>)">
+                                <input type="radio" name="plano" value="<?= $pl['id'] ?>">
+                                <div class="plano-nome"><?= htmlspecialchars($pl['Nome']) ?></div>
+                                <div class="plano-valor">R$ <?= number_format($pl['Valor'],2,',','.') ?></div>
+                                <div class="plano-periodo"><?= htmlspecialchars($pl['Periodo'] ?? 'mês') ?></div>
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
+                    <div class="form-group">
+                        <label class="form-label-login">Nº de usuários</label>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <input type="number" name="totalUsuarios" id="totalUsuarios"
+                                   class="form-control" min="1" value="1" style="max-width:100px;"
+                                   oninput="calcularValorTotal()">
+                            <span style="font-size:12px;color:var(--text-muted);">
+                                +R$ <?= number_format($valorUsuarioAdicional,2,',','.') ?>/usuário adicional
+                            </span>
+                        </div>
+                    </div>
+
+                    <input type="hidden" name="id_Asaas" id="id_Asaas_cad">
+
+                    <!-- Contrato -->
+                    <div style="margin-bottom:16px;">
+                        <label class="form-check" style="font-size:12px;color:var(--text-muted);cursor:pointer;">
+                            <input type="checkbox" id="aceitarContrato" required
+                                   style="width:16px;height:16px;accent-color:var(--primary);">
+                            Li e aceito os
+                            <a href="#" class="link-login" onclick="abrirContrato(event)">
+                                Termos de Uso e Contrato de Licenciamento
+                            </a>
+                        </label>
+                    </div>
+
+                    <button type="button" class="btn-login" onclick="iniciarPagamento()">
+                        <i class="fa-solid fa-qrcode"></i> Continuar — Pagar via PIX
+                    </button>
+
+                    <!-- Botão submit oculto (ativado após pagamento) -->
+                    <button type="submit" id="btnSubmitCadastro" style="display:none;">Enviar</button>
+
+                </form>
+
+                <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted);">
+                    Já tem conta?
+                    <a href="#" class="link-login" onclick="trocarAba(false)">Entrar</a>
+                </div>
+            </div><!-- /painel-cadastro -->
+
+        </div><!-- /login-box -->
+    </div><!-- /login-left -->
+
+    <!-- ══ Painel direito: marketing ══ -->
+    <div class="login-right">
+        <div class="lr-inner">
+            <div class="login-feat-title">ERP completo para<br>despachantes profissionais</div>
+            <div class="login-feat-sub">Pedidos, multas, financeiro e clientes em um único painel, de qualquer dispositivo.</div>
+
+            <div class="lr-slider" id="lrSlider" aria-roledescription="carrossel">
+                <div class="lr-frame">
+                    <div class="lr-frame-bar"><span></span><span></span><span></span><div class="lr-url"><i class="fa-solid fa-lock"></i> autodocoficial.com/gerencial</div></div>
+                    <div class="lr-shots">
+<?php
+$slides = [
+    ['home',       'fa-gauge-high',      'Painel inicial',        'Metas, faturamento e contas a receber logo ao entrar.'],
+    ['pedidos',    'fa-cart-shopping',   'Pedidos e vendas',      'Filtros completos, status de pagamento e lucro por pedido.'],
+    ['multas',     'fa-car-burst',       'Controle de multas',    'Prazos de defesa, autossuspensivas e alertas por veículo.'],
+    ['financeiro', 'fa-chart-line',      'Financeiro geral',      'Entradas, saídas e saldo do caixa em tempo real.'],
+    ['relatorios', 'fa-chart-pie',       'Relatórios',            'Faturamento, metas, lucro e despesas com exportação em PDF.'],
+    ['crm',        'fa-whatsapp',        'CRM e disparos',        'Mensagens em massa por WhatsApp e e-mail com modelos.'],
+];
+foreach ($slides as $i => $sl): ?>
+                        <img src="/gerencial/img/slides/<?= $sl[0] ?>.webp?v=<?= $_dsv ?>" alt="<?= htmlspecialchars($sl[2]) ?>" class="lr-shot<?= $i === 0 ? ' active' : '' ?>" <?= $i === 0 ? '' : 'loading="lazy"' ?> width="1200" height="750">
+<?php endforeach; ?>
+                    </div>
+                </div>
+
+                <div class="lr-captions">
+<?php foreach ($slides as $i => $sl): ?>
+                    <div class="lr-caption<?= $i === 0 ? ' active' : '' ?>">
+                        <div class="lr-cap-icon"><i class="<?= $sl[1] === 'fa-whatsapp' ? 'fa-brands' : 'fa-solid' ?> <?= $sl[1] ?>"></i></div>
+                        <div><div class="lr-cap-title"><?= $sl[2] ?></div><div class="lr-cap-text"><?= $sl[3] ?></div></div>
+                    </div>
+<?php endforeach; ?>
+                </div>
+
+                <div class="lr-nav">
+                    <button type="button" class="lr-arrow" data-dir="-1" aria-label="Anterior"><i class="fa-solid fa-chevron-left"></i></button>
+                    <div class="lr-dots">
+<?php foreach ($slides as $i => $sl): ?>
+                        <button type="button" class="lr-dot<?= $i === 0 ? ' active' : '' ?>" data-i="<?= $i ?>" aria-label="<?= htmlspecialchars($sl[2]) ?>"><span></span></button>
+<?php endforeach; ?>
+                    </div>
+                    <button type="button" class="lr-arrow" data-dir="1" aria-label="Próximo"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+            </div>
+
+            <div class="lr-foot">
+                <span><i class="fa-solid fa-shield-halved"></i> Dados protegidos</span>
+                <span><i class="fa-solid fa-users"></i> Multiusuário</span>
+                <span><i class="fa-solid fa-moon"></i> Modo noturno</span>
+            </div>
+            </div>
+        </div>
+    </div><!-- /login-right -->
+
+</div><!-- /login-wrap -->
+<footer class="login-footer">
+    <div class="lf-inner">
+        <div class="lf-brand">
+            <img src="img/logoo.png?v=<?= $_dsv ?>" alt="AutoDoc" class="lf-logo">
+            <div>
+                <div class="lf-name">AutoDoc Gerencial</div>
+                <div class="lf-text">Sistema de gestão para despachantes de veículos — pedidos, multas, financeiro e clientes em um só lugar.</div>
+            </div>
+        </div>
+        <div class="lf-contacts">
+            <a class="lf-btn lf-wa" href="https://wa.me/5551995392177?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20o%20AutoDoc%20Gerencial." target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i><span><small>WhatsApp</small>(51) 99539-2177</span></a>
+            <a class="lf-btn" href="mailto:autodocva@gmail.com"><i class="fa-regular fa-envelope"></i><span><small>E-mail</small>autodocva@gmail.com</span></a>
+            <a class="lf-btn" href="https://autodocoficial.com" target="_blank" rel="noopener"><i class="fa-solid fa-globe"></i><span><small>Site</small>autodocoficial.com</span></a>
+        </div>
     </div>
+    <div class="lf-bottom">&copy; <?= date('Y') ?> AutoDoc Gerencial. Todos os direitos reservados.</div>
+</footer>
+<a class="lf-float-wa" href="https://wa.me/5551995392177?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20o%20AutoDoc%20Gerencial." target="_blank" rel="noopener" aria-label="Falar no WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+<script>
+/* Slider de prints do painel direito */
+(function(){
+    var root=document.getElementById('lrSlider'); if(!root) return;
+    var shots=root.querySelectorAll('.lr-shot'), caps=root.querySelectorAll('.lr-caption'), dots=root.querySelectorAll('.lr-dot');
+    var i=0, n=shots.length, dur=3000, t=null, paused=false;
+    root.style.setProperty('--lr-dur', dur+'ms');
+    function go(k){
+        i=(k+n)%n;
+        [shots,caps].forEach(function(list){ list.forEach(function(el,j){ el.classList.toggle('active', j===i); }); });
+        dots.forEach(function(d,j){ d.classList.remove('active'); d.classList.toggle('done', j<i); void d.offsetWidth; });
+        dots[i].classList.add('active');
+        schedule();
+    }
+    function schedule(){ clearTimeout(t); if(!paused) t=setTimeout(function(){ go(i+1); }, dur); }
+    dots.forEach(function(d){ d.addEventListener('click', function(){ go(+d.getAttribute('data-i')); }); });
+    root.querySelectorAll('.lr-arrow').forEach(function(b){ b.addEventListener('click', function(){ go(i + +b.getAttribute('data-dir')); }); });
+    document.addEventListener('visibilitychange', function(){ if(document.hidden) clearTimeout(t); else schedule(); });
+    shots.forEach(function(im){ if(im.loading==='lazy'){ var pre=new Image(); pre.src=im.src; } });
+    schedule();
+})();
+</script>
+
+
+<!-- ══ Modal PIX ══ -->
+<div id="modalPix" class="modal-backdrop" onclick="if(event.target===this)fecharPix()">
+    <div class="modal-box" style="max-width:420px;" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="fecharPix()"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-header">
+            <div class="modal-icon"><i class="fa-solid fa-qrcode"></i></div>
+            <div>
+                <div class="modal-title">Pagar via PIX</div>
+                <div class="modal-subtitle">Escaneie para ativar sua conta</div>
+            </div>
+        </div>
+        <div class="qr-valor" id="qrValor">R$ 0,00</div>
+        <img id="imgQrCode">
+        <div class="contador-pix">
+            <small>⏳ Tempo restante</small>
+            <span id="contadorPix">02:00</span>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:12px;">
+            Após o pagamento, sua conta será ativada automaticamente.
+        </p>
     </div>
+</div>
 
-    <script>
+<!-- ══ Modal Contrato ══ -->
+<div id="modalContrato" class="modal-backdrop" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="modal-box modal-lg" style="max-height:80vh;overflow-y:auto;" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="document.getElementById('modalContrato').classList.remove('show')">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="modal-title" style="margin-bottom:16px;">Contrato de Licenciamento</div>
+        <div style="font-size:13px;line-height:1.7;color:var(--text-muted);">
+            <?= nl2br(htmlspecialchars($contratoLicenciamento)) ?>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-accent" onclick="aceitarContrato()">
+                <i class="fa-solid fa-check"></i> Aceitar e fechar
+            </button>
+        </div>
+    </div>
+</div>
 
-    let intervaloPagamento = null;
-    let contadorPagamento = null;
-    let segundosPagamento = 120;
-    let idCobrancaPix = null;
-    let estaCadastrandoEmpresa = false;
-    let valorCobrancaPix = null;
-    let pagamentoConfirmado = false;
+<script>
+var listaPlanos    = <?= json_encode($listaPlanos) ?>;
+var valUsuAdicional = <?= (float)$valorUsuarioAdicional ?>;
+var planoSelecionado = null;
+var idCobrancaPix   = null;
+var intervPag       = null;
+var intervContador  = null;
+var seg             = 120;
 
-    // converte o valor do Asaas em numero pra poder armazenar e comparar
-    function valorParaNumero(valor) {
-        if (valor === null || valor === undefined) return null;
-        if (typeof valor === "number") return valor;
-        let limpo = String(valor).replace(/[^\d,.-]/g, "");
-        if (limpo.indexOf(",") > -1) {
-            limpo = limpo.replace(/\./g, "").replace(",", ".");
-        }
-        let n = parseFloat(limpo);
-        return isNaN(n) ? null : n;
-    }
-
-    function parametrosValor(valorBruto) {
-        let dados = { currency: "BRL" };
-        let valor = valorParaNumero(valorBruto);
-        if (valor !== null) { dados.value = valor; }
-        return dados;
-    }
-
-    function mostrarPagamentoConfirmado() {
-        let modal = document.getElementById("modalPix");
-        modal.querySelector(".modal-box").innerHTML =
-            '<div class="modal-icon" style="background:#dcfce7;color:#16a34a;box-shadow:inset 0 0 0 1px #86efac;">&#10003;</div>' +
-            '<h3>Pagamento confirmado</h3>' +
-            '<p class="modal-text">Estamos liberando seu acesso...</p>';
-        modal.style.display = "flex";
-    }    
-
-    window.onclick = function(event) {
-        let modal = document.getElementById("modalRecuperar");
-        if (event.target == modal) {
-            modal.style.display = "none";
-        }
-    }
-
-    const VALOR_USUARIO_ADICIONAL = <?= $valorUsuarioAdicional ?>;
-    let totalUsuariosAdicionais = 1;
-
-    function alterarUsuarios(valor) {
-        if (valor < 0 && totalUsuariosAdicionais <= 1) {
-            return;
-        }
-        if (valor > 0 && totalUsuariosAdicionais >= 30) {
-            return;
-        }
-        totalUsuariosAdicionais += valor;
-        document.getElementById("totalUsuarios").value = totalUsuariosAdicionais;
-        const valorTotal = (totalUsuariosAdicionais - 1) * VALOR_USUARIO_ADICIONAL;
-        document.getElementById("valorUsuarios").innerText =
-            valorTotal.toLocaleString("pt-BR", {
-                style: "currency",
-                currency: "BRL"
-            });
-    }
-
-    function mostrarAviso(mensagem) {
-        document.getElementById("mensagemAviso").innerText = mensagem;
-        document.getElementById("modalAviso").style.display = "flex";
-    }
-
-    function fecharModalAviso() {
-        document.getElementById("modalAviso").style.display = "none";
-    }
-
-    function validarEmail(email) {
-        const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        return regex.test(email);
-    }
-
-    function validarCPF(cpf) {
-        cpf = cpf.replace(/\D/g, '');
-        if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) {
-            return false;
-        }
-        let soma = 0;
-        for (let i = 0; i < 9; i++) {
-            soma += parseInt(cpf.charAt(i)) * (10 - i);
-        }
-        let resto = (soma * 10) % 11;
-        if (resto === 10) resto = 0;
-        if (resto !== parseInt(cpf.charAt(9))) {
-            return false;
-        }
-        soma = 0;
-        for (let i = 0; i < 10; i++) {
-            soma += parseInt(cpf.charAt(i)) * (11 - i);
-        }
-        resto = (soma * 10) % 11;
-        if (resto === 10) resto = 0;
-        return resto === parseInt(cpf.charAt(10));
-    }
-
-    function validarCNPJ(cnpj) {
-        cnpj = cnpj.replace(/\D/g, '');
-        if (cnpj.length !== 14 || /^(\d)\1+$/.test(cnpj)) {
-            return false;
-        }
-        let tamanho = cnpj.length - 2;
-        let numeros = cnpj.substring(0, tamanho);
-        let digitos = cnpj.substring(tamanho);
-        let soma = 0;
-        let pos = tamanho - 7;
-
-        for (let i = tamanho; i >= 1; i--) {
-            soma += numeros.charAt(tamanho - i) * pos--;
-            if (pos < 2) pos = 9;
-        }
-        let resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
-        if (resultado != digitos.charAt(0)) {
-            return false;
-        }
-        tamanho++;
-        numeros = cnpj.substring(0, tamanho);
-        soma = 0;
-        pos = tamanho - 7;
-        for (let i = tamanho; i >= 1; i--) {
-            soma += numeros.charAt(tamanho - i) * pos--;
-            if (pos < 2) pos = 9;
-        }
-        resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
-        return resultado == digitos.charAt(1);
-    }
-
-    function validarDocumento(documento) {
-        const numeros = documento.replace(/\D/g, '');
-        if (numeros.length === 11) {
-            return validarCPF(numeros);
-        }
-        if (numeros.length === 14) {
-            return validarCNPJ(numeros);
-        }
-        return false;
-    }
-
-    function validarCamposCadastro() {
-
-        const camposObrigatorios = [
-            { name: "empresaNome", descricao: "Nome da Empresa" },
-            { name: "documento", descricao: "CNPJ / CPF" },
-            { name: "telefone", descricao: "Telefone" },
-            { name: "emailEmpresa", descricao: "E-mail da Empresa" },
-            { name: "ufEmpresa", descricao: "UF" },
-            { name: "cidadeEmpresa", descricao: "Cidade" },
-            { name: "nome", descricao: "Nome do Usuário Administrador" },
-            { name: "email", descricao: "E-mail do Usuário Administrador" },
-            { name: "senha", descricao: "Senha" }
-        ];
-
-        for (const campo of camposObrigatorios) {
-            const elemento = document.querySelector(`[name="${campo.name}"]`);
-            if (!elemento || elemento.value.trim() === "") {
-                mostrarAviso(`Por favor, informe o campo "${campo.descricao}".`);
-                if (elemento) {
-                    elemento.focus();
-                }
-                return false;
-            }
-        }
-
-         // Validação do CPF/CNPJ
-        const documento = document.querySelector('[name="documento"]').value;
-
-        if (!validarDocumento(documento)) {
-            mostrarAviso("Informe um CPF ou CNPJ válido.");
-            return false;
-        }
-
-        // Validação do e-mail da empresa
-        const emailEmpresa = document.querySelector('[name="emailEmpresa"]').value;
-
-        if (!validarEmail(emailEmpresa)) {
-            mostrarAviso("Informe um e-mail válido para a empresa.");
-            return false;
-        }
-
-        // Validação do e-mail do administrador
-        const emailUsuario = document.querySelector('[name="email"]').value;
-
-        if (!validarEmail(emailUsuario)) {
-            mostrarAviso("Informe um e-mail válido para o usuário administrador.");
-            return false;
-        }
-
-        // Verifica se um plano foi selecionado
-        const planoSelecionado = document.querySelector('input[name="plano"]:checked');
-
-        if (!planoSelecionado) {
-            mostrarAviso("Selecione um plano.");
-            return false;
-        }
-
-        return true;
-    }
-
-
-    document.querySelectorAll('.plano').forEach(p => {
-        p.addEventListener('click', () => {
-            document.querySelectorAll('.plano').forEach(x => x.classList.remove('selected'));
-            p.classList.add('selected');
-            p.querySelector('input').checked = true;
-        });
+/* ── Tabs ── */
+function trocarAba(cadastro) {
+    document.getElementById('painel-login').style.display    = cadastro ? 'none' : 'block';
+    document.getElementById('painel-cadastro').style.display = cadastro ? 'block' : 'none';
+    document.querySelectorAll('.login-tab').forEach(function(t,i){
+        t.classList.toggle('active', cadastro ? i===1 : i===0);
     });
-
-    function mascararDocumento(campo) {
-        let valor = campo.value.replace(/\D/g, '');
-
-        if (valor.length <= 11) {
-            // CPF: 000.000.000-00
-            valor = valor.replace(/(\d{3})(\d)/, "$1.$2");
-            valor = valor.replace(/(\d{3})(\d)/, "$1.$2");
-            valor = valor.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-        } else {
-            // CNPJ: 00.000.000/0000-00
-            valor = valor.replace(/^(\d{2})(\d)/, "$1.$2");
-            valor = valor.replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3");
-            valor = valor.replace(/\.(\d{3})(\d)/, ".$1/$2");
-            valor = valor.replace(/(\d{4})(\d)/, "$1-$2");
-        }
-
-        campo.value = valor;
-    }
-
-    function formatarTelefone(input) {
-        let telefone = input.value.replace(/\D/g, '');
-
-        if (telefone.length > 11) {
-            telefone = telefone.slice(0, 11);
-        }
-
-        if (telefone.length > 10) {
-            // Celular
-            telefone = telefone.replace(/^(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3");
-        } else if (telefone.length > 6) {
-            // Fixo
-            telefone = telefone.replace(/^(\d{2})(\d{4})(\d{0,4})/, "($1) $2-$3");
-        } else if (telefone.length > 2) {
-            telefone = telefone.replace(/^(\d{2})(\d{0,5})/, "($1) $2");
-        } else {
-            telefone = telefone.replace(/^(\d*)/, "($1");
-        }
-
-        input.value = telefone;
-    }
-
-    const eyeOpen = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"
-    fill="none" stroke="currentColor" stroke-width="2"
-    stroke-linecap="round" stroke-linejoin="round"
-    viewBox="0 0 24 24">
-        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-        <circle cx="12" cy="12" r="3"/>
-    </svg>
-    `;
-
-    const eyeClosed = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"
-    fill="none" stroke="currentColor" stroke-width="2"
-    stroke-linecap="round" stroke-linejoin="round"
-    viewBox="0 0 24 24">
-        <path d="M17.94 17.94A10.94 10.94 0 0112 19c-7 0-11-7-11-7a21.77 21.77 0 015.06-5.94"/>
-        <path d="M1 1l22 22"/>
-        <path d="M9.9 9.9A3 3 0 0012 15a3 3 0 002.1-.9"/>
-    </svg>
-    `;
-
-    function abrirModalContrato() {
-        if (!validarCamposCadastro()) {
-            return;
-        }
-        document.getElementById("modalContrato").style.display = "flex";
-    }
-
-    function toggleSenha(idCampo, elemento) {
-        const input = document.getElementById(idCampo);
-
-        if (input.type === "password") {
-            input.type = "text";
-            elemento.innerHTML = eyeOpen;
-        } else {
-            input.type = "password";
-            elemento.innerHTML = eyeClosed;
-        }
-    }
-
-    // inicia todos como olho fechado
-    document.querySelectorAll(".toggle-password").forEach(el => {
-        el.innerHTML = eyeClosed;
-    });
-
-
-    function abrirRecuperar() {
-        const modal = document.getElementById("modalRecuperar");
-        const inputEmail = document.getElementById("emailRecuperar");
-        modal.style.display = "flex";
-        setTimeout(() => {
-            inputEmail.focus();
-        }, 150);
-    }
-
-    function fecharRecuperar() {
-        document.getElementById("modalRecuperar").style.display = "none";
-        document.getElementById("msgRecuperar").style.display = "none";
-        document.getElementById("emailRecuperar").value = "";
-    }
-
-    function enviarRecuperacao() {
-        const email = document.getElementById("emailRecuperar").value;
-        if (email.trim() === "") {
-            alert("Digite seu e-mail.");
-            return;
-        }
-        fetch("ajax/recuperarSenha.php", {
-                method: "POST",
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: "email=" + encodeURIComponent(email)
-            })
-            .then(r => r.json())
-            .then(d => {
-                const msg = document.getElementById("msgRecuperar");
-                msg.style.display = "block";
-                msg.innerHTML =
-                    "Se o e-mail existir no sistema, você receberá instruções para redefinir sua senha.";
-            })
-            .catch(err => {
-                console.log(err);
-            });
-    }
-
-    window.onload = function() {
-        if (!window.location.hash) {
-            window.location = window.location + '#loaded';
-            window.location.reload(true);
-        }
-    };
-
-    window.addEventListener("click", function(event) {
-
-        const modal = document.getElementById("modalRecuperar");
-
-        if (event.target === modal) {
-            fecharRecuperar();
-        }
-    });
-
-    document.addEventListener("keydown", function(e) {
-
-        if (e.key === "Escape") {
-            fecharRecuperar();
-        }
-    });
-
-
-    const formCadastro = document.getElementById("formCadastro");
-
-
-    function fecharContrato() {
-        document.getElementById("modalContrato").style.display = "none";
-        document.getElementById("aceitarContrato").checked = false;
-        document.getElementById("aceitarContrato").disabled = true;
-        document.getElementById("btnAceitarContrato").disabled = true;
-        const texto = document.getElementById("textoContrato");
-
-        if (texto) {
-            texto.scrollTop = 0;
-        }
-    }
-
-    //function enviarCadastro() {
-    //    fecharContrato();
-    //    document.getElementById("formCadastro").submit();
-    //}
-
-    function enviarCadastro() {
-        gerarPagamento();
-    }
-
-    function gerarPagamento() {
-        estaCadastrandoEmpresa = true;
-
-        let form = document.getElementById("formCadastro");
-        let dados = new FormData(form);
-        let totalUsuarios = document.getElementById("totalUsuarios").value;
-
-        let plano = document.querySelector(
-            'input[name="plano"]:checked'
-        ).value;
-
-        dados.append("idPlano", plano);
-        dados.append("totalUsuarios", totalUsuarios);
-
-        fetch("ajax/ajaxGerarPagamentoPlano.php", {
-            method: "POST",
-            body: dados
-        })
-        .then(async (r) => {
-            const texto = await r.text();
-            try {
-                return JSON.parse(texto);
-            } catch (e) {
-                console.error("Resposta do PHP:");
-                console.log(texto);
-                throw new Error("O PHP não retornou um JSON válido.");
-            }
-        })
-        .then(retorno => {
-            if (!retorno.sucesso) {
-                alert("Erro ao gerar cobrança.");
-                return;
-            }
-
-            idCobrancaPix = retorno.idCobranca;
-            valorCobrancaPix = retorno.valor;
-
-            document.getElementById("valorPlanoPix").innerHTML =
-                "R$ " + retorno.valor;
-
-            document.getElementById("imgQrCode").src =
-                "data:image/png;base64," + retorno.qrCode;
-
-            document.getElementById("modalPix").style.display = "flex";
-
-            document.getElementById("id_Asaas").value = retorno.id_Asaas;
-
-            // qr code gerado
-            if (typeof fbq === "function") {
-                fbq("track", "InitiateCheckout", parametrosValor(retorno.valor));
-            }
-
-            iniciarConsultaPagamento();
-            iniciarContadorPagamento();
-        })
-        .catch(error => {
-            console.error(error);
-            alert("Erro: " + error.message);
-        });
-    }
-
-
-    document.addEventListener("DOMContentLoaded", function() {
-
-        const checkbox = document.getElementById("aceitarContrato");
-        const btnConfirmar = document.getElementById("btnAceitarContrato");
-
-        if (!textoContrato) return;
-
-        textoContrato.addEventListener("scroll", function() {
-
-            if (
-                textoContrato.scrollTop + textoContrato.clientHeight >=
-                textoContrato.scrollHeight - 5
-            ) {
-                checkbox.disabled = false;
-            }
-
-        });
-
-        checkbox.addEventListener("change", function() {
-            btnConfirmar.disabled = !this.checked;
-        });
-
-    });
-
-
-    document.addEventListener("DOMContentLoaded", function() {
-        <?php if (isset($planoVencido) && $planoVencido): ?>
-            gerarPagamentoPlanoVencido();
-        <?php endif; ?>
-    });
-
-    function atualizarContador(){
-        let minutos = Math.floor(segundosPagamento / 60);
-        let segundos = segundosPagamento % 60;
-        minutos = String(minutos).padStart(2,'0');
-        segundos = String(segundos).padStart(2,'0');
-        document.getElementById("contadorPix").innerHTML =
-            minutos + ":" + segundos;
-    }
-
-    function excluirClienteAsaas(idCliente) {
-
-        fetch("ajax/ajaxCancelarPagamento.php", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/x-www-form-urlencoded"
-            },
-            body: "id=" + encodeURIComponent(idCliente)
-        })
-        .then(r => r.json())
-        .then(retorno => {
-            // console.log("Cliente Asaas excluído:", retorno);
-        })
-        .catch(erro => {
-            console.error("Erro ao excluir cliente:", erro);
-        });
-
-    }
-
-    function iniciarContadorPagamento() {
-
-        clearInterval(contadorPagamento);
-        segundosPagamento = 120;
-        atualizarContador();
-
-        contadorPagamento = setInterval(function () {
-            segundosPagamento--;
-            atualizarContador();
-            if (segundosPagamento <= 0) {
-                clearInterval(contadorPagamento);
-                let idClienteAsaas = document.getElementById("id_Asaas").value;
-                if (idClienteAsaas) {
-                    excluirClienteAsaas(idClienteAsaas);
-                }
-                // alert("ID Asaas recebido: " + idClienteAsaas);
-                alert("Tempo do pagamento expirou.");
-                document.getElementById("modalPix").style.display = "none";
-            }
-
-        }, 1000);
-    }
-
-    function cancelarPagamento(){
-    fetch("ajax/ajaxCancelarPagamento.php", {
-        method: "POST",
-        headers:{
-            "Content-Type":"application/x-www-form-urlencoded"
-        },
-        body:"id=" + encodeURIComponent(idCobrancaPix)
-        + "&naoExcluirCliente=1"
-    });
+    history.replaceState(null,'', cadastro ? '?cadastro' : '?');
 }
 
-    function fecharModalPix() {
-        document.getElementById("modalPix").style.display = "none";
-        clearInterval(intervaloPagamento);
-        clearInterval(contadorPagamento);
-        if(idCobrancaPix){
-            cancelarPagamento();
-        }
-    }
+/* ── Planos ── */
+function selecionarPlano(el, id) {
+    document.querySelectorAll('.plano-card').forEach(function(c){ c.classList.remove('selected'); });
+    el.classList.add('selected');
+    el.querySelector('input[type=radio]').checked = true;
+    planoSelecionado = id;
+    calcularValorTotal();
+}
 
-    function iniciarContadorPagamentoVencido() {
-        clearInterval(contadorPagamento);
-        segundosPagamento = 120;
-        atualizarContador();
-        contadorPagamento = setInterval(function () {
-            segundosPagamento--;
-            atualizarContador();
-            if (segundosPagamento <= 0) {
-                clearInterval(contadorPagamento);
-                // alert("ID Asaas recebido: " + idClienteAsaas);
-                alert("Tempo do pagamento expirou.");
-                fecharModalPix();
-                document.getElementById("modalPix").style.display = "none";
+function calcularValorTotal() {
+    if (!planoSelecionado) return;
+    var pl  = listaPlanos.find(function(p){ return p.id == planoSelecionado; });
+    if (!pl) return;
+    var nus = Math.max(1, parseInt(document.getElementById('totalUsuarios').value) || 1);
+    var val = parseFloat(pl.Valor) + (nus - 1) * valUsuAdicional;
+    // Could show a preview here
+}
+
+/* ── Senha toggle ── */
+function toggleSenha(id, ic) {
+    var inp = document.getElementById(id);
+    var show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    ic.className = show ? 'fa-regular fa-eye-slash toggle-pw' : 'fa-regular fa-eye toggle-pw';
+}
+
+/* ── Contrato ── */
+function abrirContrato(e) { e.preventDefault(); document.getElementById('modalContrato').classList.add('show'); }
+function aceitarContrato() {
+    document.getElementById('aceitarContrato').checked = true;
+    document.getElementById('modalContrato').classList.remove('show');
+}
+
+/* ── Pagamento PIX ── */
+function iniciarPagamento() {
+    var form = document.getElementById('formCadastro');
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    if (!document.getElementById('aceitarContrato').checked) {
+        alert('Aceite os Termos de Uso para continuar.'); return;
+    }
+    if (!planoSelecionado) { alert('Selecione um plano.'); return; }
+
+    var dados = new FormData(form);
+    dados.set('idPlano', planoSelecionado);
+
+    fetch('ajax/ajaxGerarPagamentoPlano.php', { method:'POST', body:dados })
+        .then(function(r){ return r.json(); })
+        .then(function(ret){
+            if (!ret.sucesso) { alert('Erro ao gerar cobrança: ' + (ret.mensagem || '')); return; }
+            idCobrancaPix = ret.idCobranca;
+            document.getElementById('qrValor').textContent = 'R$ ' + ret.valor;
+            document.getElementById('imgQrCode').src = 'data:image/png;base64,' + ret.qrCode;
+            document.getElementById('id_Asaas_cad').value = ret.id_Asaas;
+            document.getElementById('modalPix').classList.add('show');
+            iniciarContador();
+            iniciarConsulta();
+        })
+        .catch(function(e){ alert('Erro: ' + e.message); });
+}
+
+function iniciarContador() {
+    clearInterval(intervContador); seg = 120;
+    intervContador = setInterval(function(){
+        seg--;
+        var m=String(Math.floor(seg/60)).padStart(2,'0'), s=String(seg%60).padStart(2,'0');
+        document.getElementById('contadorPix').textContent = m+':'+s;
+        if (seg<=0) { clearInterval(intervContador); fecharPix(); alert('Tempo expirado.'); }
+    }, 1000);
+}
+
+function iniciarConsulta() {
+    clearInterval(intervPag);
+    intervPag = setInterval(function(){
+        fetch('ajax/ajaxStatusPagamento.php', {
+            method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:'id='+encodeURIComponent(idCobrancaPix)
+        }).then(function(r){ return r.json(); }).then(function(ret){
+            if (ret.status==='RECEIVED'||ret.status==='CONFIRMED') {
+                clearInterval(intervPag); clearInterval(intervContador);
+                document.getElementById('modalPix').classList.remove('show');
+                document.getElementById('btnSubmitCadastro').click();
             }
-        }, 1000);
+        });
+    }, 5000);
+}
+
+function fecharPix() {
+    document.getElementById('modalPix').classList.remove('show');
+    clearInterval(intervPag); clearInterval(intervContador);
+    if (idCobrancaPix) {
+        fetch('ajax/ajaxCancelarPagamento.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCobrancaPix)+'&naoExcluirCliente=1'});
     }
+}
+</script>
 
-    window.addEventListener("click", function (event) {
-        const modalPix = document.getElementById("modalPix");
-        if (event.target === modalPix) {
-            if (estaCadastrandoEmpresa) {
-                let inputIdAsaas = document.getElementById("id_Asaas");
-                let idClienteAsaas = inputIdAsaas.value;
-                if (idClienteAsaas) {
-                    excluirClienteAsaas(idClienteAsaas);
-                    inputIdAsaas.value = "";
-                }
-            }
-            fecharModalPix();
-        }
-    });
-
-    function atualizarContador() {
-
-        let minutos = Math.floor(segundosPagamento / 60);
-        let segundos = segundosPagamento % 60;
-
-        minutos = String(minutos).padStart(2, '0');
-        segundos = String(segundos).padStart(2, '0');
-
-        document.getElementById("contadorPix").innerHTML =
-            minutos + ":" + segundos;
-
-    }
-
-    function iniciarConsultaPagamento() {
-
-        intervaloPagamento = setInterval(function() {
-            fetch("ajax/ajaxStatusPagamento.php", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/x-www-form-urlencoded"
-                },
-                body: "id=" + encodeURIComponent(idCobrancaPix)
-            })
-            .then(r => r.json())
-            // .then(async r => {
-            //     let texto = await r.text();
-            //     console.log("Resposta PHP:", texto);
-            //     return JSON.parse(texto);
-
-            // })
-            .then(retorno => {
-                // console.log("Status pagamento:", retorno);
-                if(
-                    retorno.status == "RECEIVED" ||
-                    retorno.status == "CONFIRMED"
-                ){
-                    // clearInterval(intervaloPagamento);
-                    // clearInterval(contadorPagamento);
-                    // document.getElementById("modalPix").style.display = "none";
-                    // // alert("Pagamento aprovado!");
-                    // document.getElementById("formCadastro").submit();
-
-                    if(pagamentoConfirmado) {return;}
-                    pagamentoConfirmado = true;
-
-                    clearInterval(intervaloPagamento);
-                    clearInterval(contadorPagamento);
-
-                    mostrarPagamentoConfirmado();
-
-                    // pagamento concluido
-                    if (typeof fbq === "function") {
-                        fbq("track", "Purchase", parametrosValor(valorCobrancaPix));
-                    }
-
-                    // espera pro cliente ver confirmacao
-                    setTimeout(function() {
-                        document.getElementById("formCadastro").submit();
-                    }, 1800);
-                }
-            })
-
-            .catch(erro => {
-                console.error("Erro consulta pagamento:", erro);
-            });
-
-        }, 5000);
-
-    }
-
-    function iniciarConsultaPagamentoVencido() {
-        let liberarSistema = 1;
-        intervaloPagamento = setInterval(function() {
-            fetch("ajax/ajaxStatusPagamento.php", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/x-www-form-urlencoded"
-                },
-                body: "id=" + encodeURIComponent(idCobrancaPix)
-            })
-            .then(r => r.json())
-            // .then(async r => {
-            //     let texto = await r.text();
-            //     console.log("Resposta PHP:", texto);
-            //     return JSON.parse(texto);
-
-            // })
-            .then(retorno => {
-                // console.log("Status pagamento:", retorno);
-                if(
-                    retorno.status == "RECEIVED" ||
-                    retorno.status == "CONFIRMED"
-                ){
-                    if(liberarSistema == '1'){
-                            fetch("ajax/ajaxStatusPagamento.php", {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/x-www-form-urlencoded"
-                            },
-                            body: "id=" + encodeURIComponent(idCobrancaPix)
-                            + "&liberarSistema=1"
-                        })
-                    }
-                    clearInterval(intervaloPagamento);
-                    clearInterval(contadorPagamento);
-                    document.getElementById("modalPix").style.display = "none";
-                    
-                    window.location.href = "Home";
-                    // alert("Pagamento aprovado!");
-                }
-            })
-            .catch(erro => {
-                console.error("Erro consulta pagamento:", erro);
-            });
-        }, 5000);
-    }
-
-    let empresa = <?= json_encode($empresa); ?>;
-    function gerarPagamentoPlanoVencido() {
-        estaCadastrandoEmpresa = false;
-        if (empresa !== null){
-            let dados = new FormData();
-            for (let chave in empresa) {
-                dados.append(chave, empresa[chave]);
-            }
-            let plano = empresa.idPlano;
-            dados.append("idPlano", plano);
-            dados.append("totalUsuarios", empresa.LimiteUsuarios);
-
-            fetch("ajax/ajaxGerarPagamentoPlano.php", {
-                    method: "POST",
-                    body: dados
-                })
-                .then(r => r.json())
-                .then(retorno => {
-                    if (!retorno.sucesso) {
-                        alert("Erro ao gerar cobrança, contate o administrador.");
-                        return;
-                    }
-                    idCobrancaPix = retorno.idCobranca;
-                    document.getElementById(
-                        "valorPlanoPix"
-                    ).innerHTML = "R$ " + retorno.valor;
-
-                    document.getElementById(
-                        "imgQrCode"
-                    ).src = "data:image/png;base64," + retorno.qrCode;
-
-                    document.getElementById(
-                        "modalPix"
-                    ).style.display = "flex";
-
-                    document.getElementById("id_Asaas").value = retorno.id_Asaas;
-
-                    document.getElementById("modalPix").style.display = "flex";
-                    iniciarConsultaPagamentoVencido();
-                    iniciarContadorPagamentoVencido();
-                });
-            }
-
-    }
-
-    </script>
-
-
-    <div id="modalContrato" class="modal-recuperar">
-
-        <div class="modal-box" style="max-width:700px;">
-
-            <h3>Contrato de Prestação de Serviços</h3>
-
-            <p class="modal-text">
-                Leia atentamente os termos abaixo.
-            </p>
-
-            <div class="contrato-texto" id="textoContrato">
-                <?= nl2br($contratoLicenciamento); ?>
+<!-- ══ Modal Recuperar Senha ══ -->
+<div id="modalRecuperar" class="modal-backdrop" onclick="if(event.target===this)fecharRecuperar()">
+    <div class="modal-box" style="max-width:420px;" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="fecharRecuperar()">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="modal-header">
+            <div class="modal-icon" style="background:var(--primary-soft);color:var(--primary);">
+                <i class="fa-solid fa-key"></i>
             </div>
-
-            <div class="aceite-termos">
-
-                <label>
-                    <input type="checkbox" id="aceitarContrato" disabled>
-                    Li e aceito integralmente os termos do contrato.
-                </label>
-
+            <div>
+                <div class="modal-title">Recuperar senha</div>
+                <div class="modal-subtitle">Enviaremos um link para seu e-mail</div>
             </div>
-
-            <div style="display:flex; gap:10px; margin-top:20px;">
-
-                <button type="button" class="btn-login" style="background:#64748b;" onclick="fecharContrato()">
-                    Cancelar
-                </button>
-
-                <button type="button" class="btn-login" id="btnAceitarContrato" disabled onclick="enviarCadastro()">
-                    Aceitar e continuar
-                </button>
-
-            </div>
-
         </div>
 
-    </div>
+        <div id="recMsg" style="display:none;" class="alert mb-4"></div>
 
-
-    <div id="modalPix" class="modal-recuperar">
-        <div class="modal-box">
-            <h3>Pagamento via PIX</h3>
-
-            <p class="modal-text">
-                Escaneie o QR Code para concluir sua assinatura.
-            </p>
-
-            <div class="valor-plano" id="valorPlanoPix">
-                R$ 0,00
+        <div id="recForm">
+            <div class="form-group">
+                <label class="form-label-login">E-mail cadastrado</label>
+                <div class="input-icon">
+                    <i class="fa-regular fa-envelope"></i>
+                    <input type="email" id="recEmail" class="form-control"
+                           placeholder="seuemail@empresa.com" autocomplete="email">
+                </div>
             </div>
-
-            <img id="imgQrCode">
-
-            <p class="modal-avisoPix">
-                Após efetuar o pagamento, aguarde alguns instantes enquanto confirmamos a transação. Não feche esta janela até que a confirmação seja realizada.
-            </p>
-
-            <div class="contador-box">
-                <div>⏳ Tempo restante</div>
-                <span id="contadorPix">02:00</span>
-            </div>
-        </div>
-    </div>
-
-    <div id="modalAviso" class="modal-aviso" name="modalAviso"  onclick="fecharModalAviso(event)">
-        <div class="modal-aviso-box">
-            <p id="mensagemAviso"></p>
-            <button type="button" onclick="fecharModalAviso()">
-                OK
+            <button type="button" class="btn-login" id="btnRecuperar" onclick="enviarRecuperacao()">
+                <i class="fa-solid fa-paper-plane"></i> Enviar link de recuperação
             </button>
         </div>
+
+        <div style="text-align:center;margin-top:16px;">
+            <a href="#" class="link-login" onclick="fecharRecuperar()">
+                <i class="fa-solid fa-arrow-left"></i> Voltar para o login
+            </a>
+        </div>
     </div>
+</div>
 
-    <script>
-        document.getElementById("modalContrato").addEventListener("click", function(event){
-            if(event.target === this){
-                fecharContrato();
-            }
-        });
-
-        document.getElementById("modalPix").addEventListener("click", function(event){
-            if(event.target === this){
-                document.getElementById("modalPix").style.display = "none";
-            }
-        });
-
-    </script>
-
+<script>
+function abrirRecuperar(e) {
+    e.preventDefault();
+    document.getElementById('modalRecuperar').classList.add('show');
+    document.getElementById('recEmail').focus();
+    document.getElementById('recMsg').style.display = 'none';
+    document.getElementById('recForm').style.display = 'block';
+}
+function fecharRecuperar() {
+    document.getElementById('modalRecuperar').classList.remove('show');
+}
+function enviarRecuperacao() {
+    var email = document.getElementById('recEmail').value.trim();
+    if (!email) { mostrarMsgRec('Informe seu e-mail.', false); return; }
+    var btn = document.getElementById('btnRecuperar');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando...';
+    fetch('ajax/recuperarSenha.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'email=' + encodeURIComponent(email)
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+        mostrarMsgRec(
+            'Se este e-mail estiver cadastrado, você receberá um link em instantes.',
+            true
+        );
+        document.getElementById('recForm').style.display = 'none';
+    })
+    .catch(function(){
+        mostrarMsgRec('Erro ao enviar. Tente novamente.', false);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar link de recuperação';
+    });
+}
+function mostrarMsgRec(msg, ok) {
+    var el = document.getElementById('recMsg');
+    el.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger') + ' mb-4';
+    el.textContent = msg;
+    el.style.display = 'block';
+}
+</script>
 </body>
-<?php include 'base/footer-new.php'; ?>
-
 </html>

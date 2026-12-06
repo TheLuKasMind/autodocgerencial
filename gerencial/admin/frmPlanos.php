@@ -103,148 +103,176 @@ $planos = ExSqlNET('SELECT * FROM planos ORDER BY Id DESC') ?: [];
 $valorEdit = $edit['Valor'] ?? '';
 $valorEditFormatado = $valorEdit !== '' ? number_format((float)$valorEdit, 2, ',', '.') : '';
 ?>
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title><?= $edit ? 'Editar Plano' : 'Cadastro de Planos' ?> | Autodoc Gerencial</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <style>
-        .content{width:min(1180px,calc(100% - 40px));max-width:1180px;margin:30px auto 48px;padding:0}
-        .page-title{font-size:28px;line-height:1.25;font-weight:750;letter-spacing:-.7px;color:#0f172a;margin:0 0 8px}
-        .page-subtitle{font-size:14px;line-height:1.6;color:#64748b;margin:0 0 24px}
-        .content .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 4px 18px rgba(15,23,42,.045);overflow:hidden;margin-bottom:24px}
-        .section-heading{display:flex;align-items:center;gap:10px;margin:0 0 8px;color:#1e293b;font-size:16px;font-weight:750;line-height:1.4}
-        .section-heading:before{content:"";display:block;width:4px;height:22px;border-radius:5px;background:#f97316;flex:0 0 4px}
-        .section-description{margin:0 0 22px;color:#64748b;font-size:13px;line-height:1.6}
-        .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 18px}
-        .form-grid>div{min-width:0}
-        .form-grid .wide{grid-column:1/-1}
-        .content label{display:block;margin:0 0 7px;color:#334155;font-size:13px;font-weight:650}
-        .content input,.content select,.content textarea{box-sizing:border-box;width:100%;min-height:43px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-family:inherit;font-size:14px;line-height:1.4;outline:none;transition:border-color .18s,box-shadow .18s}
-        .content input:focus,.content select:focus,.content textarea:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.13)}
-        .content textarea{min-height:100px;resize:vertical}
-        .form-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:22px}
-        .content .btn,.content .btn-secondary,.content .btn-danger,.content .btn-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 14px;border:1px solid transparent;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;box-sizing:border-box;white-space:nowrap}
-        .content .btn{background:#f97316;color:#fff;box-shadow:0 3px 8px rgba(249,115,22,.18)}
-        .content .btn:hover{background:#ea580c;transform:translateY(-1px)}
-        .content .btn-secondary{background:#fff;color:#334155;border-color:#cbd5e1}
-        .content .btn-secondary:hover{background:#f8fafc;border-color:#94a3b8}
-        .content .btn-danger{background:#fff;color:#dc2626;border-color:#fecaca}
-        .content .btn-danger:hover{background:#fef2f2;border-color:#fca5a5}
-        .content .btn-toggle{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
-        .content .btn-toggle:hover{background:#dbeafe}
-        .alert{padding:13px 16px;border-radius:11px;border:1px solid #e2e8f0;font-size:14px;margin-bottom:18px}
-        .alert.success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
-        .alert.error{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
-        .list-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:30px 0 14px}
-        .list-header h2{margin:0;color:#0f172a;font-size:19px;font-weight:750}
-        .count{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;padding:0 8px;border-radius:999px;background:#fff7ed;color:#c2410c;font-size:12px;font-weight:750}
-        .table-wrap{width:100%;overflow-x:auto;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
-        .table-planos{width:100%;border-collapse:collapse;min-width:720px}
-        .table-planos th{padding:14px 16px;background:#f8fafc;color:#64748b;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.55px;font-weight:750;border-bottom:1px solid #e2e8f0}
-        .table-planos td{padding:16px;border-bottom:1px solid #f1f5f9;vertical-align:middle;color:#334155;font-size:14px}
-        .table-planos tr:last-child td{border-bottom:0}
-        .table-planos tbody tr:hover{background:#fffdfa}
-        .plano-nome{font-weight:750;color:#0f172a;margin-bottom:4px}
-        .plano-descricao{font-size:12px;color:#64748b;line-height:1.5;max-width:300px;overflow-wrap:anywhere}
-        .plano-periodo{display:inline-block;font-size:12px;color:#64748b;background:#f1f5f9;border-radius:6px;padding:4px 7px;margin-top:3px}
-        .plano-valor{font-weight:750;color:#ea580c;font-size:15px;white-space:nowrap}
-        .badge-status{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;display:inline-block}
-        .badge-ativo{background:#dcfce7;color:#166534}
-        .badge-inativo{background:#fee2e2;color:#991b1b}
-        .acoes{display:flex;gap:6px;flex-wrap:wrap}
-        .empty-state{text-align:center;padding:36px 20px;color:#64748b;font-size:14px}
-        @media(max-width:850px){.content{width:calc(100% - 28px);margin-top:22px}.content .card{padding:20px}}
-        @media(max-width:560px){.content{width:calc(100% - 22px);margin:16px auto 30px}.page-title{font-size:23px}.page-subtitle{margin-bottom:18px}.content .card{padding:16px;border-radius:13px}.form-grid{grid-template-columns:1fr;gap:16px}.form-grid .wide{grid-column:auto}.form-actions{align-items:stretch;flex-direction:column}.form-actions>*{width:100%}.list-header{align-items:flex-start}.table-wrap{border-radius:12px}}
-    </style>
-</head>
+<?php
+/* Quantidade de empresas por plano (somente leitura, para destacar o plano mais usado) */
+$usoPlanos = [];
+foreach ((ExSqlNET('SELECT Plano, COUNT(*) AS Total FROM empresa GROUP BY Plano') ?: []) as $u) {
+    $usoPlanos[(string)$u['Plano']] = (int)$u['Total'];
+}
+$idMaisUsado = '';
+$maxUso = 0;
+foreach ($planos as $p) {
+    $pid = (string)($p['Id'] ?? $p['id'] ?? '');
+    if (!empty($p['Status']) && ($usoPlanos[$pid] ?? 0) > $maxUso) { $maxUso = $usoPlanos[$pid]; $idMaisUsado = $pid; }
+}
+/* Exibição: ativos primeiro (ordem original mantida dentro de cada grupo) */
+usort($planos, function ($a, $b) { return (int)!empty($b['Status']) <=> (int)!empty($a['Status']); });
+$totAtivos = count(array_filter($planos, function ($p) { return !empty($p['Status']); }));
+$periodoLabel = ['MENSAL' => 'mês', 'TRIMESTRAL' => 'trimestre', 'ANUAL' => 'ano'];
+$editId = (string)($edit['Id'] ?? $edit['id'] ?? '');
+$pageTitle = 'Planos'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmPlanos.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmPlanos.css') ?: time() ?>">
 <body>
-<?php include __DIR__ . '/../base/navbarUser.php'; ?>
-<div class="content">
-    <div class="page-title"><?= $edit ? 'Editar Plano' : 'Cadastro de Planos' ?></div>
-    <div class="page-subtitle">Gerencie os planos, valores e períodos disponíveis no sistema.</div>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-    <?php if ($erro !== ''): ?><div class="alert error" role="alert"><?= h($erro) ?></div><?php endif; ?>
-    <?php if ($sucesso !== ''): ?><div class="alert success" role="status"><?= h($sucesso) ?></div><?php endif; ?>
+<div class="page-content pl-page">
 
-    <div class="card">
-        <h2 class="section-heading"><?= $edit ? 'Informações do plano' : 'Novo plano' ?></h2>
-        <p class="section-description"><?= $edit ? 'Atualize os dados e salve as alterações.' : 'Preencha os dados abaixo para cadastrar um plano.' ?></p>
-        <form method="post" action="<?= $edit ? '?edit=' . rawurlencode((string)($edit['Id'] ?? $edit['id'] ?? '')) : 'Planos' ?>">
-            <input type="hidden" name="Id" value="<?= h($edit['Id'] ?? $edit['id'] ?? '') ?>">
-            <div class="form-grid">
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1><?= $edit ? 'Editar plano' : 'Planos' ?></h1>
+            <p>Gerencie os planos, valores e períodos de cobrança oferecidos às empresas.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="Gerencial" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i> Painel Gerencial</a>
+        </div>
+    </div>
+
+    <?php if ($erro !== ''): ?>
+        <div class="alert alert-danger" role="alert"><i class="fa-solid fa-circle-exclamation"></i> <?= h($erro) ?></div>
+    <?php endif; ?>
+    <?php if ($sucesso !== ''): ?>
+        <div class="alert alert-success" role="status"><i class="fa-solid fa-circle-check"></i> <?= h($sucesso) ?></div>
+    <?php endif; ?>
+
+    <div class="pl-layout">
+
+        <!-- FORMULÁRIO -->
+        <form method="post" class="section-card pl-form <?= $edit ? 'is-edit' : '' ?>" id="formPlano"
+              action="<?= $edit ? '?edit=' . rawurlencode($editId) : 'Planos' ?>">
+            <input type="hidden" name="Id" value="<?= h($editId) ?>">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-solid <?= $edit ? 'fa-pen-to-square' : 'fa-plus' ?>"></i></div>
                 <div>
-                    <label for="Nome">Nome do plano</label>
-                    <input type="text" id="Nome" name="Nome" maxlength="150" placeholder="Ex.: Plano Profissional" value="<?= h($edit['Nome'] ?? '') ?>" required>
-                </div>
-                <div>
-                    <label for="Valor">Valor (R$)</label>
-                    <input type="text" id="Valor" name="Valor" inputmode="decimal" placeholder="0,00" value="<?= h($valorEditFormatado) ?>" required>
-                </div>
-                <div>
-                    <label for="Periodo">Período de cobrança</label>
-                    <select id="Periodo" name="Periodo" required>
-                        <option value="MENSAL" <?= (($edit['Periodo'] ?? 'MENSAL') === 'MENSAL') ? 'selected' : '' ?>>Mensal</option>
-                        <option value="TRIMESTRAL" <?= (($edit['Periodo'] ?? '') === 'TRIMESTRAL') ? 'selected' : '' ?>>Trimestral</option>
-                        <option value="ANUAL" <?= (($edit['Periodo'] ?? '') === 'ANUAL') ? 'selected' : '' ?>>Anual</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="Status">Status do plano</label>
-                    <select id="Status" name="Status">
-                        <option value="1" <?= ((int)($edit['Status'] ?? 1) === 1) ? 'selected' : '' ?>>Ativo</option>
-                        <option value="0" <?= ((int)($edit['Status'] ?? 1) === 0) ? 'selected' : '' ?>>Inativo</option>
-                    </select>
-                </div>
-                <div class="wide">
-                    <label for="Descricao">Descrição</label>
-                    <textarea id="Descricao" name="Descricao" placeholder="Descreva o que está incluído neste plano..."><?= h($edit['Descricao'] ?? '') ?></textarea>
+                    <h3><?= $edit ? 'Editando: ' . h($edit['Nome'] ?? '') : 'Novo plano' ?></h3>
+                    <p><?= $edit ? 'Atualize os dados e salve as alterações.' : 'Cadastre um plano para disponibilizar às empresas.' ?></p>
                 </div>
             </div>
-            <div class="form-actions">
-                <?php if ($edit): ?><a class="btn-secondary" href="Planos">Cancelar edição</a><?php endif; ?>
-                <button class="btn" type="submit">💾 <?= $edit ? 'Salvar alterações' : 'Cadastrar plano' ?></button>
+            <div class="section-card-body">
+                <div class="form-grid">
+                    <div class="form-group col-12">
+                        <label class="form-label" for="Nome">Nome do plano</label>
+                        <input class="form-control" type="text" id="Nome" name="Nome" maxlength="150"
+                               placeholder="Ex.: Plano Profissional" value="<?= h($edit['Nome'] ?? '') ?>" required>
+                    </div>
+                    <div class="form-group col-6">
+                        <label class="form-label" for="Valor">Valor (R$)</label>
+                        <input class="form-control pl-valor-input" type="text" id="Valor" name="Valor" inputmode="decimal"
+                               placeholder="0,00" value="<?= h($valorEditFormatado) ?>" required>
+                    </div>
+                    <div class="form-group col-6">
+                        <label class="form-label" for="Periodo">Período</label>
+                        <select class="form-control" id="Periodo" name="Periodo" required>
+                            <option value="MENSAL"     <?= (($edit['Periodo'] ?? 'MENSAL') === 'MENSAL')  ? 'selected' : '' ?>>Mensal</option>
+                            <option value="TRIMESTRAL" <?= (($edit['Periodo'] ?? '') === 'TRIMESTRAL')   ? 'selected' : '' ?>>Trimestral</option>
+                            <option value="ANUAL"      <?= (($edit['Periodo'] ?? '') === 'ANUAL')        ? 'selected' : '' ?>>Anual</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-12">
+                        <label class="form-label" for="Status">Status</label>
+                        <select class="form-control" id="Status" name="Status">
+                            <option value="1" <?= ((int)($edit['Status'] ?? 1) === 1) ? 'selected' : '' ?>>Ativo — disponível para contratação</option>
+                            <option value="0" <?= ((int)($edit['Status'] ?? 1) === 0) ? 'selected' : '' ?>>Inativo — oculto para novas empresas</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-12">
+                        <label class="form-label" for="Descricao">Descrição</label>
+                        <textarea class="form-control" id="Descricao" name="Descricao" rows="4"
+                                  placeholder="Um benefício por linha (ex.: Usuários ilimitados)"><?= h($edit['Descricao'] ?? '') ?></textarea>
+                        <div class="form-hint">Dica: escreva um benefício por linha — eles aparecem como lista no card.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="section-card-footer">
+                <?php if ($edit): ?>
+                    <a class="btn btn-outline" href="Planos"><i class="fa-solid fa-xmark"></i> Cancelar</a>
+                <?php endif; ?>
+                <button class="btn btn-accent" type="submit">
+                    <i class="fa-solid fa-floppy-disk"></i> <?= $edit ? 'Salvar alterações' : 'Cadastrar plano' ?>
+                </button>
             </div>
         </form>
-    </div>
 
-    <div class="list-header">
-        <h2>Planos cadastrados</h2>
-        <span class="count"><?= count($planos) ?> <?= count($planos) === 1 ? 'plano' : 'planos' ?></span>
-    </div>
+        <!-- LISTA EM CARDS -->
+        <div class="pl-list">
+            <div class="pl-list-header">
+                <div>
+                    <h2>Planos cadastrados</h2>
+                    <p><?= count($planos) ?> <?= count($planos) === 1 ? 'plano' : 'planos' ?> · <?= $totAtivos ?> <?= $totAtivos === 1 ? 'ativo' : 'ativos' ?></p>
+                </div>
+            </div>
 
-    <div class="table-wrap">
-        <?php if (!$planos): ?>
-            <div class="empty-state">Nenhum plano cadastrado ainda.</div>
-        <?php else: ?>
-        <table class="table-planos">
-            <thead><tr><th>Plano</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead>
-            <tbody>
-            <?php foreach ($planos as $p): ?>
-                <?php $planoId = $p['Id'] ?? $p['id'] ?? ''; ?>
-                <tr>
-                    <td>
-                        <div class="plano-nome"><?= h($p['Nome'] ?? '') ?></div>
-                        <span class="plano-periodo"><?= h($p['Periodo'] ?? '') ?></span>
-                        <?php if (trim((string)($p['Descricao'] ?? '')) !== ''): ?><div class="plano-descricao" style="margin-top:7px"><?= h($p['Descricao']) ?></div><?php endif; ?>
-                    </td>
-                    <td><span class="plano-valor">R$ <?= number_format((float)($p['Valor'] ?? 0), 2, ',', '.') ?></span></td>
-                    <td><span class="badge-status <?= !empty($p['Status']) ? 'badge-ativo' : 'badge-inativo' ?>"><?= !empty($p['Status']) ? 'Ativo' : 'Inativo' ?></span></td>
-                    <td><div class="acoes">
-                        <a class="btn-secondary" href="?edit=<?= rawurlencode((string)$planoId) ?>">Editar</a>
-                        <a class="btn-toggle" href="?toggle=<?= rawurlencode((string)$planoId) ?>" onclick="return confirm('<?= !empty($p['Status']) ? 'Deseja inativar' : 'Deseja ativar' ?> este plano?')"><?= !empty($p['Status']) ? 'Inativar' : 'Ativar' ?></a>
-                        <a class="btn-danger" href="?del=<?= rawurlencode((string)$planoId) ?>" onclick="return confirm('Tem certeza que deseja excluir este plano? Essa ação não pode ser desfeita.')">Excluir</a>
-                    </div></td>
-                </tr>
+            <?php if (!$planos): ?>
+                <div class="section-card"><div class="empty-state"><i class="fa-solid fa-layer-group"></i><h3>Nenhum plano cadastrado</h3><p>Use o formulário ao lado para criar o primeiro plano.</p></div></div>
+            <?php else: ?>
+            <div class="pl-grid">
+            <?php foreach ($planos as $p):
+                $planoId = (string)($p['Id'] ?? $p['id'] ?? '');
+                $ativo = !empty($p['Status']);
+                $uso = $usoPlanos[$planoId] ?? 0;
+                $destaque = ($planoId !== '' && $planoId === $idMaisUsado);
+                $emEdicao = ($edit && $planoId === $editId);
+                $per = strtoupper((string)($p['Periodo'] ?? ''));
+                $valor = number_format((float)($p['Valor'] ?? 0), 2, ',', '.');
+                [$reais, $cent] = explode(',', $valor);
+                $itens = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string)($p['Descricao'] ?? ''))));
+            ?>
+                <article class="pl-card <?= $ativo ? '' : 'is-off' ?> <?= $destaque ? 'is-featured' : '' ?> <?= $emEdicao ? 'is-editing' : '' ?>">
+                    <?php if ($destaque): ?><div class="pl-ribbon"><i class="fa-solid fa-star"></i> Mais usado</div><?php endif; ?>
+                    <div class="pl-card-top">
+                        <div class="pl-card-title">
+                            <h3><?= h($p['Nome'] ?? '') ?></h3>
+                            <span class="badge <?= $ativo ? 'badge-success' : 'badge-muted' ?>"><?= $ativo ? 'Ativo' : 'Inativo' ?></span>
+                        </div>
+                        <div class="pl-price">
+                            <span class="pl-cur">R$</span><span class="pl-int"><?= h($reais) ?></span><span class="pl-cent">,<?= h($cent) ?></span>
+                            <span class="pl-per">/<?= h($periodoLabel[$per] ?? strtolower($per)) ?></span>
+                        </div>
+                        <div class="pl-meta">
+                            <span><i class="fa-regular fa-calendar"></i> <?= h(ucfirst(strtolower($per))) ?></span>
+                            <span><i class="fa-solid fa-building"></i> <?= $uso ?> <?= $uso === 1 ? 'empresa' : 'empresas' ?></span>
+                        </div>
+                    </div>
+                    <div class="pl-card-body">
+                        <?php if ($itens): ?>
+                            <ul class="pl-features">
+                                <?php foreach ($itens as $it): ?><li><i class="fa-solid fa-check"></i><span><?= h($it) ?></span></li><?php endforeach; ?>
+                            </ul>
+                        <?php else: ?>
+                            <p class="pl-nodesc">Sem descrição cadastrada.</p>
+                        <?php endif; ?>
+                    </div>
+                    <div class="pl-card-footer">
+                        <button type="button" class="btn <?= $ativo ? 'btn-outline' : 'btn-accent' ?> pl-toggle"
+                            onclick='confirmarToggle(<?= json_encode($planoId) ?>, <?= json_encode((string)($p['Nome'] ?? ''), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>, <?= $ativo ? 'true' : 'false' ?>)'>
+                            <i class="fa-solid <?= $ativo ? 'fa-power-off' : 'fa-circle-play' ?>"></i> <?= $ativo ? 'Inativar plano' : 'Ativar plano' ?>
+                        </button>
+                        <div class="pl-footer-row">
+                            <a class="btn btn-outline btn-sm" href="?edit=<?= rawurlencode($planoId) ?>"><i class="fa-solid fa-pen"></i> Editar</a>
+                            <button type="button" class="btn btn-outline btn-sm pl-del"
+                                onclick='confirmarExclusao(<?= json_encode($planoId) ?>, <?= json_encode((string)($p['Nome'] ?? ''), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>, <?= (int)$uso ?>)'>
+                                <i class="fa-solid fa-trash-can"></i> Excluir
+                            </button>
+                        </div>
+                    </div>
+                </article>
             <?php endforeach; ?>
-            </tbody>
-        </table>
-        <?php endif; ?>
+            </div>
+            <?php endif; ?>
+        </div>
     </div>
-</div>
+
+</div><!-- .page-content -->
+
 <script>
 function formatarMoeda(campo) {
     let valor = campo.value.replace(/\D/g, '');
@@ -255,6 +283,30 @@ const campoValor = document.getElementById('Valor');
 if (campoValor) {
     campoValor.addEventListener('input', function () { formatarMoeda(this); });
 }
+
+function confirmarToggle(id, nome, ativo) {
+    AdConfirm.open({
+        title: ativo ? 'Inativar plano?' : 'Ativar plano?',
+        message: ativo ? 'O plano deixará de ser oferecido para novas empresas.' : 'O plano voltará a ser oferecido para as empresas.',
+        details: [['Plano', nome]],
+        variant: ativo ? 'danger' : 'accent',
+        icon: ativo ? 'fa-power-off' : 'fa-circle-play',
+        confirmText: ativo ? 'Inativar' : 'Ativar',
+        onConfirm: function () { location.href = '?toggle=' + encodeURIComponent(id); }
+    });
+}
+
+function confirmarExclusao(id, nome, uso) {
+    AdConfirm.open({
+        title: 'Excluir plano?',
+        message: 'Essa ação não pode ser desfeita.' + (uso > 0 ? ' Atenção: há empresas vinculadas a este plano.' : ''),
+        details: [['Plano', nome], ['Empresas vinculadas', String(uso)]],
+        confirmText: 'Excluir',
+        onConfirm: function () { location.href = '?del=' + encodeURIComponent(id); }
+    });
+}
 </script>
+
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 </body>
 </html>

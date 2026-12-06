@@ -29,6 +29,18 @@ if (!isset($_SESSION['usuario_id'])) {
 
 $currentPage = basename($_SERVER['PHP_SELF']);
 
+/* Com o roteamento do .htaccess, PHP_SELF é sempre index.php. Descobre a tela real
+   pelo primeiro arquivo de tela (user/ ou admin/) incluído pelo index.php. */
+if ($currentPage === 'index.php') {
+    foreach (get_included_files() as $__arq) {
+        $__arq = str_replace(chr(92), '/', $__arq);
+        if (preg_match('~/gerencial/(user|admin)/(frm[^/]+\.php)$~i', $__arq, $__m)) {
+            $currentPage = $__m[2];
+            break;
+        }
+    }
+}
+
 $idUsuario = $_SESSION['usuario_id'];
 $idEmpresa = $_SESSION['idEmpresa'];
 
@@ -48,7 +60,9 @@ $mapaPermissoes = [
 
     'frmMulta.php' => 'frmMultaLista.php',
 
-    'frmBoletimCaixa.php' => 'frmBoletimCaixaLcto.php',
+    'frmBoletimCaixaLcto.php' => 'frmBoletimCaixa.php',
+
+    'frmGruposLista.php' => 'frmGrupo.php',
 
     'frmServProd.php' => 'frmServProdLista.php',
 
@@ -57,7 +71,10 @@ $mapaPermissoes = [
     'frmDespesas.php' => 'frmDespesasLista.php'
 ];
 
+/* Páginas aceitas: a própria tela OU a tela "mãe" (ex.: cadastro aceita permissão da lista) */
+$paginasAceitas = [$currentPage];
 if (isset($mapaPermissoes[$currentPage])) {
+    $paginasAceitas[] = $mapaPermissoes[$currentPage];
     $currentPage = $mapaPermissoes[$currentPage];
 }
 
@@ -76,24 +93,21 @@ $totalPermissoes = ExSqlNET($sqlTotal, null,
 
 if ($currentPage == "index.php"){
     $currentPage = 'frmHome.php';
+    $paginasAceitas = ['frmHome.php'];
 }
 
 if (($totalPermissoes[0]['total'] ?? 0) > 0) {
 
-    $sql = "SELECT 1 FROM userpermissoes WHERE idEmpresa = ? AND idUsuario = ? AND (pagina = ? OR pagina = 'index.php')  LIMIT 1";
-    $permissao = ExSqlNET($sql,null,
-        [
-            $idEmpresa,
-            $idUsuario,
-            $currentPage
-        ]
-    );
+    $paginasAceitas = array_values(array_unique($paginasAceitas));
+    $inPag = implode(',', array_fill(0, count($paginasAceitas), '?'));
+    $sql = "SELECT 1 FROM userpermissoes WHERE idEmpresa = ? AND idUsuario = ? AND (pagina IN ($inPag) OR pagina = 'index.php')  LIMIT 1";
+    $permissao = ExSqlNET($sql,null, array_merge([$idEmpresa, $idUsuario], $paginasAceitas));
 
     if (empty($permissao)) {
         echo "
         <script>
             alert('Você não possui acesso a esta tela!.');
-            window.location.href='../user/frmHome.php';
+            window.location.href='/gerencial/Home';
         </script>
         ";
         exit;

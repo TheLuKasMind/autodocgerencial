@@ -1,0 +1,47 @@
+/* ============================================================
+   Extrato do Cliente — estilos específicos
+   Base: design-system.css. Somente variáveis do tema (laranja / dark mode).
+   ============================================================ */
+.extrato-page { padding-bottom: 32px; }
+
+.extrato-filtros .sc-actions .btn-sm { padding: 5px 10px; font-size: 12px; }
+@media (max-width: 900px) { .extrato-filtros .sc-actions { display: none; } }
+
+/* KPIs */
+.extrato-kpis {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px; margin-bottom: 20px;
+}
+@media (max-width: 1100px) { .extrato-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px)  { .extrato-kpis { grid-template-columns: 1fr; } }
+.extrato-kpis .kpi-card { display: flex; align-items: center; gap: 14px; margin: 0; }
+.extrato-kpi-text { display: flex; flex-direction: column; min-width: 0; }
+.extrato-kpi-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.extrato-kpi-value { font-size: 21px; font-weight: 800; color: var(--text); line-height: 1.25; white-space: nowrap; }
+.extrato-kpi-value.is-green { color: var(--success); }
+.extrato-kpi-value.is-red { color: var(--danger); }
+.extrato-kpi-text small { font-size: 11.5px; color: var(--text-muted); }
+
+/* Tabela */
+.extrato-table { border: 0; border-radius: 0; box-shadow: none; margin: 0; }
+.extrato-table .data-table th, .extrato-table .data-table td { vertical-align: middle; }
+.extrato-table .num { text-align: right; white-space: nowrap; }
+.extrato-table .strong { font-weight: 700; color: var(--text); }
+.extrato-table .pos { color: var(--success); font-weight: 600; }
+.extrato-table .neg { color: var(--danger); font-weight: 600; }
+.extrato-table .nowrap { white-space: nowrap; }
+.extrato-table tr.is-link { cursor: pointer; }
+.extrato-table tr.is-link:hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.extrato-cli { font-weight: 600; color: var(--text); }
+.extrato-origem { font-size: 11.5px; color: var(--text-muted); }
+.extrato-origem i { color: var(--accent); margin-right: 3px; }
+.extrato-txt { max-width: 260px; color: var(--text-muted); font-size: 13px; }
+.extrato-table .badge { white-space: nowrap; }
+.extrato-table tfoot td {
+    background: var(--header-tint, var(--surface-2));
+    border-top: 2px solid var(--accent-border);
+    font-weight: 800; color: var(--text); padding: 12px 16px;
+}
+.extrato-origem { white-space: nowrap; }
+.extrato-table .data-table th { text-align: left; }
+.extrato-table .data-table th.num { text-align: right; }

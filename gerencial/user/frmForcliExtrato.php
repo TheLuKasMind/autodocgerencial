@@ -102,7 +102,8 @@ if ($tipoPesquisa == 1) {
             ) AS Itens,
             movimentocc.Valor AS Lucro,
             m.Status,
-            m.DataPgto
+            m.DataPgto,
+            m.id AS ControleMovimento
         FROM movimento m
         LEFT JOIN movimentocc 
             ON movimentocc.ControleOrigem = m.id
@@ -130,7 +131,8 @@ if ($tipoPesquisa == 1) {
             movimentocc.Descricao AS Itens,
             movimentocc.Valor AS Lucro,
             1 AS Status,
-            movimentocc.DataPgto
+            movimentocc.DataPgto,
+            0 AS ControleMovimento
         FROM movimentocc
         LEFT JOIN forcli f 
             ON f.id = movimentocc.idForcli
@@ -217,7 +219,7 @@ if ($tipoPesquisa == 1) {
    CLIENTES
 =========================== */
 $clientes = ExSqlNET("
-    SELECT id, Nome
+    SELECT id, Nome, Documento, Inativo
     FROM forcli
     WHERE idEmpresa = $idEmpresa
     ORDER BY Nome
@@ -242,502 +244,248 @@ foreach ($lista as $item) {
     
     $totalLucro += $lucro;
 }
+
+$lista = is_array($lista) ? $lista : [];
+$clientes = is_array($clientes) ? $clientes : [];
+$nomeClienteFiltro = '';
+foreach ($clientes as $c) {
+    if ((string)$c['id'] === (string)$clienteFiltro) { $nomeClienteFiltro = $c['Nome']; break; }
+}
+$qtdPedidos = 0; $qtdCaixa = 0;
+foreach ($lista as $item) { if (!empty($item['ControleMovimento'])) $qtdPedidos++; else $qtdCaixa++; }
+$fmt = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
 ?>
-
-<!DOCTYPE html>
-<html lang="pt-br">
-
-<head>
-    <meta charset="UTF-8">
-    <title>Extrato do Cliente</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <meta charset="UTF-8">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-
-    <style>
-        .filters,
-        .summary,
-        .table-wrapper {
-            background: #fff;
-            box-shadow: 0 6px 16px rgba(0, 0, 0, .05);
-            border-radius: 12px;
-        }
-
-        .filters {
-            padding: 20px;
-            margin-bottom: 20px;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
-        }
-
-        .filters input {
-            padding: 10px;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-        }
-
-        .btn-primary {
-            background: #f97316;
-            color: #fff;
-            border: none;
-            padding: 10px;
-            border-radius: 8px;
-            cursor: pointer;
-        }
-
-        .summary {
-            padding: 20px;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
-            border-radius: 12px;
-        }
-
-        .summary-box {
-            border-left: 5px solid #f97316;
-            border-radius: 12px;
-        }
-
-        .summary-box h4 {
-            margin: 0 0 5px 0;
-            color: #64748b;
-            font-size: 14px;
-        }
-
-        .summary-box strong {
-            font-size: 20px;
-        }
-
-        .table-wrapper {
-            overflow: hidden;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        thead {
-            background: #fff7ed;
-        }
-
-        th,
-        td {
-            padding: 14px;
-            font-size: 14px;
-            text-align: left;
-        }
-
-        td {
-            border-top: 1px solid #f1f5f9;
-        }
-
-        tbody tr:hover {
-            background: #fff7ed;
-        }
-
-        .status {
-            padding: 5px 10px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        .pago {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .pendente {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        /* ================= MODAL ================= */
-
-            .modal {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.55);
-            backdrop-filter: blur(3px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            z-index: 9999;
-            overflow-y: auto;
-            }
-
-            .modal-box {
-                background: #ffffff;
-                width: 100%;
-                max-width: 800px;
-                max-height: 90vh;
-                border-radius: 16px;
-                padding: 24px;
-                box-shadow: 0 20px 40px rgba(0,0,0,.15);
-                display: flex;
-                flex-direction: column;
-                animation: fadeIn .2s ease;
-            }
-
-            @keyframes fadeIn {
-                from { transform: translateY(10px); opacity: 0; }
-                to { transform: translateY(0); opacity: 1; }
-            }
-
-            .modal-box h3 {
-                margin: 0 0 16px 0;
-                font-size: 18px;
-                color: #1e293b;
-            }
-
-            /* Scroll interno da tabela */
-            .modal-box table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 14px;
-                min-width: 600px;
-            }
-
-            .modal-box thead {
-                background: #f97316;
-                color: #fff;
-            }
-
-            .modal-box th,
-            .modal-box td {
-                padding: 10px;
-                border-bottom: 1px solid #e5e7eb;
-                text-align: left;
-            }
-
-            .modal-box tbody {
-                display: block;
-                overflow-y: auto;
-                max-height: 300px;
-            }
-
-            .modal-box thead,
-            .modal-box tbody tr {
-                display: table;
-                width: 100%;
-                table-layout: fixed;
-            }
-
-            .modal-box tbody tr {
-                cursor: pointer;
-                transition: background .15s ease;
-            }
-
-            .modal-box tbody tr:hover {
-                background: #fff7ed;
-            }
-
-            /* Bot�o fechar */
-            .modal-box .btn-secondary {
-                margin-top: 18px;
-                align-self: flex-end;
-            }
-
-                /* Scroll horizontal se precisar */
-            .modal-box {
-                overflow: hidden;
-            }
-
-            .modal-table-wrapper {
-                overflow-x: auto;
-                max-height: 300px;
-                overflow-y: auto;
-                border-radius: 10px;
-            }
-
-            /* Tabela normal */
-            .modal-box table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 14px;
-            }
-
-            .modal-box thead {
-                background: #f97316;
-                color: #fff;
-                position: sticky;
-                top: 0;
-            }
-
-            .modal-box th,
-            .modal-box td {
-                padding: 10px;
-                border-bottom: 1px solid #e5e7eb;
-                text-align: left;
-            }
-
-            .modal-box tbody tr:hover {
-                background: #fff7ed;
-                cursor: pointer;
-            }
-
-            .modal-table-wrapper{
-                max-height:350px;
-                overflow-y:auto;
-                border:1px solid #e5e7eb;
-                border-radius:8px;
-            }
-    </style>
-</head>
-
+<?php $pageTitle = 'Extrato do Cliente'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmForcliExtrato.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmForcliExtrato.css') ?: time() ?>">
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
+<div class="page-content extrato-page">
 
-    <?php include __DIR__ . '/../base/navbarUser.php'; ?>
-
-    <div class="content">
-
-        <div class="page-title">Extrato do Cliente</div>
-
-        <form method="GET" id = "formFiltro" class="filters">
-
-            <input type="hidden" name="cliente" id="clienteId" value="<?= $clienteFiltro ?>">
-
-            <button type="button" class="btn-primary" onclick="abrirModalCliente()">
-                <i class="fa-solid fa-user"></i> Selecionar Cliente
-            </button>
-
-            <input type="date" name="dataInicial" value="<?= $dataInicial ?>">
-            <input type="date" name="dataFinal" value="<?= $dataFinal ?>">
-
-            <select name="status" id="status">
-                <option value="">Todos</option>
-                <option value="0" <?=($statusFiltro=='0')?'selected':''?>>Em Aberto</option>
-                <option value="2" <?=($statusFiltro=='2')?'selected':''?>>Orçamento</option>
-                <option value="1" <?=($statusFiltro=='1')?'selected':''?>>Pago</option>
-                <option value="3" <?=($statusFiltro=='3')?'selected':''?>>Débito</option>
-                <option value="4" <?=($statusFiltro=='4')?'selected':''?>>Débito pago</option>
-            </select>
-                    
-            <button class="btn-primary">
-                <i class="fa-solid fa-filter"></i> Filtrar
-            </button>
-
-            <button type="button" class="btn btn-secondary" onclick="imprimirLista()">
-                🖨 Imprimir
-            </button>
-
-            <!-- FILTRO TIPO DE EXTRATO -->
-            <select name="tipo" id="tipo">
-                <option value=0 <?= (!isset($_GET['tipo']) || $_GET['tipo'] == 0) ? 'selected' : '' ?>>
-                    Todos
-                </option>
-
-                <option value="1" <?= ($_GET['tipo'] ?? '') == 1 ? 'selected' : '' ?>>
-                    Pedidos / Vendas
-                </option>
-
-                <option value="2" <?= ($_GET['tipo'] ?? '') == 2 ? 'selected' : '' ?>>
-                    Lançamentos de Caixa
-                </option>
-            </select>
-
-        </form>
-
-        <div class="summary">
-            <div class="summary-box">
-                <h4>Total Pago</h4>
-                <strong>R$ <?= number_format($totalPago,2,',','.') ?></strong>
-            </div>
-
-            <div class="summary-box">
-                <h4>Total Pendente</h4>
-                <strong>R$ <?= number_format($totalPendente,2,',','.') ?></strong>
-            </div>
-            
-            <div class="summary-box">
-                <h4>Lucro</h4>
-                <strong>R$ <?= number_format($totalLucro,2,',','.') ?></strong>
-            </div>
-            
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1>Extrato do Cliente</h1>
+            <p>Histórico de pedidos, vendas e lançamentos de caixa por cliente e período.</p>
         </div>
-
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Data</th>
-                        <th>Cliente</th>
-                        <th>Obs. Pedido</th>
-                        <th>Descrição</th>
-                        <th>Itens</th>
-                        <th>Valor</th>
-                        <th>Lucro</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if(count($lista) > 0): ?>
-                    <?php foreach($lista as $item): ?>
-                    <!--<tr>-->
-                    <!--<tr onclick="abrirLancamento(<?= $item['ControleMovimento'] ?>)" style="cursor:pointer;">-->
-                    
-                        <tr 
-                            <?php if (!empty($item['ControleMovimento'])): ?>
-                            onclick="abrirLancamento(<?= (int)$item['ControleMovimento'] ?>)"
-                            style="cursor:pointer;"
-                            <?php endif; ?>
-                        >
-                         
-                        <td><?= date('d/m/Y', strtotime($item['Data'])) ?></td>
-                        <td><?= $item['Nome'] ?></td>
-                        <td><?= $item['Obs'] ?></td>
-                        <td><?= $item['Descricao'] ?></td>
-                        <td><?= $item['Itens'] ?></td>
-                        <td>R$ <?= number_format($item['Valor'] ?? 0,2,',','.') ?></td>
-
-                        <td>R$ <?= number_format($item['Lucro'] ?? 0,2,',','.') ?></td>
-                        
-                        <td>
-                            <?php if ($item['Status'] == 3): ?>
-                                <span class="status pendente">Débito em aberto</span>
-                        
-                            <?php elseif ($item['Status'] == 4): ?>
-                                <span class="status pago"><?= mb_convert_encoding('Débito Pago', 'UTF-8', 'ISO-8859-1') ?></span>
-                        
-                            <?php elseif ($item['DataPgto']): ?>
-                                <span class="status pago">Pago</span>
-                        
-                            <?php else: ?>
-                                <span class="status pendente">Pendente</span>
-                            <?php endif; ?>
-                        </td>
-                        
-                        <!--<td>-->
-                        <!--    <?php if($item['DataPgto'] || $item['Status'] == 4): ?>-->
-                        <!--        <span class="status pago">Pago</span>-->
-                        <!--    <?php else: ?>-->
-                        <!--        <span class="status pendente">Pendente</span>-->
-                        <!--    <?php endif; ?>-->
-                        <!--</td>-->
-
-                    </tr>
-                    <?php endforeach; ?>
-                    <?php else: ?>
-                    <tr>
-                        <td colspan="5">Nenhum registro encontrado.</td>
-                    </tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-
-    </div>
-
-    <!-- MODAL CLIENTE -->
-
-    <div class="modal" id="modalCliente">
-        <div class="modal-box">
-            <h3>Selecionar Cliente</h3>
-
-            <input type="text" id="buscaCliente" placeholder="Digite para buscar..." onkeyup="filtrarCliente()">
-
-            <table>
-                <tbody id="listaClientes">
-                    <?php foreach($clientes as $c): ?>
-                    <tr onclick="selecionarCliente('<?= $c['id'] ?>','<?= $c['Nome'] ?>')">
-                        <td><?= $c['Nome'] ?></td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-
-            <button class="btn-primary" onclick="fecharModalClienteComReset()">Fechar</button>
-
+        <div class="page-header-actions">
+            <?php if ($clienteFiltro !== ''): ?>
+                <a href="/gerencial/Cliente?id=<?= (int)$clienteFiltro ?>" class="btn btn-outline"><i class="fa-solid fa-user-pen"></i> Abrir cadastro</a>
+            <?php endif; ?>
+            <button type="button" class="btn btn-accent" onclick="imprimirLista()"><i class="fa-solid fa-print"></i> Imprimir extrato</button>
         </div>
     </div>
+
+    <!-- FILTROS -->
+    <form method="GET" id="formFiltro" class="section-card extrato-filtros">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-filter"></i></div>
+            <div><h3>Filtros</h3><p>Escolha o cliente, o período e o tipo de movimento</p></div>
+            <div class="sc-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="periodo('hoje')">Hoje</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="periodo('mes')">Este mês</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="periodo('30')">30 dias</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="periodo('ano')">Este ano</button>
+            </div>
+        </div>
+        <div class="section-card-body">
+            <input type="hidden" name="cliente" id="clienteId" value="<?= htmlspecialchars((string)$clienteFiltro) ?>">
+            <div class="form-grid">
+                <div class="form-group col-4">
+                    <label class="form-label">Cliente</label>
+                    <div class="ad-lookup">
+                        <input type="text" id="clienteNome" readonly value="<?= htmlspecialchars($nomeClienteFiltro) ?>"
+                               placeholder="Todos os clientes — clique para pesquisar..." onclick="abrirModalCliente()">
+                        <button type="button" title="Limpar" onclick="limparCliente()"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="ad-lookup-search" title="Pesquisar cliente" onclick="abrirModalCliente()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    </div>
+                </div>
+                <div class="form-group col-2">
+                    <label class="form-label" for="dataInicial">Data inicial</label>
+                    <input class="form-control" type="date" name="dataInicial" id="dataInicial" value="<?= htmlspecialchars($dataInicial) ?>">
+                </div>
+                <div class="form-group col-2">
+                    <label class="form-label" for="dataFinal">Data final</label>
+                    <input class="form-control" type="date" name="dataFinal" id="dataFinal" value="<?= htmlspecialchars($dataFinal) ?>">
+                </div>
+                <div class="form-group col-2">
+                    <label class="form-label" for="status">Status</label>
+                    <select class="form-control" name="status" id="status">
+                        <option value="">Todos</option>
+                        <option value="0" <?= ($statusFiltro == '0') ? 'selected' : '' ?>>Em Aberto</option>
+                        <option value="2" <?= ($statusFiltro == '2') ? 'selected' : '' ?>>Orçamento</option>
+                        <option value="1" <?= ($statusFiltro == '1') ? 'selected' : '' ?>>Pago</option>
+                        <option value="3" <?= ($statusFiltro == '3') ? 'selected' : '' ?>>Débito</option>
+                        <option value="4" <?= ($statusFiltro == '4') ? 'selected' : '' ?>>Débito pago</option>
+                    </select>
+                </div>
+                <div class="form-group col-2">
+                    <label class="form-label" for="tipo">Tipo de extrato</label>
+                    <select class="form-control" name="tipo" id="tipo">
+                        <option value="0" <?= (!isset($_GET['tipo']) || $_GET['tipo'] == 0) ? 'selected' : '' ?>>Todos</option>
+                        <option value="1" <?= (($_GET['tipo'] ?? '') == 1) ? 'selected' : '' ?>>Pedidos / Vendas</option>
+                        <option value="2" <?= (($_GET['tipo'] ?? '') == 2) ? 'selected' : '' ?>>Lançamentos de Caixa</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="section-card-footer">
+            <a href="/gerencial/Cliente/Extrato" class="btn btn-outline"><i class="fa-solid fa-rotate-left"></i> Limpar filtros</a>
+            <button type="submit" class="btn btn-accent"><i class="fa-solid fa-magnifying-glass"></i> Filtrar</button>
+        </div>
+    </form>
+
+    <!-- KPIs -->
+    <div class="extrato-kpis">
+        <div class="kpi-card">
+            <div class="kpi-icon green"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="extrato-kpi-text"><span class="extrato-kpi-label">Total pago</span><strong class="extrato-kpi-value is-green"><?= $fmt($totalPago) ?></strong></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon red"><i class="fa-solid fa-hourglass-half"></i></div>
+            <div class="extrato-kpi-text"><span class="extrato-kpi-label">Total pendente</span><strong class="extrato-kpi-value is-red"><?= $fmt($totalPendente) ?></strong></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon orange"><i class="fa-solid fa-chart-line"></i></div>
+            <div class="extrato-kpi-text"><span class="extrato-kpi-label">Lucro</span><strong class="extrato-kpi-value"><?= $fmt($totalLucro) ?></strong></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon orange"><i class="fa-solid fa-list-ol"></i></div>
+            <div class="extrato-kpi-text"><span class="extrato-kpi-label">Movimentos</span><strong class="extrato-kpi-value"><?= count($lista) ?></strong>
+                <small><?= $qtdPedidos ?> pedido(s) · <?= $qtdCaixa ?> caixa</small></div>
+        </div>
+    </div>
+
+    <!-- MOVIMENTOS -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-receipt"></i></div>
+            <div>
+                <h3>Movimentos<?= $nomeClienteFiltro ? ' — ' . htmlspecialchars($nomeClienteFiltro) : '' ?></h3>
+                <p><?= date('d/m/Y', strtotime($dataInicial ?: $dataHoje)) ?> até <?= date('d/m/Y', strtotime($dataFinal ?: $dataHoje)) ?> · clique em um pedido para abri-lo</p>
+            </div>
+            <div class="sc-actions"><span class="badge badge-accent"><?= count($lista) ?> registro(s)</span></div>
+        </div>
+        <?php if (count($lista) > 0): ?>
+            <div class="table-wrapper extrato-table">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width:100px">Data</th>
+                            <th>Cliente</th>
+                            <th>Obs. pedido</th>
+                            <th>Descrição</th>
+                            <th>Itens</th>
+                            <th class="num">Valor</th>
+                            <th class="num">Lucro</th>
+                            <th style="width:140px">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($lista as $item):
+                            $ctrl = (int)($item['ControleMovimento'] ?? 0); ?>
+                            <tr<?php if ($ctrl): ?> class="is-link" onclick="abrirLancamento(<?= $ctrl ?>)" title="Abrir pedido #<?= $ctrl ?>"<?php endif; ?>>
+                                <td class="nowrap"><?= !empty($item['Data']) ? date('d/m/Y', strtotime($item['Data'])) : '—' ?></td>
+                                <td>
+                                    <div class="extrato-cli"><?= htmlspecialchars($item['Nome'] ?? '', ENT_QUOTES, 'UTF-8') ?></div>
+                                    <small class="extrato-origem"><?= $ctrl ? '<i class="fa-solid fa-cart-shopping"></i> Pedido #' . $ctrl : '<i class="fa-solid fa-cash-register"></i> Lançamento de caixa' ?></small>
+                                </td>
+                                <td class="extrato-txt"><?= htmlspecialchars($item['Obs'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                <td class="extrato-txt"><?= htmlspecialchars($item['Descricao'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                <td class="extrato-txt"><?= htmlspecialchars($item['Itens'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                <td class="num strong"><?= $fmt($item['Valor'] ?? 0) ?></td>
+                                <td class="num <?= ((float)($item['Lucro'] ?? 0)) < 0 ? 'neg' : 'pos' ?>"><?= $fmt($item['Lucro'] ?? 0) ?></td>
+                                <td>
+                                    <?php if (($item['Status'] ?? null) == 3): ?>
+                                        <span class="badge badge-danger"><i class="fa-solid fa-circle-exclamation"></i> Débito em aberto</span>
+                                    <?php elseif (($item['Status'] ?? null) == 4): ?>
+                                        <span class="badge badge-success"><i class="fa-solid fa-check-double"></i> Débito pago</span>
+                                    <?php elseif (!empty($item['DataPgto'])): ?>
+                                        <span class="badge badge-success"><i class="fa-solid fa-check"></i> Pago</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-warning"><i class="fa-regular fa-clock"></i> Pendente</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="5">Totais do período</td>
+                            <td class="num"><?= $fmt($totalPago + $totalPendente) ?></td>
+                            <td class="num"><?= $fmt($totalLucro) ?></td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        <?php else: ?>
+            <div class="section-card-body">
+                <div class="empty-state">
+                    <i class="fa-regular fa-folder-open"></i>
+                    <h3>Nenhum movimento encontrado</h3>
+                    <p>Ajuste o cliente, o período ou o status nos filtros acima.</p>
+                </div>
+            </div>
+        <?php endif; ?>
+    </div>
+
+</div>
 
 <script>
+    const clientesExtrato = <?= json_encode(array_map(fn($c) => ['id' => $c['id'], 'Nome' => $c['Nome'], 'Documento' => $c['Documento'] ?? '', 'Situacao' => !empty($c['Inativo']) ? 'Inativo' : ''], $clientes), JSON_INVALID_UTF8_SUBSTITUTE) ?>;
 
     function abrirModalCliente() {
-        const modal = document.getElementById('modalCliente');
-        const campoBusca = document.getElementById('buscaCliente');
-
-        modal.style.display = 'flex';
-        // delay antes do focus
-        setTimeout(() => {
-            campoBusca.focus();
-            campoBusca.select();
-        }, 100);
-        
-    }
-
-    function fecharModalCliente() {
-        document.getElementById('modalCliente').style.display = 'none';
-        document.getElementById('buscaCliente').value = '';
-        const linhas = document.querySelectorAll('#listaClientes tr');
-        linhas.forEach(l => l.style.display = '');
-    }
-
-    function selecionarCliente(id, nome) {
-        document.getElementById('clienteId').value = id;
-        fecharModalCliente();
-    }
-
-    function filtrarCliente() {
-        let input = document.getElementById('buscaCliente').value.toLowerCase();
-        let linhas = document.querySelectorAll('#listaClientes tr');
-
-        linhas.forEach(l => {
-            let texto = l.innerText.toLowerCase();
-            l.style.display = texto.includes(input) ? '' : 'none';
+        AdSearch.open({
+            title: 'Selecionar cliente',
+            subtitle: 'Filtre o extrato por um cliente / fornecedor',
+            icon: 'fa-user',
+            placeholder: 'Buscar por nome ou CPF/CNPJ...',
+            items: clientesExtrato,
+            columns: [
+                { key: 'Nome', label: 'Cliente', main: true },
+            ],
+            subKey: 'Documento',
+            searchKeys: ['Nome', 'Documento'],
+            onSelect: c => {
+                document.getElementById('clienteId').value = c.id;
+                document.getElementById('clienteNome').value = c.Nome || '';
+                document.getElementById('formFiltro').submit();
+            },
+            allowClear: true,
+            onClear: limparCliente
         });
+    }
+    function limparCliente() {
+        document.getElementById('clienteId').value = '';
+        document.getElementById('clienteNome').value = '';
+    }
+    // compatibilidade com chamadas antigas
+    function selecionarCliente(id, nome) { document.getElementById('clienteId').value = id; document.getElementById('clienteNome').value = nome || ''; }
+    function fecharModalCliente() { AdSearch.close && AdSearch.close(); }
+    function fecharModalClienteComReset() { fecharModalCliente(); limparCliente(); }
+
+    function periodo(p) {
+        const pad = n => String(n).padStart(2, '0');
+        const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        const hoje = new Date();
+        let ini = new Date(hoje);
+        if (p === 'mes') ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+        else if (p === '30') ini.setDate(hoje.getDate() - 30);
+        else if (p === 'ano') ini = new Date(hoje.getFullYear(), 0, 1);
+        document.getElementById('dataInicial').value = iso(ini);
+        document.getElementById('dataFinal').value = iso(hoje);
+        document.getElementById('formFiltro').submit();
     }
 
     function imprimirLista() {
-        const form = document.getElementById("formFiltro");
-
-        const formData = new FormData(form);
-
-        const url = new URLSearchParams(formData).toString();
-
-        window.open("/gerencial/Cliente/Extrato/Imprimir?" + url, "_blank");
-    }
-    
-    function abrirLancamento(id) {                        
-        window.location.href = 'Pedido?id=' + id;
-    }
-    
-    
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            fecharModalClienteComReset();
-        }
-    });
-    
-    function fecharModalClienteComReset() {
-        document.getElementById('modalCliente').style.display = 'none';
-        document.getElementById('clienteId').value = '';
-        document.getElementById('buscaCliente').value = '';
-    
-        const linhas = document.querySelectorAll('#listaClientes tr');
-        linhas.forEach(l => l.style.display = '');
+        const url = new URLSearchParams(new FormData(document.getElementById('formFiltro'))).toString();
+        window.open('/gerencial/Cliente/Extrato/Imprimir?' + url, '_blank');
     }
 
-    document.getElementById('modalCliente').addEventListener('click', function(e) {
-    
-        const modalBox = this.querySelector('.modal-box');
-    
-        // se clicou fora da caixa
-        if (!modalBox.contains(e.target)) {
-            fecharModalClienteComReset();
-        }
-    
-    });
-    
-    
-    </script>
+    function abrirLancamento(id) {
+        window.location.href = '/gerencial/Pedido?id=' + id;
+    }
+</script>
 
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 </body>
-
 </html>

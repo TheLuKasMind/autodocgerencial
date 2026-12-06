@@ -1,0 +1,163 @@
+/* Usa variáveis do /gerencial/css/design-system.css
+ * Adapta-se automaticamente ao tema claro e escuro.
+ */
+
+/*
+ * frmBackup.css
+ * CSS específico de frmBackup.php
+ * Importa e complementa /gerencial/css/design-system.css
+ */
+
+.backup-wrapper{
+            max-width:700px;
+            margin:0 auto;
+        }
+
+        .backup-card{
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            padding:35px;
+            box-shadow:0 10px 30px rgba(0,0,0,0.06);
+            border:1px solid #fed7aa;
+            text-align:center;
+        }
+
+        .backup-icon{
+            width:90px;
+            height:90px;
+            margin:0 auto 20px;
+            border-radius:50%;
+            background:linear-gradient(135deg,#f97316,#ea580c);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-size:42px;
+            color:#fff;
+            box-shadow:0 12px 25px rgba(249,115,22,.3);
+        }
+
+        .backup-title{
+            font-size:28px;
+            font-weight:700;
+            color:#222;
+            margin-bottom:10px;
+        }
+
+        .backup-desc{
+            font-size:15px;
+            color:#666;
+            line-height:1.7;
+            margin-bottom:30px;
+        }
+
+        .backup-info{
+            background: var(--accent-soft);
+            border:1px solid #fdba74;
+            color:#9a3412;
+            border-radius: var(--radius-md);
+            padding:18px;
+            text-align:left;
+            margin-bottom:30px;
+        }
+
+        .backup-info ul{
+            margin:10px 0 0 20px;
+            padding:0;
+        }
+
+        .backup-info li{
+            margin-bottom:8px;
+        }
+
+        .btn-backup{
+            background:linear-gradient(135deg,#f97316,#ea580c);
+            color:#fff;
+            border:none;
+            border-radius: var(--radius-md);
+            padding:18px 28px;
+            font-size:16px;
+            font-weight:700;
+            cursor:pointer;
+            transition:.25s ease;
+            min-width:320px;
+            box-shadow:0 12px 25px rgba(249,115,22,.25);
+        }
+
+        .btn-backup:hover{
+            transform:translateY(-2px) scale(1.01);
+            box-shadow:0 18px 35px rgba(249,115,22,.35);
+        }
+
+        .btn-backup:active{
+            transform:scale(.98);
+        }
+
+        @media(max-width:700px){
+
+            .backup-card{
+                padding:25px;
+            }
+
+            .btn-backup{
+                width:100%;
+                min-width:100%;
+            }
+        }
+
+        @keyframes loadingMove {
+            0% {
+                transform: translateX(-100%);
+            }
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        .btn-auth {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 16px 28px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all .25s ease;
+            min-width: 320px;
+
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+
+            box-shadow:
+                0 8px 20px rgba(34, 197, 94, 0.25),
+                inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+
+        .btn-auth:hover {
+            transform: translateY(-3px);
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            box-shadow:
+                0 15px 35px rgba(34, 197, 94, 0.35),
+                inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+
+        .btn-auth:active {
+            transform: translateY(-1px);
+        }
+
+        .btn-auth:disabled {
+            opacity: .7;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+
+        @media(max-width:700px) {
+            .btn-auth {
+                width: 100%;
+                min-width: 100%;
+            }
+        }

@@ -1,0 +1,109 @@
+/*
+ * frmMulta.css — Cadastro de Multa
+ * Complementa /gerencial/css/design-system.css (tema claro/escuro via variáveis)
+ */
+
+.multa-page { max-width: 1280px; }
+
+/* ── Cabeçalho em destaque (laranja) ── */
+.multa-hero {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    background: var(--brand-grad);
+    color: #fff;
+    border-radius: var(--radius-lg);
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 10px 28px rgba(234, 88, 12, .22);
+    position: relative; overflow: hidden;
+}
+.multa-hero::after {
+    content: ""; position: absolute; right: -60px; top: -80px;
+    width: 260px; height: 260px; border-radius: 50%;
+    background: rgba(255,255,255,.08); pointer-events: none;
+}
+.multa-hero-icon {
+    width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+    background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+}
+.multa-hero-text { flex: 1; min-width: 220px; }
+.multa-hero-text h1 { margin: 0; font-size: 22px; font-weight: 800; color: #fff; }
+.multa-hero-text p  { margin: 3px 0 0; font-size: 13px; color: rgba(255,255,255,.88); }
+.multa-hero-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; position: relative; z-index: 1; }
+.btn-hero {
+    background: #fff; color: var(--accent-dark); border: 1px solid #fff; font-weight: 700;
+}
+.btn-hero:hover { background: var(--accent-soft); color: var(--accent-dark); }
+.multa-status-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35);
+    padding: 7px 12px; border-radius: var(--radius-full); font-size: 12.5px; font-weight: 700;
+}
+.multa-status-pill i { font-size: 8px; }
+
+/* ── Layout em duas colunas ── */
+.multa-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.multa-side { position: sticky; top: 20px; }
+@media (max-width: 1100px) {
+    .multa-layout { grid-template-columns: 1fr; }
+    .multa-side { position: static; }
+}
+
+/* Cards com faixa laranja à esquerda no cabeçalho */
+.multa-page .section-card { border-top: 3px solid var(--accent); }
+.multa-page .section-card-header { background: var(--header-tint); }
+.multa-page .form-label { font-weight: 600; }
+.multa-page .req { color: var(--danger); }
+.multa-page textarea.form-control { min-height: 120px; resize: vertical; }
+.input-placa, .input-upper { text-transform: uppercase; }
+.input-placa { font-weight: 700; letter-spacing: 1.5px; }
+
+.multa-cli-doc { margin-top: 6px; font-size: 12px; color: var(--text-muted); min-height: 16px; }
+
+/* ── Prazo de defesa ── */
+.multa-prazo { margin-top: 6px; font-size: 12px; font-weight: 700; }
+.multa-prazo.ok      { color: var(--success); }
+.multa-prazo.urgente { color: var(--warning); }
+.multa-prazo.vencido { color: var(--danger); }
+
+/* ── Opções (checkbox em cartão) ── */
+.multa-toggles { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.multa-toggle {
+    display: flex; align-items: center; gap: 12px; cursor: pointer;
+    padding: 11px 13px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface-2); transition: var(--transition);
+}
+.multa-toggle:hover { border-color: var(--accent-border); background: var(--accent-soft); }
+.multa-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.mt-box {
+    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+    border: 2px solid var(--border-strong); background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    color: transparent; font-size: 11px; transition: var(--transition);
+}
+.mt-text { display: flex; flex-direction: column; line-height: 1.25; }
+.mt-text strong { font-size: 13px; color: var(--text); }
+.mt-text small  { font-size: 11.5px; color: var(--text-muted); }
+.multa-toggle:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.multa-toggle input:checked + .mt-box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.multa-toggle input:focus-visible + .mt-box { box-shadow: 0 0 0 3px var(--ring); }
+
+.multa-alerta {
+    display: none; align-items: flex-start; gap: 10px; margin-top: 14px;
+    padding: 11px 13px; border-radius: var(--radius);
+    background: var(--danger-soft); border: 1px solid var(--danger-border);
+    color: var(--danger); font-size: 12.5px; font-weight: 600;
+}
+
+/* ── Barra de ações (fixa no rodapé da área) ── */
+.multa-actions {
+    position: sticky; bottom: 0; z-index: 5;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 4px; padding: 14px 18px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+}
+.multa-actions-right { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-danger-outline { background: transparent; color: var(--danger); border: 1px solid var(--danger-border); }
+.btn-danger-outline:hover { background: var(--danger-soft); border-color: var(--danger); }

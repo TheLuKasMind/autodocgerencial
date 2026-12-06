@@ -1,0 +1,87 @@
+/* ============================================================
+   Cadastro de Cliente / Fornecedor — estilos específicos
+   Base visual: design-system.css (section-card, form-grid, ad-lookup, btn-row...)
+   Apenas variáveis do tema (laranja / dark mode).
+   ============================================================ */
+.forcli-page { padding-bottom: 32px; }
+
+/* Resumo do cliente (modo edição) */
+.forcli-summary {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 16px 20px; margin-bottom: 20px;
+    background: var(--brand-grad, var(--accent));
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md, var(--shadow-sm));
+    color: #fff;
+}
+.forcli-avatar {
+    width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35);
+    font-size: 22px; font-weight: 800;
+}
+.forcli-summary-info { display: flex; flex-direction: column; min-width: 0; }
+.forcli-summary-info strong { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.forcli-summary-info span { font-size: 13px; opacity: .92; }
+.forcli-summary-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.forcli-summary-badges .badge { background: rgba(255,255,255,.95); }
+.forcli-summary-kpi {
+    margin-left: auto; text-align: right;
+    padding: 8px 16px; border-radius: 12px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
+}
+.forcli-summary-kpi span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .9; }
+.forcli-summary-kpi strong { font-size: 20px; font-weight: 800; }
+
+.forcli-two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+@media (max-width: 1000px) { .forcli-two-cols { grid-template-columns: 1fr; } }
+
+.forcli-hint { display: block; margin-top: 5px; font-size: 11.5px; color: var(--text-muted); }
+.forcli-hint i { color: var(--accent); }
+
+/* Checkbox "inativo" em formato de cartão */
+.forcli-check {
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    min-height: 40px; padding: 6px 12px; margin: 0;
+    border: 1px solid var(--border); border-radius: var(--radius-sm, 8px);
+    background: var(--surface-2);
+}
+.forcli-check:hover { border-color: var(--accent-border); }
+.forcli-check input { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; }
+.forcli-check span { font-size: 13px; color: var(--text); line-height: 1.2; }
+.forcli-check small { display: block; font-size: 11px; color: var(--text-muted); }
+
+/* Área de upload */
+.forcli-upload {
+    padding: 16px; margin-bottom: 16px;
+    border: 1px dashed var(--accent-border); border-radius: var(--radius-md);
+    background: var(--accent-soft);
+}
+.forcli-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.forcli-file {
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+    height: 40px; padding: 0 12px; margin: 0;
+    border: 1px solid var(--border); border-radius: var(--radius-sm, 8px);
+    background: var(--surface); color: var(--text-muted); font-size: 13px;
+    overflow: hidden; white-space: nowrap;
+}
+.forcli-file span { overflow: hidden; text-overflow: ellipsis; }
+.forcli-file i { color: var(--accent); }
+.forcli-file:hover { border-color: var(--accent); }
+.forcli-file.has-file { color: var(--text); border-color: var(--accent-border); }
+.forcli-upload-btn { display: flex; align-items: flex-end; }
+.forcli-upload-btn .btn { width: 100%; justify-content: center; }
+
+.forcli-filename { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.forcli-filename i { color: var(--accent); margin-right: 4px; }
+.forcli-filename small { color: var(--text-muted); }
+.forcli-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px; color: var(--text-muted); font-size: 13px; }
+.forcli-empty i { font-size: 26px; color: var(--border-strong, var(--border)); }
+
+.forcli-actions .section-card-footer { border-top: 0; justify-content: flex-start; }
+.forcli-spacer { flex: 1; }
+.btn-row + .btn-row { margin-left: 4px; }
+a.btn-row { text-decoration: none; }
+
+.forcli-page .data-table th { text-align: left; }
+.forcli-page .data-table th:last-child { text-align: right; }

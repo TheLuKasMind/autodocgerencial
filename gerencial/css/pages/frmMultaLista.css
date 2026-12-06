@@ -1,0 +1,20 @@
+/*
+ * frmMultaLista.css — Lista de Multas
+ * Complementa /gerencial/css/design-system.css (variáveis, claro/escuro)
+ */
+.multa-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-bottom: 18px; }
+
+.multa-filtros { border-top: 3px solid var(--accent); background: var(--header-tint); }
+.multa-filtros .mf-wide { grid-column: span 2; }
+.multa-filtros .mf-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+    padding-top: 12px; border-top: 1px dashed var(--border); }
+@media (max-width: 600px) { .multa-filtros .mf-wide { grid-column: auto; } }
+
+.multa-table td { vertical-align: middle; }
+.multa-table .mt-cliente { font-weight: 600; color: var(--text); }
+.placa-tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; letter-spacing: 1px;
+    background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
+.prazo-vencido { color: var(--danger); font-weight: 700; }
+.prazo-urgente { color: var(--warning); font-weight: 700; }
+.multa-vazio { text-align: center; padding: 46px 20px !important; color: var(--text-muted); }
+.multa-vazio i { display: block; font-size: 30px; color: var(--text-subtle); margin-bottom: 10px; }

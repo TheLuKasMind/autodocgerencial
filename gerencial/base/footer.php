@@ -1,20 +1,38 @@
+<?php $_dsv_ft = @filemtime(__DIR__.'/../css/design-system.css') ?: time(); ?>
 <style>
-.footer {
-    width: 100%;
-    background: #ffffff;
-    border-top: 2px solid #ff7b00;  
-    padding: 10px 0;           
+.ds-footer {
+    margin-left: var(--nav-w);
+    padding: 16px 30px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 12px;
     text-align: center;
-    font-family: "Inter", sans-serif;
-    color: #666;
-    font-size: 12.5px;  
-    margin-top: 20px;
+    transition: margin-left .28s ease, background .25s ease;
 }
-
-.footer p {
-    margin: 2px 0;
+.ds-footer strong { color: var(--accent); }
+.ds-footer.expanded { margin-left: 0 !important; }
+@media (max-width: 768px) {
+    .ds-footer { margin-left: 0 !important; padding: 14px 16px; }
 }
 </style>
-<footer>
-    © <?php echo date('Y'); ?> <strong>Autodoc Gerencial</strong> • Sistema de gestão para despachantes
+<footer class="ds-footer" id="dsFooter">
+    &copy; <?php echo date('Y'); ?> <strong>Autodoc Gerencial</strong> &bull; Sistema de gestão para despachantes
 </footer>
+<script>
+/* Sincroniza footer com estado do sidebar */
+(function(){
+    function syncFooter(){
+        var sb = document.getElementById('sidebar');
+        var ft = document.getElementById('dsFooter');
+        if (!ft) return;
+        ft.classList.toggle('expanded', sb ? sb.classList.contains('collapsed') : false);
+    }
+    syncFooter();
+    /* Observa mudanças de classe no sidebar */
+    var sb = document.getElementById('sidebar');
+    if (sb && window.MutationObserver) {
+        new MutationObserver(syncFooter).observe(sb, { attributes: true, attributeFilter: ['class'] });
+    }
+})();
+</script>

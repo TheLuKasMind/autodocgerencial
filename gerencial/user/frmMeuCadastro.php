@@ -33,6 +33,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'Bairro' => $_POST['Bairro'] ?? ''
     ];
 
+    /* A logo não é mais reenviada no formulário (evita página de 300KB+).
+       Campo vazio = manter a logo atual; LogoRemover=1 = apagar. */
+    if (!empty($_POST['LogoRemover'])) {
+        $dadosCadastro['LogoBase64'] = '';
+    } elseif ($dadosCadastro['LogoBase64'] === '') {
+        $logoAtual = ExSqlNET('SELECT LogoBase64 FROM user WHERE id = ?', null, [$usuarioId]);
+        $dadosCadastro['LogoBase64'] = $logoAtual[0]['LogoBase64'] ?? '';
+    }
+
     $retorno = MeuCadastro($dadosCadastro, 'ATUALIZAR');
     if ($retorno === '') {
         $mensagem = 'Cadastro atualizado com sucesso!';
@@ -59,200 +68,247 @@ if (!$dadosUsuario) {
 }
 
 $usuario = $dadosUsuario[0];
-?>
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meu Cadastro | Autodoc Gerencial</title>
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <style>
-        .content{width:min(1180px,calc(100% - 40px));max-width:1180px;margin:30px auto 48px;padding:0}
-        .page-title{font-size:28px;line-height:1.25;font-weight:750;letter-spacing:-.7px;color:#0f172a;margin:0 0 8px}
-        .page-subtitle{font-size:14px;line-height:1.6;color:#64748b;margin:0 0 22px;padding-top:2px}
-        .perfil-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 4px 18px rgba(15,23,42,.045)}
-        .content .alert{padding:13px 16px;border-radius:11px;border:1px solid #e2e8f0;font-size:14px;margin-bottom:20px;line-height:1.5}
-        .content .alert.success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
-        .content .alert.error{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
-        .tabs-config{display:flex;gap:9px;margin:0 0 24px;flex-wrap:wrap;border-bottom:1px solid #e2e8f0;padding-bottom:14px}
-        .tab-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:10px 15px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#475569;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
-        .tab-btn:hover{border-color:#fdba74;background:#fff7ed;color:#9a3412}
-        .tab-btn.active{background:#fff7ed;border-color:#fdba74;color:#c2410c;box-shadow:inset 0 -2px 0 #f97316}
-        .tab-content{display:none}
-        .tab-content.active{display:block;animation:fade .18s ease}
-        @keyframes fade{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
-        .section-heading{display:flex;align-items:center;gap:10px;margin:0 0 20px;color:#1e293b;font-size:16px;font-weight:750;line-height:1.4}
-        .section-heading:before{content:"";display:block;width:4px;height:22px;border-radius:5px;background:#f97316;flex:0 0 4px}
-        .section-description{margin:-10px 0 22px;color:#64748b;font-size:13px;line-height:1.6}
-        .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 18px}
-        .form-group{display:flex;flex-direction:column;min-width:0}
-        .form-group label,.upload-box>label{display:block;margin:0 0 7px;color:#334155;font-size:13px;font-weight:650}
-        .form-group input:not([type="file"]),.form-group select{box-sizing:border-box;width:100%;min-height:43px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-family:inherit;font-size:14px;line-height:1.4;outline:none;transition:border-color .18s,box-shadow .18s,background .18s}
-        .form-group input:focus,.form-group select:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.13)}
-        .form-group input[readonly]{background:#f8fafc;color:#64748b;cursor:not-allowed}
-        .upload-box{border:1px dashed #fdba74;border-radius:12px;padding:20px;background:#fffaf5;transition:border-color .18s,background .18s}
-        .upload-box:hover{border-color:#f97316;background:#fff7ed}
-        #LogoArquivo{display:block;box-sizing:border-box;width:100%;max-width:100%;margin-top:8px;padding:10px;border:1px solid #e2e8f0;border-radius:9px;background:#fff;color:#475569;font-family:inherit;font-size:14px}
-        .logo-preview{display:block;max-width:100%;max-height:110px;object-fit:contain;margin-top:18px;padding:8px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
-        .upload-help{margin:10px 0 0;color:#64748b;font-size:13px;line-height:1.5}
-        .footer-actions{display:flex;justify-content:flex-end;margin-top:24px;padding-top:20px;border-top:1px solid #f1f5f9}
-        .content .btn-salvar{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 18px;border:1px solid transparent;border-radius:10px;background:#f97316;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 3px 8px rgba(249,115,22,.18);transition:transform .15s,box-shadow .15s,background .15s}
-        .content .btn-salvar:hover{background:#ea580c;box-shadow:0 5px 12px rgba(249,115,22,.23);transform:translateY(-1px)}
-        @media(max-width:850px){.content{width:calc(100% - 28px);margin-top:22px}.perfil-card{padding:20px}}
-        @media(max-width:560px){.content{width:calc(100% - 22px);margin:16px auto 30px}.page-title{font-size:23px}.page-subtitle{margin-bottom:17px}.perfil-card{padding:16px;border-radius:13px}.tabs-config{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:20px}.tab-btn{width:100%}.form-grid{grid-template-columns:1fr;gap:16px}.footer-actions{justify-content:stretch}.content .btn-salvar{width:100%}.upload-box{padding:15px}}
-    </style>
-</head>
+$temLogo = !empty($usuario['LogoBase64']);
+$hm = function ($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); };
+$nomeUsuario = trim((string)($usuario['Nome'] ?? ''));
+$iniciais = '';
+foreach (array_slice(preg_split('/\s+/', $nomeUsuario) ?: [], 0, 2) as $parte) {
+    $iniciais .= mb_strtoupper(mb_substr($parte, 0, 1, 'UTF-8'), 'UTF-8');
+}
+$camposPerfil = ['Documento', 'EstadoCivil', 'Numero', 'CEP', 'Cidade', 'Bairro', 'Rua', 'NumeroEndereco', 'UF'];
+$preenchidos = 0;
+foreach ($camposPerfil as $c) { if (!empty($usuario[$c])) $preenchidos++; }
+$pctPerfil = (int)round($preenchidos / count($camposPerfil) * 100);
+$pageTitle = 'Meu Cadastro'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmMeuCadastro.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmMeuCadastro.css') ?: time() ?>">
 <body>
-<?php include __DIR__ . '/../base/navbarUser.php'; ?>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-<div class="content">
-    <h1 class="page-title">Meu Cadastro</h1>
-    <p class="page-subtitle">Mantenha seus dados cadastrais, endereço e identidade visual atualizados.</p>
+<div class="page-content mc-page">
+
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1>Meu Cadastro</h1>
+            <p>Mantenha seus dados cadastrais, endereço e identidade visual atualizados.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="Configuracao" class="btn btn-outline"><i class="fa-solid fa-gear"></i> Configurações</a>
+            <button type="submit" form="formCadastro" class="btn btn-accent"><i class="fa-solid fa-floppy-disk"></i> Salvar alterações</button>
+        </div>
+    </div>
 
     <?php if ($mensagem): ?>
-        <div class="alert <?= htmlspecialchars($tipoMensagem, ENT_QUOTES, 'UTF-8') ?>">
-            <?= htmlspecialchars($mensagem, ENT_QUOTES, 'UTF-8') ?>
+        <div class="alert <?= $tipoMensagem === 'success' ? 'alert-success' : 'alert-danger' ?>">
+            <i class="fa-solid <?= $tipoMensagem === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation' ?>"></i>
+            <?= $hm($mensagem) ?>
         </div>
     <?php endif; ?>
 
-    <div class="perfil-card">
-        <form method="POST">
-            <div class="tabs-config" role="tablist" aria-label="Seções do cadastro">
-                <button type="button" class="tab-btn active" data-tab="tab-dados" role="tab" aria-selected="true">Dados Cadastrais</button>
-                <button type="button" class="tab-btn" data-tab="tab-endereco" role="tab" aria-selected="false">Endereço</button>
-                <button type="button" class="tab-btn" data-tab="tab-logo" role="tab" aria-selected="false">Logo</button>
+    <!-- PERFIL -->
+    <div class="mc-hero">
+        <div class="mc-avatar <?= $temLogo ? 'has-logo' : '' ?>" id="mcAvatar">
+            <?php if ($temLogo): ?>
+                <img src="<?= $hm($usuario['LogoBase64']) ?>" alt="Logo" id="previewLogo">
+            <?php else: ?>
+                <span id="mcIniciais"><?= $hm($iniciais ?: '?') ?></span>
+                <img src="" alt="Logo" id="previewLogo" style="display:none;">
+            <?php endif; ?>
+        </div>
+        <div class="mc-hero-info">
+            <h2><?= $hm($nomeUsuario) ?></h2>
+            <div class="mc-hero-meta">
+                <span><i class="fa-regular fa-envelope"></i> <?= $hm($usuario['Email'] ?? '') ?></span>
+                <?php if (!empty($usuario['Documento'])): ?><span><i class="fa-regular fa-id-card"></i> <?= $hm($usuario['Documento']) ?></span><?php endif; ?>
+                <?php if (!empty($usuario['Cidade'])): ?><span><i class="fa-solid fa-location-dot"></i> <?= $hm($usuario['Cidade']) ?><?= !empty($usuario['UF']) ? ' - ' . $hm($usuario['UF']) : '' ?></span><?php endif; ?>
             </div>
-
-            <section class="tab-content active" id="tab-dados" role="tabpanel">
-                <h2 class="section-heading">Informações pessoais</h2>
-                <p class="section-description">Confira seus dados principais e atualize as informações que podem ser alteradas.</p>
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label for="Nome">Nome</label>
-                        <input type="text" id="Nome" value="<?= htmlspecialchars($usuario['Nome'] ?? '', ENT_QUOTES, 'UTF-8') ?>" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="Documento">Documento</label>
-                        <input type="text" name="Documento" id="Documento" value="<?= htmlspecialchars($usuario['Documento'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="Email">E-mail</label>
-                        <input type="email" id="Email" value="<?= htmlspecialchars($usuario['Email'] ?? '', ENT_QUOTES, 'UTF-8') ?>" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="EstadoCivil">Estado civil</label>
-                        <select name="EstadoCivil" id="EstadoCivil">
-                            <option value="0">Selecione</option>
-                            <option value="1" <?= (($usuario['EstadoCivil'] ?? '') == 1) ? 'selected' : '' ?>>Solteiro(a)</option>
-                            <option value="2" <?= (($usuario['EstadoCivil'] ?? '') == 2) ? 'selected' : '' ?>>Casado(a)</option>
-                            <option value="3" <?= (($usuario['EstadoCivil'] ?? '') == 3) ? 'selected' : '' ?>>Divorciado(a)</option>
-                            <option value="4" <?= (($usuario['EstadoCivil'] ?? '') == 4) ? 'selected' : '' ?>>Viúvo(a)</option>
-                            <option value="5" <?= (($usuario['EstadoCivil'] ?? '') == 5) ? 'selected' : '' ?>>União estável</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="OAB">Número OAB</label>
-                        <input type="text" name="OAB" id="OAB" value="<?= htmlspecialchars($usuario['NumOab'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="Numero">Contato</label>
-                        <input type="text" name="Numero" id="Numero" value="<?= htmlspecialchars($usuario['Numero'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                </div>
-            </section>
-
-            <section class="tab-content" id="tab-endereco" role="tabpanel">
-                <h2 class="section-heading">Endereço</h2>
-                <p class="section-description">Informe seu endereço para manter o cadastro atualizado.</p>
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label for="CEP">CEP</label>
-                        <input type="text" name="CEP" id="CEP" value="<?= htmlspecialchars($usuario['CEP'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="UF">UF</label>
-                        <input type="text" maxlength="2" name="UF" id="UF" value="<?= htmlspecialchars($usuario['UF'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="Cidade">Cidade</label>
-                        <input type="text" name="Cidade" id="Cidade" value="<?= htmlspecialchars($usuario['Cidade'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="Bairro">Bairro</label>
-                        <input type="text" name="Bairro" id="Bairro" value="<?= htmlspecialchars($usuario['Bairro'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="Rua">Rua</label>
-                        <input type="text" name="Rua" id="Rua" value="<?= htmlspecialchars($usuario['Rua'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="NumeroEndereco">Número</label>
-                        <input type="text" name="NumeroEndereco" id="NumeroEndereco" value="<?= htmlspecialchars($usuario['NumeroEndereco'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                </div>
-            </section>
-
-            <section class="tab-content" id="tab-logo" role="tabpanel">
-                <h2 class="section-heading">Identidade visual</h2>
-                <p class="section-description">Envie a logo que será usada pelo sistema, quando esse recurso estiver disponível.</p>
-                <div class="upload-box">
-                    <label for="LogoArquivo">Logo do sistema</label>
-                    <input type="file" id="LogoArquivo" accept="image/*">
-                    <input type="hidden" name="LogoBase64" id="LogoBase64" value="<?= htmlspecialchars($usuario['LogoBase64'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    <p class="upload-help">Selecione uma imagem. A pré-visualização será exibida abaixo.</p>
-                    <img id="previewLogo" src="<?= !empty($usuario['LogoBase64']) ? htmlspecialchars($usuario['LogoBase64'], ENT_QUOTES, 'UTF-8') : '' ?>" class="logo-preview" alt="Pré-visualização da logo" style="<?= empty($usuario['LogoBase64']) ? 'display:none;' : '' ?>">
-                </div>
-            </section>
-
-            <div class="footer-actions">
-                <button type="submit" class="btn-salvar">💾 Salvar Alterações</button>
-            </div>
-        </form>
+        </div>
+        <div class="mc-progress">
+            <div class="mc-progress-top"><span>Perfil completo</span><strong><?= $pctPerfil ?>%</strong></div>
+            <div class="progress"><div class="progress-bar" style="width: <?= $pctPerfil ?>%"></div></div>
+        </div>
     </div>
-</div>
+
+    <form method="POST" id="formCadastro">
+        <div class="mc-grid">
+
+            <!-- DADOS -->
+            <section class="section-card mc-col-main">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-user"></i></div>
+                    <div><h3>Dados cadastrais</h3><p>Nome e e-mail são definidos pelo administrador.</p></div>
+                </div>
+                <div class="section-card-body">
+                    <div class="form-grid">
+                        <div class="form-group col-6">
+                            <label class="form-label" for="Nome">Nome</label>
+                            <div class="mc-locked"><input class="form-control" type="text" id="Nome" value="<?= $hm($usuario['Nome'] ?? '') ?>" readonly><i class="fa-solid fa-lock"></i></div>
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label" for="Email">E-mail</label>
+                            <div class="mc-locked"><input class="form-control" type="email" id="Email" value="<?= $hm($usuario['Email'] ?? '') ?>" readonly><i class="fa-solid fa-lock"></i></div>
+                        </div>
+                        <div class="form-group col-4">
+                            <label class="form-label" for="Documento">CPF / CNPJ</label>
+                            <input class="form-control" type="text" name="Documento" id="Documento" value="<?= $hm($usuario['Documento'] ?? '') ?>">
+                        </div>
+                        <div class="form-group col-4">
+                            <label class="form-label" for="Numero">Contato</label>
+                            <input class="form-control" type="text" name="Numero" id="Numero" placeholder="(00) 00000-0000" value="<?= $hm($usuario['Numero'] ?? '') ?>">
+                        </div>
+                        <div class="form-group col-4">
+                            <label class="form-label" for="EstadoCivil">Estado civil</label>
+                            <select class="form-control" name="EstadoCivil" id="EstadoCivil">
+                                <option value="0">Selecione</option>
+                                <option value="1" <?= (($usuario['EstadoCivil'] ?? '') == 1) ? 'selected' : '' ?>>Solteiro(a)</option>
+                                <option value="2" <?= (($usuario['EstadoCivil'] ?? '') == 2) ? 'selected' : '' ?>>Casado(a)</option>
+                                <option value="3" <?= (($usuario['EstadoCivil'] ?? '') == 3) ? 'selected' : '' ?>>Divorciado(a)</option>
+                                <option value="4" <?= (($usuario['EstadoCivil'] ?? '') == 4) ? 'selected' : '' ?>>Viúvo(a)</option>
+                                <option value="5" <?= (($usuario['EstadoCivil'] ?? '') == 5) ? 'selected' : '' ?>>União estável</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-4">
+                            <label class="form-label" for="OAB">Número OAB</label>
+                            <input class="form-control" type="text" name="OAB" id="OAB" value="<?= $hm($usuario['NumOab'] ?? '') ?>">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- LOGO -->
+            <section class="section-card mc-col-side">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-regular fa-image"></i></div>
+                    <div><h3>Logo</h3><p>Usada nos documentos e impressões.</p></div>
+                </div>
+                <div class="section-card-body">
+                    <label class="mc-drop" for="LogoArquivo" id="mcDrop">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <strong>Clique ou arraste uma imagem</strong>
+                        <span>PNG, JPG ou SVG — até 2 MB</span>
+                    </label>
+                    <input type="file" id="LogoArquivo" accept="image/*" hidden>
+                    <input type="hidden" name="LogoBase64" id="LogoBase64" value="">
+                    <input type="hidden" name="LogoRemover" id="LogoRemover" value="">
+                    <div class="mc-logo-status" id="mcLogoStatus">
+                        <?= $temLogo ? '<i class="fa-solid fa-circle-check"></i> Logo cadastrada' : '<i class="fa-regular fa-circle"></i> Nenhuma logo cadastrada' ?>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm w-full mc-remove" id="btnRemoverLogo" <?= $temLogo ? '' : 'style="display:none;"' ?>>
+                        <i class="fa-solid fa-trash-can"></i> Remover logo
+                    </button>
+                </div>
+            </section>
+
+            <!-- ENDEREÇO -->
+            <section class="section-card mc-col-full">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-location-dot"></i></div>
+                    <div><h3>Endereço</h3><p>Digite o CEP para preencher o endereço automaticamente.</p></div>
+                </div>
+                <div class="section-card-body">
+                    <div class="form-grid">
+                        <div class="form-group col-2">
+                            <label class="form-label" for="CEP">CEP</label>
+                            <input class="form-control" type="text" name="CEP" id="CEP" inputmode="numeric" placeholder="00000-000" value="<?= $hm($usuario['CEP'] ?? '') ?>">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label" for="Rua">Rua</label>
+                            <input class="form-control" type="text" name="Rua" id="Rua" value="<?= $hm($usuario['Rua'] ?? '') ?>">
+                        </div>
+                        <div class="form-group col-2">
+                            <label class="form-label" for="NumeroEndereco">Número</label>
+                            <input class="form-control" type="text" name="NumeroEndereco" id="NumeroEndereco" value="<?= $hm($usuario['NumeroEndereco'] ?? '') ?>">
+                        </div>
+                        <div class="form-group col-2">
+                            <label class="form-label" for="UF">UF</label>
+                            <input class="form-control" type="text" maxlength="2" name="UF" id="UF" value="<?= $hm($usuario['UF'] ?? '') ?>">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label" for="Bairro">Bairro</label>
+                            <input class="form-control" type="text" name="Bairro" id="Bairro" value="<?= $hm($usuario['Bairro'] ?? '') ?>">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label" for="Cidade">Cidade</label>
+                            <input class="form-control" type="text" name="Cidade" id="Cidade" value="<?= $hm($usuario['Cidade'] ?? '') ?>">
+                        </div>
+                    </div>
+                </div>
+                <div class="section-card-footer">
+                    <button type="submit" class="btn btn-accent"><i class="fa-solid fa-floppy-disk"></i> Salvar alterações</button>
+                </div>
+            </section>
+
+        </div>
+    </form>
+
+</div><!-- .page-content -->
 
 <script>
-    /* ================= ABAS ================= */
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', function () {
-            document.querySelectorAll('.tab-btn').forEach(b => {
-                b.classList.remove('active');
-                b.setAttribute('aria-selected', 'false');
-            });
-            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
-            this.classList.add('active');
-            this.setAttribute('aria-selected', 'true');
-            const painel = document.getElementById(this.dataset.tab);
-            if (painel) painel.classList.add('active');
-        });
-    });
+(function () {
+    const inputArq  = document.getElementById('LogoArquivo');
+    const inputB64  = document.getElementById('LogoBase64');
+    const inputRem  = document.getElementById('LogoRemover');
+    const preview   = document.getElementById('previewLogo');
+    const avatar    = document.getElementById('mcAvatar');
+    const iniciais  = document.getElementById('mcIniciais');
+    const status    = document.getElementById('mcLogoStatus');
+    const btnRem    = document.getElementById('btnRemoverLogo');
+    const drop      = document.getElementById('mcDrop');
 
-    /* ================= LOGO ================= */
-    document.getElementById('LogoArquivo').addEventListener('change', function (e) {
-        const file = e.target.files[0];
+    function carregar(file) {
         if (!file) return;
-        if (!file.type.startsWith('image/')) {
-            alert('Selecione um arquivo de imagem válido.');
-            this.value = '';
-            return;
-        }
+        if (!file.type.startsWith('image/')) { alert('Selecione um arquivo de imagem válido.'); inputArq.value = ''; return; }
+        if (file.size > 2 * 1024 * 1024) { alert('A imagem deve ter no máximo 2 MB.'); inputArq.value = ''; return; }
         const reader = new FileReader();
-        reader.onload = function (event) {
-            const base64 = event.target.result;
-            document.getElementById('LogoBase64').value = base64;
-            const preview = document.getElementById('previewLogo');
-            preview.src = base64;
+        reader.onload = function (ev) {
+            inputB64.value = ev.target.result;
+            inputRem.value = '';
+            preview.src = ev.target.result;
             preview.style.display = 'block';
+            if (iniciais) iniciais.style.display = 'none';
+            avatar.classList.add('has-logo');
+            status.innerHTML = '<i class="fa-solid fa-circle-check"></i> Nova logo selecionada — clique em Salvar';
+            btnRem.style.display = '';
         };
         reader.readAsDataURL(file);
+    }
+    inputArq.addEventListener('change', function (e) { carregar(e.target.files[0]); });
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
+    drop.addEventListener('drop', function (e) { carregar(e.dataTransfer.files[0]); });
+
+    btnRem.addEventListener('click', function () {
+        inputB64.value = ''; inputRem.value = '1'; inputArq.value = '';
+        preview.removeAttribute('src'); preview.style.display = 'none';
+        if (iniciais) iniciais.style.display = '';
+        avatar.classList.remove('has-logo');
+        status.innerHTML = '<i class="fa-regular fa-circle"></i> A logo será removida ao salvar';
+        btnRem.style.display = 'none';
     });
 
     const ufInput = document.getElementById('UF');
     ufInput?.addEventListener('input', function () {
         this.value = this.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
     });
+
+    /* CEP: máscara + preenchimento automático (ViaCEP) */
+    const cep = document.getElementById('CEP');
+    cep?.addEventListener('input', function () {
+        let v = this.value.replace(/\D/g, '').slice(0, 8);
+        if (v.length > 5) v = v.slice(0, 5) + '-' + v.slice(5);
+        this.value = v;
+        if (v.replace('-', '').length === 8) buscarCep(v.replace('-', ''));
+    });
+    function buscarCep(n) {
+        fetch('https://viacep.com.br/ws/' + n + '/json/').then(r => r.json()).then(function (d) {
+            if (!d || d.erro) return;
+            const set = (id, val) => { const el = document.getElementById(id); if (el && val && !el.value) el.value = val; };
+            set('Rua', d.logradouro); set('Bairro', d.bairro); set('Cidade', d.localidade); set('UF', d.uf);
+            document.getElementById('NumeroEndereco')?.focus();
+        }).catch(function () {});
+    }
+})();
 </script>
+
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 </body>
 </html>

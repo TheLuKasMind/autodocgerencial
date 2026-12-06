@@ -1,0 +1,55 @@
+/* ============================================================
+   Geração de Documentos — estilos específicos
+   Base: design-system.css. Somente variáveis do tema (laranja / dark mode).
+   ============================================================ */
+.docs-page { padding-bottom: 32px; }
+.docs-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+@media (max-width: 1000px) { .docs-layout { grid-template-columns: 1fr; } }
+
+.docs-layout .sc-icon { font-weight: 800; font-size: 15px; }
+
+/* Modelos */
+.docs-models { display: flex; flex-direction: column; gap: 10px; }
+.docs-model {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    padding: 14px 16px; text-align: left; font: inherit;
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--surface); color: var(--text); cursor: pointer;
+    transition: var(--transition, all .15s ease);
+}
+.docs-model:hover:not(.is-disabled) { border-color: var(--accent-border); background: var(--accent-soft); }
+.docs-model.is-active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--ring); }
+.docs-model.is-disabled { opacity: .55; cursor: not-allowed; background: var(--surface-2); }
+.docs-model-icon {
+    width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border);
+}
+.docs-model.is-active .docs-model-icon { background: var(--accent); color: #fff; border-color: var(--accent); }
+.docs-model.is-disabled .docs-model-icon { background: var(--surface); color: var(--text-muted); border-color: var(--border); }
+.docs-model-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.docs-model-text strong { font-size: 14px; }
+.docs-model-text small { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+.docs-model-check { color: var(--accent); font-size: 18px; opacity: 0; transition: opacity .15s; }
+.docs-model.is-active .docs-model-check { opacity: 1; }
+
+/* Dados */
+.docs-placeholder {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 36px 16px; color: var(--text-muted); font-size: 13px; text-align: center;
+    border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--surface-2);
+}
+.docs-placeholder i { font-size: 26px; color: var(--accent); }
+.docs-info {
+    display: flex; gap: 12px; margin-top: 18px; padding: 14px 16px;
+    border: 1px solid var(--accent-border); border-radius: var(--radius-md);
+    background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.5;
+}
+.docs-info i { color: var(--accent); font-size: 16px; margin-top: 2px; }
+.docs-info a { color: var(--accent-dark); font-weight: 600; }
+.docs-footer-hint { margin-right: auto; align-self: center; font-size: 12px; color: var(--text-muted); }
+.docs-footer-hint i { color: var(--accent); }
+.docs-layout .section-card-footer .btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+.fade-in { animation: docsFadeIn .2s ease; }
+@keyframes docsFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

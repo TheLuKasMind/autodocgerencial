@@ -29,6 +29,20 @@ try {
     }
     $dbGeralNET->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $dbGeralNET->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+    /* Remove NO_ZERO_DATE e NO_ZERO_IN_DATE do sql_mode para aceitar
+       datas legadas '0000-00-00' já existentes no banco sem quebrar queries */
+    $dbGeralNET->exec("
+        SET SESSION sql_mode = (
+            SELECT REPLACE(
+                REPLACE(
+                    REPLACE(@@SESSION.sql_mode, 'NO_ZERO_IN_DATE,', ''),
+                    'NO_ZERO_DATE,', ''
+                ),
+                ',NO_ZERO_DATE', ''
+            )
+        )
+    ");
 } catch (PDOException $e) {
     die("Erro de conexão: " . $e->getMessage());
 }

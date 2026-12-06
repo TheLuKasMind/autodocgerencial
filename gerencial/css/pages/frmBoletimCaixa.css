@@ -1,0 +1,31 @@
+/* frmBoletimCaixa.css — complementa /gerencial/css/design-system.css (laranja, claro/escuro via variáveis) */
+.bc-page .kpi-value { font-size: 20px; }
+.bc-kpi-saldo { border-left: 4px solid var(--accent); }
+.bc-filtro { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.bc-atalhos { display: flex; gap: 6px; flex-wrap: wrap; margin-right: auto; }
+.bc-atalhos .btn { height: 38px; }
+.bc-data { white-space: nowrap; color: var(--text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bc-pedido {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    background: var(--accent-soft); color: var(--accent-dark);
+    border: 1px solid var(--accent-border); font-weight: 600; font-size: 12px;
+}
+.bc-check { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+.bc-sel { font-size: 12.5px; color: var(--text-muted); }
+.bc-total td {
+    background: var(--accent-soft); color: var(--accent-dark); font-weight: 700;
+    border-top: 2px solid var(--accent-border); text-transform: uppercase; font-size: 13px; letter-spacing: .03em;
+}
+.bc-total td:last-child { font-size: 15px; }
+.bc-page .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Botão de linha com rótulo (ícone + texto, sem cortar) */
+.bc-page .btn-row { width: auto; padding: 0 12px; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; font-family: inherit; }
+.bc-page .btn-row.danger { color: var(--danger); border-color: var(--danger-border, var(--border)); }
+.bc-page .data-table thead th { text-align: left; }
+
+.bc-page .bc-filtro { display: flex !important; grid-template-columns: none; align-items: flex-end; }
+.bc-page .bc-filtro > .form-group { width: 190px; flex: 0 0 190px; }
+.bc-page .bc-filtro > .btn { width: auto; flex: 0 0 auto; height: 40px; }
+.bc-page .bc-atalhos { flex-wrap: nowrap; align-self: flex-end; }
+.bc-page .bc-atalhos .btn { width: auto; height: 40px; }

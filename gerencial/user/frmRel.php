@@ -377,1131 +377,480 @@ foreach ($servicosForcli as $item) {
     $totalLucroForcli += (float)($item['Lucro'] ?? 0);
 }
 
+
+// ================= APRESENTAÇÃO =================
+if (!function_exists('relH')) {
+    function relH($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
+    function relMoeda($v) { return 'R$ ' . number_format((float)$v, 2, ',', '.'); }
+}
+$meses = [
+    1=>'Janeiro',2=>'Fevereiro',3=>'Março',4=>'Abril',5=>'Maio',6=>'Junho',
+    7=>'Julho',8=>'Agosto',9=>'Setembro',10=>'Outubro',11=>'Novembro',12=>'Dezembro'
+];
+$tiposRel = [
+    'faturamento'    => ['fa-chart-line',        'Faturamento',          'Receita, pedidos e ticket médio', 'orange'],
+    'metas'          => ['fa-bullseye',          'Metas',                'Vendido x meta mensal por produto', 'purple'],
+    'lucro'          => ['fa-sack-dollar',       'Lucro',                'Faturamento, custo e margem', 'green'],
+    'despesas'       => ['fa-file-invoice-dollar','Despesas',            'Gastos por categoria de despesa', 'red'],
+    'servicosForcli' => ['fa-users',             'Serviços por Cliente', 'Volume e faturamento por cliente', 'info'],
+];
+if (!isset($tiposRel[$tipoRelatorio])) { $tipoRelatorio = 'faturamento'; }
+$tipoAtual = $tiposRel[$tipoRelatorio];
+$periodoTxt = $tipoRelatorio === 'metas'
+    ? ($meses[$mesSelecionado] ?? '') . ' de ' . $anoSelecionado
+    : date('d/m/Y', strtotime($dataInicial)) . ' a ' . date('d/m/Y', strtotime($dataFinal));
 ?>
-
-<!DOCTYPE html>
-<html>
-
-<head>
-    <meta charset="UTF-8">
-    <title>Relatórios</title>
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
-<style>
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-
-        .card-box {
-            background: #fff7ed;
-            border-radius: 12px;
-            padding: 20px;
-        }
-
-        .card-box h4 {
-            margin: 0;
-            font-size: 14px;
-            color: #9a3412;
-        }
-
-        .card-box span {
-            font-size: 24px;
-            font-weight: bold;
-        }
-
-        .form-grid > div:last-child {
-            grid-column: 1 / -1; /* ocupa largura toda */
-        }
-
-        .form-grid > div:last-child label {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            cursor: pointer;
-            font-weight: 500;
-        }
-
-        .form-grid > div:last-child input[type="checkbox"] {
-            width: 18px;
-            height: 18px;
-            margin: 0;
-        }
-
-        /* ===== MODAL PADRÃO DO SISTEMA ===== */
-        
-        .modal-bg {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.45);
-            backdrop-filter: blur(3px);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            animation: fadeIn 0.15s ease;
-        }
-        
-        .modal {
-            background: #ffffff;
-            width: 650px;
-            max-width: 95%;
-            border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 12px 35px rgba(0,0,0,0.18);
-            max-height: 80vh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            animation: modalUp 0.18s ease;
-        }
-        
-        .modal h3 {
-            margin: 0 0 12px 0;
-            font-size: 18px;
-            color: #333;
-        }
-        
-        .modal-search {
-            width: 100%;
-            padding: 10px 12px;
-            border-radius: 8px;
-            border: 1px solid #dcdcdc;
-            font-size: 14px;
-            outline: none;
-            transition: border 0.2s, box-shadow 0.2s;
-        }
-        
-        .modal-search:focus {
-            border-color: #ea580c;
-            box-shadow: 0 0 0 2px rgba(234,88,12,0.15);
-        }
-        
-        .modal table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 12px;
-            font-size: 14px;
-        }
-        
-        .modal thead {
-            background: #fff7ed;
-        }
-        
-        .modal th {
-            text-align: left;
-            padding: 10px;
-            font-weight: 600;
-            color: #9a3412;
-        }
-        
-        .modal td {
-            padding: 9px 10px;
-            border-bottom: 1px solid #eee;
-            cursor: pointer;
-        }
-        
-        .modal tbody {
-            overflow-y: auto;
-        }
-        
-        .modal tbody tr {
-            transition: background 0.15s;
-        }
-        
-        .modal tbody tr:hover {
-            background: #fff7ed;
-        }
-        
-        
-        .modal button {
-            margin-top: 15px;
-            align-self: flex-end;
-        }
-        
-        
-        @keyframes modalUp {
-            from {
-                transform: translateY(15px);
-                opacity: 0;
-            }
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-    
-    
-    
-        .modal-table-wrapper{
-            max-height: 380px;
-            overflow-y: auto;
-            margin-top: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-        
-        .modal-table-wrapper thead th{
-            position: sticky;
-            top: 0;
-            background: #fff7ed;
-            z-index: 2;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar{
-            width: 8px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-track{
-            background: #f1f1f1;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb{
-            background: #d6d6d6;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb:hover{
-            background: #bdbdbd;
-        }
-    
-
-    </style>
-
-</head>
-
+<?php $pageTitle = 'Relatórios'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmRel.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmRel.css') ?: time() ?>">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-    <?php include __DIR__ . '/../base/navbarUser.php'; ?>
+<div class="page-content rel-page">
 
-    <div class="content">
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1><i class="fa-solid fa-chart-pie" style="color:var(--accent)"></i> Relatórios e Dashboards</h1>
+            <p>Analise faturamento, metas, lucro, despesas e desempenho por cliente.</p>
+        </div>
+        <div class="page-header-actions">
+            <button type="button" class="btn btn-outline" id="btnPdfTop"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</button>
+        </div>
+    </div>
 
-        <div class="page-title">Relatórios e Dashboards</div>
+    <form method="get" id="formRelatorio" autocomplete="off">
+    <input type="hidden" name="tipo" id="tipoRelatorio" value="<?= relH($tipoRelatorio) ?>">
 
-        <div class="card">
-            <form method="get" class="form-grid" id="formRelatorio">
+    <!-- TIPO DE RELATÓRIO -->
+    <div class="rel-types">
+        <?php foreach ($tiposRel as $k => $t): ?>
+        <button type="button" class="rel-type <?= $k === $tipoRelatorio ? 'active' : '' ?>" data-tipo="<?= $k ?>">
+            <span class="kpi-icon <?= $t[3] ?>"><i class="fa-solid <?= $t[0] ?>"></i></span>
+            <span class="rel-type-txt">
+                <strong><?= $t[1] ?></strong>
+                <small><?= $t[2] ?></small>
+            </span>
+            <i class="fa-solid fa-circle-check rel-type-check"></i>
+        </button>
+        <?php endforeach; ?>
+    </div>
 
-                <div id="datasContainer">
-                    <div>
-                        <label>Data Inicial</label>
-                        <input type="date" name="dataInicial" value="<?= $dataInicial ?>">
-                    </div>
+    <!-- FILTROS -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-sliders"></i></div>
+            <div>
+                <h3>Filtros — <?= $tipoAtual[1] ?></h3>
+                <p>Defina o período e os filtros e clique em Gerar relatório.</p>
+            </div>
+        </div>
+        <div class="section-card-body">
+            <div class="form-grid">
 
-                    <div>
-                        <label>Data Final</label>
-                        <input type="date" name="dataFinal" value="<?= $dataFinal ?>">
-                    </div>
+                <div class="form-group col-3 rel-f-datas">
+                    <label class="form-label">Data inicial</label>
+                    <input class="form-control" type="date" name="dataInicial" value="<?= relH($dataInicial) ?>">
+                </div>
+                <div class="form-group col-3 rel-f-datas">
+                    <label class="form-label">Data final</label>
+                    <input class="form-control" type="date" name="dataFinal" value="<?= relH($dataFinal) ?>">
                 </div>
 
-                <div id="mesContainer" style="display:none;">
-                    <label>Mês</label>
-                    <select name="mes">
-                        <?php 
-                            $meses = [
-                                1 => 'Janeiro', 2 => 'Fevereiro', 3 => 'Março',
-                                4 => 'Abril', 5 => 'Maio', 6 => 'Junho',
-                                7 => 'Julho', 8 => 'Agosto', 9 => 'Setembro',
-                                10 => 'Outubro', 11 => 'Novembro', 12 => 'Dezembro'
-                            ];
-
-                        for ($i = 1; $i <= 12; $i++) {
-                        
-                            $selected = ($i == $mesSelecionado) ? 'selected' : '';
-                        
-                            echo "<option value='$i' $selected>".$meses[$i]."</option>";
-                        }
-                        ?>
+                <div class="form-group col-3 rel-f-mes" id="mesContainer">
+                    <label class="form-label">Mês de referência</label>
+                    <select class="form-control" name="mes" id="mesSelect">
+                        <?php foreach ($meses as $i => $nm): ?>
+                        <option value="<?= $i ?>" <?= $i == $mesSelecionado ? 'selected' : '' ?>><?= $nm ?> / <?= $anoSelecionado ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
-                <div>
-                    <label>Tipo Relatório</label>
-                    <select name="tipo" id="tipoRelatorio">
-                        <option value="faturamento" <?= $tipoRelatorio=='faturamento'?'selected':'' ?>>Faturamento</option>
-                        <option value="metas" <?= $tipoRelatorio=='metas'?'selected':'' ?>>Metas</option>
-                        <option value="lucro" <?= $tipoRelatorio=='lucro'?'selected':'' ?>>Lucro</option>
-                        <option value="despesas" <?= $tipoRelatorio=='despesas'?'selected':'' ?>>Despesas</option>
-                         <option value="servicosForcli" <?= $tipoRelatorio=='servicosForcli'?'selected':'' ?>>Serviços por Cliente</option>
-                    </select>
-                </div>
-
-                <div id="produtoContainer" style="display:none;">
-                
-                    <label>Produto</label>
-                    
-                    <div style="display:flex; gap:6px;">
-                    
-                        <input type="hidden" name="produtoId" id="produtoId" value="<?= $produtoId ?>">
-                        
-                        <input 
-                            type="text"
-                            id="produtoNome"
-                            name="produtoNome"
-                            value="<?= htmlspecialchars($produtoNome) ?>"
-                            placeholder="Digite o produto..."
-                            readonly
-                            onclick="abrirModal('produto')"
-                        >
-                    
+                <div class="form-group col-3 rel-f-produto" id="produtoContainer">
+                    <label class="form-label">Produto / Serviço</label>
+                    <input type="hidden" name="produtoId" id="produtoId" value="<?= (int)$produtoId ?>">
+                    <div class="ad-lookup">
+                        <input type="text" id="produtoNome" name="produtoNome" readonly
+                               value="<?= relH($produtoNome) ?>" placeholder="Todos os produtos" onclick="pesquisarProduto()">
+                        <button type="button" title="Limpar" onclick="limparProduto()"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarProduto()"><i class="fa-solid fa-magnifying-glass"></i></button>
                     </div>
-                
-                </div>
-                
-                <div id="grupoContainer">
-                    
-                    <label for="grupo_nome">Grupo</label>
-                
-                    <input type="hidden" name="grupoId" id="grupoId" value="<?= $grupoId ?>">
-                                    
-                    <!-- // ================= INPUT GRUPO PRODUTO ================= -->
-                    <input 
-                        type="text"
-                        id="grupo_nome"
-                        name="grupo_nome"
-                        value="<?= htmlspecialchars($nomeGrupoProduto ?? '') ?>"
-                        placeholder="Clique para buscar..."
-                        onclick="abrirModal('grupo')"
-                        readonly
-                        style="cursor: pointer;"
-                    >
                 </div>
 
-                <div id="grupoForcliContainer">
-                    
-                    <label for="grupo_nome_forcli">Grupo Clientes</label>
-                
-                   <!-- // ================= HIDDEN CLIENTE ================= -->
-                    <input type="hidden" name="grupoIdForcli" id="grupoIdForcli" value="<?= $grupoForcliId ?>">
-                    
-                    <!-- // ================= INPUT GRUPO CLIENTE ================= -->
-                    <input 
-                        type="text"
-                        id="grupo_nome_forcli"
-                        name="grupo_nome_forcli"
-                        value="<?= htmlspecialchars($nomeGrupoForcli ?? '') ?>"
-                        placeholder="Clique para buscar..."
-                        onclick="abrirModal('grupoForcli')"
-                        readonly
-                        style="cursor: pointer;"
-                    >
+                <div class="form-group col-3 rel-f-grupo" id="grupoContainer">
+                    <label class="form-label">Grupo de produto</label>
+                    <input type="hidden" name="grupoId" id="grupoId" value="<?= (int)$grupoId ?>">
+                    <div class="ad-lookup">
+                        <input type="text" id="grupo_nome" name="grupo_nome" readonly
+                               value="<?= relH($nomeGrupoProduto ?: $nomeGrupo) ?>" placeholder="Todos os grupos" onclick="pesquisarGrupo()">
+                        <button type="button" title="Limpar" onclick="limparGrupo()"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarGrupo()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    </div>
                 </div>
-                
+
+                <div class="form-group col-3 rel-f-grupoforcli" id="grupoForcliContainer">
+                    <label class="form-label">Grupo de clientes</label>
+                    <input type="hidden" name="grupoIdForcli" id="grupoIdForcli" value="<?= (int)$grupoForcliId ?>">
+                    <div class="ad-lookup">
+                        <input type="text" id="grupo_nome_forcli" name="grupo_nome_forcli" readonly
+                               value="<?= relH($nomeGrupoForcli) ?>" placeholder="Todos os grupos" onclick="pesquisarGrupoForcli()">
+                        <button type="button" title="Limpar" onclick="limparGrupoForcli()"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarGrupoForcli()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    </div>
+                </div>
+
                 <input type="hidden" name="graficoBase64" id="graficoBase64">
-
-                <div style="display:flex;align-items:flex-end;gap:10px;">
-                    <button class="btn">Filtrar</button>       
-                    <button type="button" class="btn btn-secondary" id="btnPdf">
-                        Imprimir PDF
-                    </button>
-                </div>
-
-                <div>
-                    <label>
-                        <input type="checkbox" id="mostrarValores" name="mostrarValores" value="1"
-                        <?= isset($_GET['mostrarValores']) ? 'checked' : '' ?>>
-                        Imprimir com valores financeiros (Faturamento, Custo e Lucro)
-                    </label>
-                </div>
-
-            </form>
-        </div>
-
-        <?php if ($tipoRelatorio == 'faturamento'): ?>
-
-        <div class="cards">
-
-            <div class="card-box">
-                <h4>Faturamento</h4>
-                <span style="color:#16a34a">
-                    R$ <?= number_format($totalFaturamento,2,',','.') ?>
-                </span>
-            </div>
-
-            <div class="card-box">
-                <h4>Pedidos</h4>
-                <span><?= $totalPedidos ?></span>
-            </div>
-
-            <div class="card-box">
-                <h4>Ticket Médio</h4>
-                <span style="color:#2563eb">
-                    R$ <?= number_format($ticketMedio,2,',','.') ?>
-                </span>
-            </div>
-
-        </div>
-
-
-        <div class="card">
-
-            <h3>Faturamento por Dia</h3>
-
-            <canvas id="grafFaturamento"></canvas>
-
-        </div>
-
-        <?php endif; ?>
-
-
-
-        <?php if ($tipoRelatorio == 'metas'): ?>
-
-        <div class="card">
-
-            <h3>Metas Mensais</h3>
-
-            <table>
-
-                <tr>
-                    <th>Produto</th>
-                    <th>Vendido</th>
-                    <th>Meta</th>
-                    <th>Falta</th>
-                    <!--<th>Faturamento</th>-->
-                    <th>% da Meta</th>
-                </tr>
-                
-                <?php
-                    $totalVendido = 0;
-                    $totalMeta = 0;
-                ?>
-
-                <?php foreach($metas as $m):
-                
-                    $meta = $m['MetaMensal'] ?? 0;
-                    $vendido = $m['vendido'] ?? 0;
-                    $faturamento = $m['Faturamento'] ?? 0;
-                    $perc = $meta > 0 ? ($vendido / $meta) * 100 : 0;
-
-                    $totalVendido += $vendido;
-                    $totalMeta += $meta;
-
-                ?>
-
-                <tr>
-                    <td><?= $m['Nome'] ?></td>
-                    <td><?= number_format($vendido,0,',','.') ?></td>
-                    <td><?= number_format($meta,0,',','.') ?></td>
-                    <td><?= number_format(max(0, $meta - $vendido), 0, ',', '.') ?></td>
-                    <!--<td style="color:<?= $faturamento >= 0 ? '#16a34a' : '#dc2626' ?>">-->
-                        <!--R$ <?= number_format($faturamento,2,',','.') ?>-->
-                    <!--</td>-->
-
-                    <td style="color:<?= $perc >= 100 ? '#16a34a' : '#dc2626' ?>">
-                        <?= number_format($perc,1,',','.') ?>%
-                    </td>
-                </tr>
-
-                <?php endforeach; ?>
-
-            </table>
-
-        </div>
-
-        <div class="cards">
-            <div class="card-box">
-                <h4>Total Vendido</h4>
-                <span><?= $totalVendido?></span>
-            </div>
-            <div class="card-box">
-                <h4>Total Meta</h4>
-                <span style="color:#dc2626">
-                    <?= $totalMeta?>
-                </span>
             </div>
         </div>
-
-        <?php endif; ?>
-
-        <?php if ($tipoRelatorio == 'lucro'): ?>
-
-        <div class="card">
-
-            <h3>Lucro por Produto</h3>
-
-            <table>
-
-                <tr>
-                    <th>Produto</th>
-                    <th>Qtd</th>
-                    <th>Faturamento</th>
-                    <th>Custo</th>
-                    <th>Lucro</th>
-                    <th>% Margem</th>
-                    <th>Ticket Médio</th>
-                </tr>
-
-                <?php
-
-                $totalLucro = 0;
-                $totalFat = 0;
-                $totalCusto = 0;
-
-                foreach ($lucroProdutos as $l):
-
-                $fat = $l['faturamento'] ?? 0;
-                $custo = $l['custoTotal'] ?? 0;
-                $lucro = $l['lucro'] ?? 0;
-                $qtd = $l['quantidade'] ?? 0;
-
-                $margem = $fat > 0 ? ($lucro / $fat) * 100 : 0;
-
-                $ticketProduto = $qtd > 0 ? $fat / $qtd : 0;
-
-                $totalLucro += $lucro;
-                $totalFat += $fat;
-                $totalCusto += $custo;
-
-                ?>
-
-                <tr>
-
-                    <td><?= $l['Nome'] ?></td>
-                    <td><?= $qtd ?></td>
-
-                    <td>R$ <?= number_format($fat,2,',','.') ?></td>
-
-                    <td>R$ <?= number_format($custo,2,',','.') ?></td>
-
-                    <td style="color:<?= $lucro >= 0 ? '#16a34a' : '#dc2626' ?>">
-                        R$ <?= number_format($lucro,2,',','.') ?>
-                    </td>
-
-                    <td><?= number_format($margem,1,',','.') ?>%</td>
-
-                    <td>
-                        R$ <?= number_format($ticketProduto,2,',','.') ?>
-                    </td>
-
-                </tr>
-
-                <?php endforeach; ?>
-
-            </table>
-
-        </div>
-
-
-        <div class="cards">
-
-            <div class="card-box">
-                <h4>Faturamento Total</h4>
-                <span>R$ <?= number_format($totalFat,2,',','.') ?></span>
-            </div>
-
-            <div class="card-box">
-                <h4>Custo Total</h4>
-                <span style="color:#dc2626">
-                    R$ <?= number_format($totalCusto,2,',','.') ?>
-                </span>
-            </div>
-
-            <div class="card-box">
-                <h4>Lucro Total</h4>
-                <span style="color:#16a34a">
-                    R$ <?= number_format($totalLucro,2,',','.') ?>
-                </span>
-            </div>
-
-        </div>
-
-        <?php endif; ?>
-
-
-        
-        <?php if ($tipoRelatorio == 'despesas'): ?>
-        
-        <div class="card">
-        
-            <h3>Despesas por Categoria</h3>
-        
-            <table>
-        
-                <tr>
-                    <th>Categoria</th>
-                    <th>Lançamentos</th>
-                    <th>Total Gasto</th>
-                    <th>Média</th>
-                    <th>% do Total</th>
-                </tr>
-        
-                <?php foreach($despesas as $d):
-        
-                    $total = $d['totalGasto'] ?? 0;
-                    $qtd = $d['qtdLancamentos'] ?? 0;
-        
-                    $media = $qtd > 0 ? $total / $qtd : 0;
-        
-                    $perc = $totalDespesas > 0 
-                        ? ($total / $totalDespesas) * 100 
-                        : 0;
-                ?>
-        
-                <tr>
-        
-                    <td><?= $d['Nome'] ?></td>
-        
-                    <td><?= number_format($qtd,0,',','.') ?></td>
-        
-                    <td style="color:#dc2626">
-                        R$ <?= number_format($total,2,',','.') ?>
-                    </td>
-        
-                    <td>
-                        R$ <?= number_format($media,2,',','.') ?>
-                    </td>
-        
-                    <td style="color:<?= $perc > 30 ? '#dc2626' : '#16a34a' ?>">
-                        <?= number_format($perc,1,',','.') ?>%
-                    </td>
-        
-                </tr>
-        
-                <?php endforeach; ?>
-        
-            </table>
-        
-        </div>
-        
-        
-        <div class="cards">
-        
-            <div class="card-box">
-                <h4>Total de Despesas</h4>
-                <span style="color:#dc2626">
-                    R$ <?= number_format($totalDespesas,2,',','.') ?>
-                </span>
-            </div>
-        
-        </div>
-        
-        <?php endif; ?>
-
-
-
-        <?php if ($tipoRelatorio == 'servicosForcli'): ?>
-        
-        <div class="card">
-        
-            <h3>Serviços por Cliente</h3>
-        
-            <table>
-        
-                <tr>
-                    <th>Cliente</th>
-                    <th>Total Serviços / Produtos</th>
-                    <th>Faturamento</th>
-                    <th>Lucro</th>
-                </tr>
-        
-                <?php foreach($servicosForcli as $sf):?>
-        
-                <tr>
-        
-                    <td><?= $sf['Nome'] ?></td>
-                    <td><?= number_format($sf['TotalServicos'],0,',','.') ?></td>
-        
-                    <td style="color:#dc2626">
-                        R$ <?= number_format($sf['Faturamento'],2,',','.') ?>
-                    </td>
-
-                    <td style="color:#dc2626">
-                        R$ <?= number_format($sf['Lucro'],2,',','.') ?>
-                    </td>
-        
-                </tr>
-        
-                <?php endforeach; ?>
-        
-            </table>
-        
-        </div>
-        
-        
-        <div class="cards">
-            <div class="card-box">
-                <h4>Total de Faturamento</h4>
-                <span style="color:#dc2626">
-                    R$ <?= number_format($totalServicosForcli,2,',','.') ?>
-                </span>
-            </div>
-            <div class="card-box">
-                <h4>Total de Lucro</h4>
-                <span style="color:#16a34a">
-                    R$ <?= number_format($totalLucroForcli, 2, ',', '.') ?>
-                </span>
+        <div class="section-card-footer rel-footer">
+            <label class="rel-check">
+                <input type="checkbox" id="mostrarValores" name="mostrarValores" value="1" <?= isset($_GET['mostrarValores']) ? 'checked' : '' ?>>
+                <span>Incluir valores financeiros no PDF <small>(faturamento, custo e lucro)</small></span>
+            </label>
+            <div class="rel-footer-actions">
+                <a href="Relatorios?tipo=<?= relH($tipoRelatorio) ?>" class="btn btn-outline"><i class="fa-solid fa-eraser"></i> Limpar</a>
+                <button type="button" class="btn btn-outline" id="btnPdf"><i class="fa-solid fa-file-pdf"></i> Imprimir PDF</button>
+                <button class="btn btn-accent" type="submit"><i class="fa-solid fa-play"></i> Gerar relatório</button>
             </div>
         </div>
-        
-        <?php endif; ?>
+    </div>
+    </form>
 
-
-
-
+    <div class="rel-result-head">
+        <span class="kpi-icon <?= $tipoAtual[3] ?>"><i class="fa-solid <?= $tipoAtual[0] ?>"></i></span>
+        <div>
+            <h2><?= $tipoAtual[1] ?></h2>
+            <p><i class="fa-regular fa-calendar"></i> <?= relH($periodoTxt) ?>
+                <?php if ($produtoNome): ?><span class="badge rel-badge"><i class="fa-solid fa-box"></i> <?= relH($produtoNome) ?></span><?php endif; ?>
+                <?php if (($nomeGrupoProduto ?: $nomeGrupo) && in_array($tipoRelatorio, ['faturamento','metas','lucro'])): ?><span class="badge rel-badge"><i class="fa-solid fa-layer-group"></i> <?= relH($nomeGrupoProduto ?: $nomeGrupo) ?></span><?php endif; ?>
+                <?php if ($nomeGrupoForcli && $tipoRelatorio === 'servicosForcli'): ?><span class="badge rel-badge"><i class="fa-solid fa-users"></i> <?= relH($nomeGrupoForcli) ?></span><?php endif; ?>
+            </p>
+        </div>
     </div>
 
-    
-          <!-- ================= MODAL ================= -->
-    
-        <div class="modal-bg" id="modalBg">
-            <div class="modal">
-    
-                <h3 id="modalTitulo"></h3>
-    
-                <input type="text" id="modalBusca" class="modal-search" placeholder="Digite para buscar...">
-    
-                    <div class="modal-table-wrapper">
-                        <table>
-                            <thead>
-                                <tr id="modalHead"></tr>
-                            </thead>
-                            <tbody id="modalBody"></tbody>
-                        </table>
-                    </div>
-    
-                <br>
-                <button class="btn" onclick="fecharModal()">Fechar</button>
-    
-            </div>
-        </div>
-        
-    </div>
-    
-<script>
-    const dias = <?= json_encode($dias) ?>;
-    const valoresFat = <?= json_encode($valoresFat) ?>;
-    let graficoFaturamento = null;
-    
-    
-    let grupos = <?= json_encode($grupos ?? []) ?>;
-    let produtos = <?= json_encode($produtos ?? []) ?>;
-    let gruposForcli = <?= json_encode($gruposForcli ?? []) ?>;     
-     
-    let tipoModal = '';
-    
-  
-function carregarModal(filtro = '') {
-
-    let head = document.getElementById('modalHead');
-    let body = document.getElementById('modalBody');
-
-    head.innerHTML = '';
-    body.innerHTML = '';
-
-    filtro = (filtro || '').toLowerCase();
-
-    let html = '';
-
-    if (tipoModal === 'grupo') {
-
-        document.getElementById('modalTitulo').innerText = 'Selecionar Grupo';
-
-        head.innerHTML = '<th>Nome</th>';
-
-        (grupos || [])
-            .filter(g => (g.Nome || '').toLowerCase().includes(filtro))
-            .forEach(g => {
-
-                let nomeSeguro = (g.Nome || '').replace(/'/g, "\\'");
-
-                html += `
-                    <tr onclick="selecionarGrupo(${g.Id}, '${nomeSeguro}')">
-                        <td>${g.Nome || ''}</td>
-                    </tr>`;
-            });
-    }
-
-
-    if (tipoModal === 'produto') {
-
-        document.getElementById('modalTitulo').innerText = 'Selecionar Produto';
-
-        head.innerHTML = '<th>Nome</th>';
-
-        (produtos || [])
-            .filter(p => (p.Nome || '').toLowerCase().includes(filtro))
-            .forEach(p => {
-
-                let nomeSeguro = (p.Nome || '').replace(/'/g, "\\'");
-
-                html += `
-                    <tr onclick="selecionarProduto(${p.id}, '${nomeSeguro}')">
-                        <td>${p.Nome || ''}</td>
-                    </tr>`;
-            });
-    }
-
-
-    if (tipoModal === 'grupoForcli') {
-
-        document.getElementById('modalTitulo').innerText = 'Selecionar Grupo';
-
-        head.innerHTML = '<th>Nome</th>';
-
-        (gruposForcli || [])
-            .filter(g => (g.Nome || '').toLowerCase().includes(filtro))
-            .forEach(g => {
-
-                let nomeSeguro = (g.Nome || '').replace(/'/g, "\\'");
-
-                html += `
-                    <tr onclick="selecionarGrupoForcli(${g.Id}, '${nomeSeguro}')">
-                        <td>${g.Nome || ''}</td>
-                    </tr>`;
-            });
-    }
-    
-    
-    body.innerHTML = html;
-}
-
-  
-document.getElementById('modalBusca').addEventListener('input', function() {
-    carregarModal(this.value.toLowerCase());
-});
-
-function limparGrupo() {
-    document.getElementById('grupoId').value = 0;
-    document.getElementById('grupo_nome').value = '';
-}
-
-function limparGrupoForcli() {
-    document.getElementById('grupoIdForcli').value = 0;
-    document.getElementById('grupo_nome_forcli').value = '';
-}
-
-function limparProduto() {
-    document.getElementById('produtoId').value = '';
-    document.getElementById('produtoNome').value = '';
-}
-
-// FECHAMENTO MODAL
-document.getElementById('modalBg').addEventListener('click', function(e) {
-    if (e.target === this) {
-
-        if (tipoModal === 'grupo') limparGrupo();
-        if (tipoModal === 'produto') limparProduto();
-        if (tipoModal === 'grupoForcli') limparGrupoForcli();
-
-        fecharModal();
-    }
-});
-
-
-function selecionarGrupo(id, nome) {
-    document.getElementById('grupoId').value = id;
-    document.getElementById('grupo_nome').value = nome;
-    fecharModal();
-}
-
-function selecionarGrupoForcli(id, nome) {
-    document.getElementById('grupoIdForcli').value = id;
-    document.getElementById('grupo_nome_forcli').value = nome;
-    fecharModal();
-}
-
-
- function abrirModal(tipo) {
-
-    tipoModal = tipo;
-
-    document.getElementById('modalBg').style.display = 'flex';
-
-    let input = document.getElementById('modalBusca');
-
-    input.value = '';
-
-    carregarModal('');
-
-    setTimeout(() => {
-        input.focus();
-    }, 50);
-
-}
- 
-function fecharModal() {
-    document.getElementById('modalBg').style.display = 'none';
-}
-
-
-
+    <!-- ============ FATURAMENTO ============ -->
     <?php if ($tipoRelatorio == 'faturamento'): ?>
-    if (document.getElementById('grafFaturamento')) {
-
-        if (document.getElementById('grafFaturamento')) {
-
-            graficoFaturamento = new Chart(
-                document.getElementById('grafFaturamento'),
-                {
-                    type: 'line',
-                    data: {
-                        labels: dias,
-                        datasets: [{
-                            label: 'Faturamento',
-                            data: valoresFat,
-                            borderWidth: 2,
-                            tension: 0.3,
-                            fill: true
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        animation: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                ticks: {
-                                    callback: function(value) {
-                                        return 'R$ ' + value.toLocaleString('pt-BR');
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            );
-
-        }
-
-    }
+    <div class="rel-kpis">
+        <div class="kpi-card"><div class="kpi-icon green"><i class="fa-solid fa-sack-dollar"></i></div><div><div class="kpi-label">Faturamento</div><div class="kpi-value"><?= relMoeda($totalFaturamento) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon orange"><i class="fa-solid fa-receipt"></i></div><div><div class="kpi-label">Pedidos</div><div class="kpi-value"><?= number_format((int)$totalPedidos, 0, ',', '.') ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon info"><i class="fa-solid fa-ticket"></i></div><div><div class="kpi-label">Ticket médio</div><div class="kpi-value"><?= relMoeda($ticketMedio) ?></div></div></div>
+    </div>
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-chart-area"></i></div>
+            <div><h3>Faturamento por dia</h3><p>Evolução diária no período selecionado</p></div>
+        </div>
+        <div class="section-card-body">
+            <?php if (empty($dias)): ?>
+                <div class="empty-state"><i class="fa-solid fa-chart-line"></i><h3>Sem movimentação</h3><p>Nenhum faturamento encontrado no período.</p></div>
+            <?php else: ?>
+                <div class="rel-chart"><canvas id="grafFaturamento"></canvas></div>
+            <?php endif; ?>
+        </div>
+    </div>
     <?php endif; ?>
 
+    <!-- ============ METAS ============ -->
+    <?php if ($tipoRelatorio == 'metas'):
+        $totalVendido = 0; $totalMeta = 0; $totalFatMetas = 0;
+        foreach ($metas as $m) { $totalVendido += (float)($m['vendido'] ?? 0); $totalMeta += (float)($m['MetaMensal'] ?? 0); $totalFatMetas += (float)($m['Faturamento'] ?? 0); }
+        $percGeral = $totalMeta > 0 ? $totalVendido / $totalMeta * 100 : 0;
+    ?>
+    <div class="rel-kpis">
+        <div class="kpi-card"><div class="kpi-icon green"><i class="fa-solid fa-cart-shopping"></i></div><div><div class="kpi-label">Total vendido</div><div class="kpi-value"><?= number_format($totalVendido, 0, ',', '.') ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon purple"><i class="fa-solid fa-bullseye"></i></div><div><div class="kpi-label">Total da meta</div><div class="kpi-value"><?= number_format($totalMeta, 0, ',', '.') ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon orange"><i class="fa-solid fa-percent"></i></div><div><div class="kpi-label">Atingimento geral</div><div class="kpi-value"><?= number_format($percGeral, 1, ',', '.') ?>%</div></div></div>
+    </div>
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-table-list"></i></div>
+            <div><h3>Metas mensais por produto</h3><p><?= count($metas) ?> produto(s)</p></div>
+        </div>
+        <div class="table-wrapper rel-table">
+            <table class="data-table">
+                <thead><tr><th>Produto</th><th class="num">Vendido</th><th class="num">Meta</th><th class="num">Falta</th><th style="width:220px">% da meta</th><th class="num">Faturamento</th></tr></thead>
+                <tbody>
+                <?php if (empty($metas)): ?>
+                    <tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-bullseye"></i><h3>Nenhum resultado</h3><p>Sem vendas no mês selecionado.</p></div></td></tr>
+                <?php endif; ?>
+                <?php foreach ($metas as $m):
+                    $meta = (float)($m['MetaMensal'] ?? 0); $vendido = (float)($m['vendido'] ?? 0);
+                    $perc = $meta > 0 ? ($vendido / $meta) * 100 : 0;
+                    $cls = $perc >= 100 ? 'ok' : ($perc >= 60 ? 'mid' : 'low');
+                ?>
+                    <tr>
+                        <td class="rel-name"><?= relH($m['Nome']) ?></td>
+                        <td class="num"><?= number_format($vendido, 0, ',', '.') ?></td>
+                        <td class="num"><?= number_format($meta, 0, ',', '.') ?></td>
+                        <td class="num"><?= number_format(max(0, $meta - $vendido), 0, ',', '.') ?></td>
+                        <td><div class="rel-progress <?= $cls ?>"><div class="bar"><span style="width:<?= min(100, $perc) ?>%"></span></div><b><?= number_format($perc, 1, ',', '.') ?>%</b></div></td>
+                        <td class="num"><?= relMoeda($m['Faturamento'] ?? 0) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+                <?php if (!empty($metas)): ?>
+                <tfoot><tr><td>Total</td><td class="num"><?= number_format($totalVendido, 0, ',', '.') ?></td><td class="num"><?= number_format($totalMeta, 0, ',', '.') ?></td><td class="num"><?= number_format(max(0, $totalMeta - $totalVendido), 0, ',', '.') ?></td><td><?= number_format($percGeral, 1, ',', '.') ?>%</td><td class="num"><?= relMoeda($totalFatMetas) ?></td></tr></tfoot>
+                <?php endif; ?>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
 
- function abrirModal(tipo) {
+    <!-- ============ LUCRO ============ -->
+    <?php if ($tipoRelatorio == 'lucro'):
+        $totalLucro = 0; $totalFat = 0; $totalCusto = 0; $totalQtd = 0;
+        foreach ($lucroProdutos as $l) { $totalLucro += (float)($l['lucro'] ?? 0); $totalFat += (float)($l['faturamento'] ?? 0); $totalCusto += (float)($l['custoTotal'] ?? 0); $totalQtd += (float)($l['quantidade'] ?? 0); }
+        $margemGeral = $totalFat > 0 ? $totalLucro / $totalFat * 100 : 0;
+    ?>
+    <div class="rel-kpis rel-kpis-4">
+        <div class="kpi-card"><div class="kpi-icon orange"><i class="fa-solid fa-sack-dollar"></i></div><div><div class="kpi-label">Faturamento</div><div class="kpi-value"><?= relMoeda($totalFat) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon red"><i class="fa-solid fa-coins"></i></div><div><div class="kpi-label">Custo</div><div class="kpi-value"><?= relMoeda($totalCusto) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon green"><i class="fa-solid fa-arrow-trend-up"></i></div><div><div class="kpi-label">Lucro</div><div class="kpi-value <?= $totalLucro < 0 ? 'neg' : 'pos' ?>"><?= relMoeda($totalLucro) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon info"><i class="fa-solid fa-percent"></i></div><div><div class="kpi-label">Margem</div><div class="kpi-value"><?= number_format($margemGeral, 1, ',', '.') ?>%</div></div></div>
+    </div>
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-table-list"></i></div>
+            <div><h3>Lucro por produto</h3><p><?= count($lucroProdutos) ?> produto(s) — pedidos cancelados não entram no cálculo</p></div>
+        </div>
+        <div class="table-wrapper rel-table">
+            <table class="data-table">
+                <thead><tr><th>Produto</th><th class="num">Qtd</th><th class="num">Faturamento</th><th class="num">Custo</th><th class="num">Lucro</th><th class="num">Margem</th><th class="num">Ticket médio</th></tr></thead>
+                <tbody>
+                <?php if (empty($lucroProdutos)): ?>
+                    <tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-sack-dollar"></i><h3>Nenhum resultado</h3><p>Sem vendas no período selecionado.</p></div></td></tr>
+                <?php endif; ?>
+                <?php foreach ($lucroProdutos as $l):
+                    $fat = (float)($l['faturamento'] ?? 0); $custo = (float)($l['custoTotal'] ?? 0);
+                    $lucro = (float)($l['lucro'] ?? 0); $qtd = (float)($l['quantidade'] ?? 0);
+                    $margem = $fat > 0 ? ($lucro / $fat) * 100 : 0;
+                    $ticketProduto = $qtd > 0 ? $fat / $qtd : 0;
+                ?>
+                    <tr>
+                        <td class="rel-name"><?= relH($l['Nome']) ?></td>
+                        <td class="num"><?= number_format($qtd, 0, ',', '.') ?></td>
+                        <td class="num"><?= relMoeda($fat) ?></td>
+                        <td class="num muted"><?= relMoeda($custo) ?></td>
+                        <td class="num <?= $lucro >= 0 ? 'pos' : 'neg' ?>"><?= relMoeda($lucro) ?></td>
+                        <td class="num"><span class="rel-pill <?= $margem >= 0 ? 'pos' : 'neg' ?>"><?= number_format($margem, 1, ',', '.') ?>%</span></td>
+                        <td class="num"><?= relMoeda($ticketProduto) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+                <?php if (!empty($lucroProdutos)): ?>
+                <tfoot><tr><td>Total</td><td class="num"><?= number_format($totalQtd, 0, ',', '.') ?></td><td class="num"><?= relMoeda($totalFat) ?></td><td class="num"><?= relMoeda($totalCusto) ?></td><td class="num <?= $totalLucro >= 0 ? 'pos' : 'neg' ?>"><?= relMoeda($totalLucro) ?></td><td class="num"><?= number_format($margemGeral, 1, ',', '.') ?>%</td><td class="num"><?= relMoeda($totalQtd > 0 ? $totalFat / $totalQtd : 0) ?></td></tr></tfoot>
+                <?php endif; ?>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
 
-    tipoModal = tipo;
+    <!-- ============ DESPESAS ============ -->
+    <?php if ($tipoRelatorio == 'despesas'):
+        $totalLanc = 0; foreach ($despesas as $d) { $totalLanc += (int)($d['qtdLancamentos'] ?? 0); }
+    ?>
+    <div class="rel-kpis">
+        <div class="kpi-card"><div class="kpi-icon red"><i class="fa-solid fa-money-bill-transfer"></i></div><div><div class="kpi-label">Total de despesas</div><div class="kpi-value neg"><?= relMoeda($totalDespesas) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon orange"><i class="fa-solid fa-list-check"></i></div><div><div class="kpi-label">Lançamentos</div><div class="kpi-value"><?= number_format($totalLanc, 0, ',', '.') ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon info"><i class="fa-solid fa-calculator"></i></div><div><div class="kpi-label">Média por lançamento</div><div class="kpi-value"><?= relMoeda($totalLanc > 0 ? $totalDespesas / $totalLanc : 0) ?></div></div></div>
+    </div>
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-table-list"></i></div>
+            <div><h3>Despesas por categoria</h3><p><?= count($despesas) ?> categoria(s) ativa(s)</p></div>
+        </div>
+        <div class="table-wrapper rel-table">
+            <table class="data-table">
+                <thead><tr><th>Categoria</th><th class="num">Lançamentos</th><th class="num">Total gasto</th><th class="num">Média</th><th style="width:220px">% do total</th></tr></thead>
+                <tbody>
+                <?php if (empty($despesas)): ?>
+                    <tr><td colspan="5"><div class="empty-state"><i class="fa-solid fa-file-invoice-dollar"></i><h3>Nenhuma categoria</h3><p>Cadastre tipos de despesa para ver este relatório.</p></div></td></tr>
+                <?php endif; ?>
+                <?php foreach ($despesas as $d):
+                    $total = (float)($d['totalGasto'] ?? 0); $qtd = (int)($d['qtdLancamentos'] ?? 0);
+                    $media = $qtd > 0 ? $total / $qtd : 0;
+                    $perc  = $totalDespesas > 0 ? ($total / $totalDespesas) * 100 : 0;
+                ?>
+                    <tr class="<?= $total == 0 ? 'rel-zero' : '' ?>">
+                        <td class="rel-name"><?= relH($d['Nome']) ?></td>
+                        <td class="num"><?= number_format($qtd, 0, ',', '.') ?></td>
+                        <td class="num neg"><?= relMoeda($total) ?></td>
+                        <td class="num"><?= relMoeda($media) ?></td>
+                        <td><div class="rel-progress <?= $perc > 30 ? 'low' : 'mid' ?>"><div class="bar"><span style="width:<?= min(100, $perc) ?>%"></span></div><b><?= number_format($perc, 1, ',', '.') ?>%</b></div></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+                <?php if (!empty($despesas)): ?>
+                <tfoot><tr><td>Total</td><td class="num"><?= number_format($totalLanc, 0, ',', '.') ?></td><td class="num neg"><?= relMoeda($totalDespesas) ?></td><td class="num"><?= relMoeda($totalLanc > 0 ? $totalDespesas / $totalLanc : 0) ?></td><td>100%</td></tr></tfoot>
+                <?php endif; ?>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
 
-    document.getElementById('modalBg').style.display = 'flex';
+    <!-- ============ SERVIÇOS POR CLIENTE ============ -->
+    <?php if ($tipoRelatorio == 'servicosForcli'):
+        $totalQtdForcli = 0; foreach ($servicosForcli as $sf) { $totalQtdForcli += (float)($sf['TotalServicos'] ?? 0); }
+    ?>
+    <div class="rel-kpis">
+        <div class="kpi-card"><div class="kpi-icon info"><i class="fa-solid fa-users"></i></div><div><div class="kpi-label">Clientes atendidos</div><div class="kpi-value"><?= count($servicosForcli) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon orange"><i class="fa-solid fa-sack-dollar"></i></div><div><div class="kpi-label">Faturamento</div><div class="kpi-value"><?= relMoeda($totalServicosForcli) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon green"><i class="fa-solid fa-arrow-trend-up"></i></div><div><div class="kpi-label">Lucro</div><div class="kpi-value pos"><?= relMoeda($totalLucroForcli) ?></div></div></div>
+    </div>
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-table-list"></i></div>
+            <div><h3>Serviços por cliente</h3><p>Ordenado pela quantidade de serviços/produtos</p></div>
+        </div>
+        <div class="table-wrapper rel-table">
+            <table class="data-table">
+                <thead><tr><th style="width:50px">#</th><th>Cliente</th><th class="num">Serviços / produtos</th><th class="num">Faturamento</th><th class="num">Lucro</th><th class="num">% do faturamento</th></tr></thead>
+                <tbody>
+                <?php if (empty($servicosForcli)): ?>
+                    <tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-users"></i><h3>Nenhum resultado</h3><p>Sem serviços no período selecionado.</p></div></td></tr>
+                <?php endif; ?>
+                <?php $pos = 0; foreach ($servicosForcli as $sf): $pos++;
+                    $fatC = (float)($sf['Faturamento'] ?? 0);
+                    $percC = $totalServicosForcli > 0 ? $fatC / $totalServicosForcli * 100 : 0;
+                ?>
+                    <tr>
+                        <td><span class="rel-rank <?= $pos <= 3 ? 'top' : '' ?>"><?= $pos ?></span></td>
+                        <td class="rel-name"><?= relH($sf['Nome'] ?: 'Sem cliente') ?></td>
+                        <td class="num"><?= number_format((float)$sf['TotalServicos'], 0, ',', '.') ?></td>
+                        <td class="num"><?= relMoeda($fatC) ?></td>
+                        <td class="num pos"><?= relMoeda($sf['Lucro'] ?? 0) ?></td>
+                        <td class="num"><?= number_format($percC, 1, ',', '.') ?>%</td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+                <?php if (!empty($servicosForcli)): ?>
+                <tfoot><tr><td></td><td>Total</td><td class="num"><?= number_format($totalQtdForcli, 0, ',', '.') ?></td><td class="num"><?= relMoeda($totalServicosForcli) ?></td><td class="num pos"><?= relMoeda($totalLucroForcli) ?></td><td class="num">100%</td></tr></tfoot>
+                <?php endif; ?>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
 
-    let input = document.getElementById('modalBusca');
+</div><!-- .page-content -->
 
-    input.value = '';
+<script>
+    const dias       = <?= json_encode($dias) ?>;
+    const valoresFat = <?= json_encode($valoresFat) ?>;
+    let graficoFaturamento = null;
 
-    carregarModal('');
+    const grupos       = <?= json_encode($grupos ?? []) ?>;
+    const produtos     = <?= json_encode($produtos ?? []) ?>;
+    const gruposForcli = <?= json_encode($gruposForcli ?? []) ?>;
 
-    setTimeout(() => {
-        input.focus();
-    }, 50);
+    const $id = (i) => document.getElementById(i);
+    const form = $id('formRelatorio');
 
-}
- 
-function fecharModal() {
-    document.getElementById('modalBg').style.display = 'none';
-}
+    function setVal(idHidden, idNome, id, nome) { $id(idHidden).value = id; $id(idNome).value = nome; }
+    function limparGrupo()       { setVal('grupoId', 'grupo_nome', 0, ''); }
+    function limparGrupoForcli() { setVal('grupoIdForcli', 'grupo_nome_forcli', 0, ''); }
+    function limparProduto()     { setVal('produtoId', 'produtoNome', 0, ''); }
 
-document.getElementById('btnPdf').addEventListener('click', function(e) {
-
-    e.preventDefault();
-
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = 'Relatorio/PDF';
-    form.target = '_blank';
-
-    function addCampo(nome, valor) {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = nome;
-        input.value = valor;
-        form.appendChild(input);
+    function pesquisarProduto() {
+        AdSearch.open({
+            title: 'Selecionar produto / serviço', subtitle: 'Filtra o relatório por um produto específico',
+            icon: 'fa-box', placeholder: 'Buscar produto...', avatar: false,
+            items: produtos, columns: [{ key: 'Nome', label: 'Produto', main: true }], searchKeys: ['Nome'],
+            onSelect: (p) => setVal('produtoId', 'produtoNome', p.id, p.Nome || ''),
+            allowClear: true, onClear: limparProduto
+        });
     }
-
-    const grupoId = document.getElementById('grupoId').value;
-    addCampo('grupoId', grupoId);
-        
-    addCampo('dataInicial', document.querySelector('input[name="dataInicial"]').value);
-    addCampo('dataFinal', document.querySelector('input[name="dataFinal"]').value);
-    addCampo('tipo', document.querySelector('select[name="tipo"]').value);
-    addCampo('mostrarValores', document.getElementById('mostrarValores').checked ? 1 : 0);
-
-    if (tipoSelect.value === 'metas') {
-        const mesSelecionado = document.querySelector('select[name="mes"]').value;
-        addCampo('mes', mesSelecionado);
+    function pesquisarGrupo() {
+        AdSearch.open({
+            title: 'Selecionar grupo de produto', icon: 'fa-layer-group', placeholder: 'Buscar grupo...', avatar: false,
+            items: grupos, columns: [{ key: 'Nome', label: 'Grupo', main: true }], searchKeys: ['Nome'],
+            onSelect: (g) => setVal('grupoId', 'grupo_nome', g.Id, g.Nome || ''),
+            allowClear: true, onClear: limparGrupo
+        });
     }
-
-    if (tipoSelect.value === 'metas' || tipoSelect.value === 'lucro') {
-
-        const produtoId = document.getElementById('produtoId').value;
-        const produtoNome = document.getElementById('produtoNome').value;
-
-        addCampo('produtoId', produtoId);
-        addCampo('produtoNome', produtoNome);
-
-    }
-    
-    if (tipoSelect.value === 'servicosForcli') {
-
-        const grupoIdForcli = document.getElementById('grupoIdForcli').value;
-        addCampo('grupoIdForcli', grupoIdForcli);
-        
-    }
-    
-    if (tipoSelect.value === 'faturamento' && graficoFaturamento) {
-
-        setTimeout(() => {
-
-            const base64 = graficoFaturamento.toBase64Image();
-            addCampo('graficoBase64', base64);
-
-            console.log('BASE64 GERADO:', base64);
-
-            document.body.appendChild(form);
-            form.submit();
-
-        }, 300);
-
-    } else {
-
-        document.body.appendChild(form);
-        form.submit();
-    }
-
-});
-
-    const tipoSelect = document.getElementById('tipoRelatorio');
-    const datasContainer = document.getElementById('datasContainer');
-    const mesContainer = document.getElementById('mesContainer');
-
-    const produtoContainer = document.getElementById('produtoContainer');
-    const grupoContainer = document.getElementById('grupoContainer');
-    const grupoForcliContainer = document.getElementById('grupoForcliContainer');
-    
-    // ================= ATUALIZAÇÃO DE CAMPOS =================
-    function atualizarCampos() {
-
-        // Reset geral
-        produtoContainer.style.display = 'none';
-        grupoContainer.style.display = 'none';
-        grupoForcliContainer.style.display = 'none';
-
-        produtoContainer.style.pointerEvents = 'none';
-        grupoContainer.style.pointerEvents = 'none';
-        grupoForcliContainer.style.pointerEvents = 'none';
-
-        if (tipoSelect.value === 'metas') {
-
-            datasContainer.style.display = 'none';
-            mesContainer.style.display = 'block';
-
-            produtoContainer.style.display = 'block';
-            grupoContainer.style.display = 'block';
-
-            produtoContainer.style.pointerEvents = 'auto';
-            grupoContainer.style.pointerEvents = 'auto';
-
-        } 
-        else if (tipoSelect.value === 'lucro') {
-
-            datasContainer.style.display = 'grid';
-            mesContainer.style.display = 'none';
-
-            produtoContainer.style.display = 'block';
-            grupoContainer.style.display = 'block';
-
-            produtoContainer.style.pointerEvents = 'auto';
-            grupoContainer.style.pointerEvents = 'auto';
-
-        } 
-        else if (tipoSelect.value === 'despesas') {
-
-            datasContainer.style.display = 'grid';
-            mesContainer.style.display = 'none';
-
-        }     
-        else if (tipoSelect.value === 'servicosForcli') {
-
-            datasContainer.style.display = 'grid';
-            mesContainer.style.display = 'none';
-
-            grupoForcliContainer.style.display = 'block';
-            grupoForcliContainer.style.pointerEvents = 'auto';
-
-        }    
-        else {
-
-            datasContainer.style.display = 'grid';
-            mesContainer.style.display = 'none';
-
-            grupoContainer.style.display = 'block';
-            grupoContainer.style.pointerEvents = 'auto';
-        }
-    }
-
-    // Atualiza ao carregar a página
-    atualizarCampos();
-
-    // ================= TROCA DE RELATÓRIO =================
-    tipoSelect.addEventListener('change', function() {
-
-        atualizarCampos();
-        document.getElementById('formRelatorio').submit();
-
-    });
-    
-    
-    function abrirModalProduto() {
-        document.getElementById('modalProduto').style.display = 'flex';
-    }
-    
-    function fecharModalProduto() {
-        document.getElementById('modalProduto').style.display = 'none';
-    }
-    
-    
-    function selecionarProduto(id, nome) {
-        document.getElementById('produtoId').value = id;
-        document.getElementById('produtoNome').value = nome;
-        fecharModal();
-    }
-    
-    function filtrarProduto() {
-    
-        let input = document.getElementById('buscaProduto').value.toLowerCase();
-        let linhas = document.querySelectorAll('#listaProdutos tr');
-    
-        linhas.forEach(l => {
-    
-            let texto = l.innerText.toLowerCase();
-            l.style.display = texto.includes(input) ? '' : 'none';
-    
+    function pesquisarGrupoForcli() {
+        AdSearch.open({
+            title: 'Selecionar grupo de clientes', icon: 'fa-users', placeholder: 'Buscar grupo...', avatar: false,
+            items: gruposForcli, columns: [{ key: 'Nome', label: 'Grupo', main: true }], searchKeys: ['Nome'],
+            onSelect: (g) => setVal('grupoIdForcli', 'grupo_nome_forcli', g.Id, g.Nome || ''),
+            allowClear: true, onClear: limparGrupoForcli
         });
     }
 
-    
-    document.querySelector('select[name="mes"]').addEventListener('change', function() {
-        document.getElementById('formRelatorio').submit();
-    });
-
-
-    //FECHANDO MODAL NO ESC
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            const modal = document.getElementById('modalBg');
-
-            if (modal && modal.style.display === 'flex') {
-
-                if (tipoModal === 'grupo') limparGrupo();
-                if (tipoModal === 'produto') limparProduto();
-                if (tipoModal === 'grupoForcli') limparGrupoForcli();
-
-                fecharModal();
+    <?php if ($tipoRelatorio == 'faturamento'): ?>
+    if ($id('grafFaturamento') && window.Chart) {
+        const cs = getComputedStyle(document.documentElement);
+        const accent = (cs.getPropertyValue('--accent') || '#f97316').trim();
+        const muted  = (cs.getPropertyValue('--text-muted') || '#64748b').trim();
+        const ctx = $id('grafFaturamento').getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 320);
+        grad.addColorStop(0, accent + '55'); grad.addColorStop(1, accent + '00');
+        graficoFaturamento = new Chart(ctx, {
+            type: 'line',
+            data: { labels: dias, datasets: [{ label: 'Faturamento', data: valoresFat, borderColor: accent, backgroundColor: grad,
+                    pointBackgroundColor: accent, pointRadius: 3, borderWidth: 2.5, tension: 0.35, fill: true }] },
+            options: {
+                responsive: true, maintainAspectRatio: false, animation: false,
+                plugins: { legend: { display: false },
+                    tooltip: { callbacks: { label: (c) => ' R$ ' + Number(c.parsed.y).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) } } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: muted } },
+                    y: { beginAtZero: true, ticks: { color: muted, callback: (v) => 'R$ ' + v.toLocaleString('pt-BR') } }
+                }
             }
+        });
+    }
+    <?php endif; ?>
+
+    /* VISIBILIDADE DOS FILTROS POR TIPO */
+    const tipoInput = $id('tipoRelatorio');
+    const regras = {
+        faturamento:    { datas: 1, mes: 0, produto: 0, grupo: 1, grupoforcli: 0 },
+        metas:          { datas: 0, mes: 1, produto: 1, grupo: 1, grupoforcli: 0 },
+        lucro:          { datas: 1, mes: 0, produto: 1, grupo: 1, grupoforcli: 0 },
+        despesas:       { datas: 1, mes: 0, produto: 0, grupo: 0, grupoforcli: 0 },
+        servicosForcli: { datas: 1, mes: 0, produto: 0, grupo: 0, grupoforcli: 1 }
+    };
+    function atualizarCampos() {
+        const r = regras[tipoInput.value] || regras.faturamento;
+        Object.keys(r).forEach(k => document.querySelectorAll('.rel-f-' + k).forEach(el => el.style.display = r[k] ? '' : 'none'));
+    }
+    atualizarCampos();
+
+    document.querySelectorAll('.rel-type').forEach(b => b.addEventListener('click', () => {
+        tipoInput.value = b.dataset.tipo;
+        document.querySelectorAll('.rel-type').forEach(x => x.classList.toggle('active', x === b));
+        atualizarCampos();
+        form.submit();
+    }));
+    $id('mesSelect').addEventListener('change', () => form.submit());
+
+    /* PDF */
+    function gerarPdf(e) {
+        if (e) e.preventDefault();
+        const f = document.createElement('form');
+        f.method = 'POST'; f.action = 'Relatorio/PDF'; f.target = '_blank';
+        const add = (n, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
+        const tipo = tipoInput.value;
+
+        add('grupoId', $id('grupoId').value);
+        add('dataInicial', form.querySelector('input[name="dataInicial"]').value);
+        add('dataFinal', form.querySelector('input[name="dataFinal"]').value);
+        add('tipo', tipo);
+        add('mostrarValores', $id('mostrarValores').checked ? 1 : 0);
+        if (tipo === 'metas') add('mes', $id('mesSelect').value);
+        if (tipo === 'metas' || tipo === 'lucro') {
+            add('produtoId', $id('produtoId').value);
+            add('produtoNome', $id('produtoNome').value);
         }
-    });
+        if (tipo === 'servicosForcli') add('grupoIdForcli', $id('grupoIdForcli').value);
+        if (tipo === 'faturamento' && graficoFaturamento) add('graficoBase64', graficoFaturamento.toBase64Image());
+        document.body.appendChild(f);
+        f.submit();
+        f.remove();
+    }
+    $id('btnPdf').addEventListener('click', gerarPdf);
+    $id('btnPdfTop').addEventListener('click', gerarPdf);
 </script>
 
-
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 </body>
-
 </html>

@@ -1,0 +1,8 @@
+/* frmDespesasLista.css — lista de Despesas (tokens do design-system.css) */
+.table-toolbar { background: var(--header-tint); }
+#corpoTabela tr { transition: background .15s; }
+#corpoTabela tr:hover td { background: var(--accent-soft); }
+#corpoTabela tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dl-acoes { width: 56px; text-align: right; }
+.badge-accent { background: var(--accent-soft); color: var(--accent-dark); border: 1px solid var(--accent-border); }
+@media (max-width: 700px) { .input-search input { width: 100% !important; } }

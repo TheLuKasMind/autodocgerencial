@@ -109,523 +109,194 @@ $lista = ExSqlNET("
 ", null, [$idEmpresa]);
 ?>
 
-<!DOCTYPE html>
-<html>
-
-<head>
-    <meta charset="UTF-8">
-    <title>Financeiro Geral</title>
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-
-    <style>
-    /* ===========================
-        TÍTULO
-        =========================== */
-
-        .content h2 {
-            margin-bottom: 20px;
-            font-weight: 600;
-            color: #333;
-        }
-
-        /* ===========================
-        CARDS
-        =========================== */
-
-        .card {
-            background: #ffffff;
-            border-radius: 10px;
-            padding: 25px;
-            margin-bottom: 25px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-            border: 1px solid #eee;
-        }
-
-        .card h3 {
-            margin-bottom: 15px;
-            font-weight: 600;
-            color: #444;
-        }
-
-        /* ===========================
-        SALDO
-        =========================== */
-
-        .card[style*="text-align:center"] {
-            background: linear-gradient(135deg, #f97316, #ea580c);
-            color: white;
-        }
-
-        .card[style*="text-align:center"] h3 {
-            color: rgba(255,255,255,0.9);
-        }
-
-        .card[style*="text-align:center"] div {
-            font-size: 42px !important;
-            font-weight: bold;
-            margin-top: 10px;
-        }
-
-        /* ===========================
-        FORMULÁRIO
-        =========================== */
-
-        form {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        form select,
-        form input {
-            padding: 10px 12px;
-            border-radius: 6px;
-            border: 1px solid #ddd;
-            font-size: 14px;
-            outline: none;
-            transition: 0.2s;
-        }
-
-        form select:focus,
-        form input:focus {
-            border-color: #f97316;
-            box-shadow: 0 0 0 2px rgba(249,115,22,0.2);
-        }
-
-        /* ===========================
-        BOTÃO
-        =========================== */
-
-        .btn {
-            background: #f97316;
-            color: white;
-            border: none;
-            padding: 10px 18px;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .btn:hover {
-            background: #ea580c;
-            transform: translateY(-1px);
-        }
-
-        /* ===========================
-        TABELA
-        =========================== */
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-        }
-
-        table th {
-            background: #f97316;
-            color: white;
-            padding: 12px;
-            font-weight: 600;
-            font-size: 14px;
-        }
-
-        table td {
-            padding: 10px;
-            border-bottom: 1px solid #eee;
-            font-size: 14px;
-        }
-
-        table tr:nth-child(even) {
-            background: #fafafa;
-        }
-
-        table tr:hover {
-            background: #f3f4f6;
-            transition: 0.2s;
-        }
-
-        /* ===========================
-        ALERTAS
-        =========================== */
-
-        .alert {
-            padding: 12px 15px;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            font-weight: 500;
-        }
-
-        .alert.success {
-            background: #dcfce7;
-            color: #166534;
-            border: 1px solid #bbf7d0;
-        }
-
-        .alert.error {
-            background: #fee2e2;
-            color: #991b1b;
-            border: 1px solid #fecaca;
-        }
-        
-        .modal{
-            display:none;
-            position:fixed;
-            top:0;
-            left:0;
-            width:100%;
-            height:100%;
-            background:rgba(0,0,0,0.45);
-            justify-content:center;
-            align-items:center;
-            z-index:999;
-        }
-        
-        .modal-content{
-            background:#fff;
-            padding:30px;
-            border-radius:10px;
-            width:360px;
-            max-width:90%;
-            text-align:center;
-            box-shadow:0 15px 40px rgba(0,0,0,0.2);
-            animation:modalFade .2s ease;
-        }
-        
-        .modal-content h3{
-            margin-bottom:10px;
-            color:#333;
-        }
-        
-        .modal-content p{
-            margin-bottom:20px;
-            color:#555;
-            font-size:14px;
-        }
-        
-        .modal-botoes{
-            display:flex;
-            justify-content:center;
-            gap:10px;
-        }
-        
-        /* botão cancelar */
-        .btnCancelar{
-            background:#e5e7eb;
-            border:none;
-            padding:9px 18px;
-            border-radius:6px;
-            cursor:pointer;
-            font-weight:500;
-        }
-        
-        .btnCancelar:hover{
-            background:#d1d5db;
-        }
-        
-        /* botão excluir */
-        .btnExcluirConfirmar{
-            background:#dc2626;
-            border:none;
-            color:white;
-            padding:9px 18px;
-            border-radius:6px;
-            cursor:pointer;
-            font-weight:600;
-        }
-        
-        .btnExcluirConfirmar:hover{
-            background:#b91c1c;
-        }
-        
-        .btnExcluir{
-            background:#dc2626;
-            border:none;
-            color:white;
-            padding:6px 10px;
-            border-radius:6px;
-            cursor:pointer;
-        }
-        
-        .btnExcluir:hover{
-            background:#b91c1c;
-        }
-        
-        @keyframes modalFade{
-            from{
-                transform:scale(.9);
-                opacity:0;
-            }
-            to{
-                transform:scale(1);
-                opacity:1;
-            }
-        }
-    
-        .modal-content form{
-            display:block;
-        }
-        
-        .modal-botoes{
-            display:flex;
-            justify-content:center;
-            align-items:center;
-            gap:12px;
-            margin-top:10px;
-        }
-
-        /* ===========================
-        RESPONSIVO
-        =========================== */
-
-        @media (max-width: 768px) {
-
-            form {
-                flex-direction: column;
-            }
-
-            form select,
-            form input,
-            .btn {
-                width: 100%;
-            }
-
-            table th,
-            table td {
-                font-size: 13px;
-                padding: 8px;
-            }
-
-        }
-    </style>
-</head>
-
+<?php $pageTitle = 'Financeiro Geral'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmFinanceiro.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmFinanceiro.css') ?: time() ?>">
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-    <?php include __DIR__ . '/../base/navbarUser.php'; ?>
+<div class="page-content fin-page">
 
-    <div class="content">
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1><i class="fa-solid fa-chart-line" style="color:var(--accent);"></i> Financeiro Geral</h1>
+            <p>Controle de entradas, saídas e ajustes manuais no caixa geral.</p>
+        </div>
+    </div>
 
-        <div class="page-header">
-            <div class="page-title-wrap">
-                <h1 class="page-title">
-                    Financeiro Geral
-                </h1>
+    <?php if ($msg): ?>
+    <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'danger' ?> mb-4">
+        <i class="fa-solid fa-<?= $tipoMsg === 'success' ? 'circle-check' : 'circle-xmark' ?>"></i>
+        <?= htmlspecialchars($msg) ?>
+    </div>
+    <?php endif; if ($tipoMsg === 'success') { $_POST = []; } ?>
+
+    <!-- KPI Cards -->
+    <div class="grid-auto mb-6">
+        <div class="kpi-card">
+            <div class="kpi-icon green"><i class="fa-solid fa-arrow-trend-up"></i></div>
+            <div>
+                <div class="kpi-label">Entradas</div>
+                <div class="kpi-value text-success">R$&nbsp;<?= number_format($entradas,2,',','.') ?></div>
             </div>
         </div>
-
-        <!-- <?php if($msg): ?>
-        <div class="alert success"><?= $msg ?></div>
-        <?php endif; ?> -->
-
-        <?php
-            if ($msg): ?>
-            <div class="alert <?= $tipoMsg ?>">
-                <?= htmlspecialchars($msg) ?>
-            </div>
-            <?php endif;
-
-            if ($tipoMsg === 'success') {
-                $_POST = [];
-            }
-        ?>
-
-        <div class="card" style="text-align:center">
-
-            <h3>Saldo Total Empresa</h3>
-
-            <!-- <div style="font-size:40px;font-weight:bold;color:#16a34a">
-                R$ <?= number_format($totalGeral,2,',','.') ?>
-            </div> -->
-
-            <div style="
-                font-size:40px;
-                font-weight:bold;
-                color:#ffffff;
-                border:3px solid #ffffff;
-                border-radius:12px;
-                padding:15px 30px;
-                display:inline-block;
-            ">
-                R$ <?= number_format($totalGeral,2,',','.') ?>
+        <div class="kpi-card">
+            <div class="kpi-icon red"><i class="fa-solid fa-arrow-trend-down"></i></div>
+            <div>
+                <div class="kpi-label">Saídas</div>
+                <div class="kpi-value text-danger">R$&nbsp;<?= number_format($saidas,2,',','.') ?></div>
             </div>
         </div>
-
-
-        <div class="card">
-
-            <h3>Movimentar</h3>
-
-            <form method="post">
-
-                <select name="tipo" required>
-                    <option value="ENTRADA">Adicionar</option>
-                    <option value="SAIDA">Retirar</option>
-                    <option value="AJUSTE">Ajuste</option>
-                </select>
-
-                <input type="text" name="valor" id="valor" placeholder="Valor" required>
-
-                <input type="text" name="descricao" placeholder="Descrição" required>
-
-                <button class="btn">Salvar</button>
-
-            </form>
-
+        <div class="kpi-card">
+            <div class="kpi-icon orange"><i class="fa-solid fa-sliders"></i></div>
+            <div>
+                <div class="kpi-label">Ajustes</div>
+                <div class="kpi-value" style="color:var(--accent-dark);">R$&nbsp;<?= number_format($ajustes,2,',','.') ?></div>
+            </div>
         </div>
+        <div class="kpi-card fin-kpi-saldo <?= $totalGeral >= 0 ? 'pos' : 'neg' ?>">
+            <div class="kpi-icon <?= $totalGeral >= 0 ? 'green' : 'red' ?>"><i class="fa-solid fa-scale-balanced"></i></div>
+            <div>
+                <div class="kpi-label">Saldo Total</div>
+                <div class="kpi-value <?= $totalGeral >= 0 ? 'text-success' : 'text-danger' ?>">R$&nbsp;<?= number_format($totalGeral,2,',','.') ?></div>
+            </div>
+        </div>
+    </div>
 
+    <!-- Novo lançamento -->
+    <form method="post" class="section-card mb-6" id="formNovo">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-plus"></i></div>
+            <div>
+                <h3>Novo Lançamento</h3>
+                <p>Registre uma entrada, saída ou ajuste manual no caixa geral.</p>
+            </div>
+        </div>
+        <div class="section-card-body">
+            <div class="fin-tipo-group" role="radiogroup" aria-label="Tipo">
+                <label class="fin-tipo ent"><input type="radio" name="tipo" value="ENTRADA" checked><span><i class="fa-solid fa-arrow-down"></i> Entrada</span></label>
+                <label class="fin-tipo sai"><input type="radio" name="tipo" value="SAIDA"><span><i class="fa-solid fa-arrow-up"></i> Saída</span></label>
+                <label class="fin-tipo aju"><input type="radio" name="tipo" value="AJUSTE"><span><i class="fa-solid fa-sliders"></i> Ajuste</span></label>
+            </div>
+            <div class="form-grid">
+                <div class="form-group col-3 mb-0">
+                    <label class="form-label">Valor (R$)</label>
+                    <input type="text" name="valor" id="valor" class="form-control fin-valor" placeholder="0,00" inputmode="numeric" required>
+                </div>
+                <div class="form-group col-9 mb-0">
+                    <label class="form-label">Descrição</label>
+                    <input type="text" name="descricao" class="form-control" placeholder="Ex.: Aporte de capital, retirada, correção de saldo..." required>
+                </div>
+            </div>
+        </div>
+        <div class="section-card-footer">
+            <button type="submit" class="btn btn-accent"><i class="fa-solid fa-floppy-disk"></i> Salvar lançamento</button>
+        </div>
+    </form>
 
-        <div class="card">
-
-            <h3>Histórico</h3>
-
-            <table>
-
-                <tr>
-                    <th>Data</th>
-                    <th>Tipo</th>
-                    <th>Descrição</th>
-                    <th>Valor</th>
-                    <th>Ações</th>
-                </tr>
-
-                <!-- <?php foreach($lista as $l): ?>
-
-                <tr>
-
-                    <td><?= date('d/m/Y H:i', strtotime($l['Data'])) ?></td>
-                    <td><?= $l['TipoMov'] ?></td>
-                    <td><?= htmlspecialchars($l['Descricao']) ?></td>
-                    <td>R$ <?= number_format($l['Valor'],2,',','.') ?></td>
-
-                </tr>
-
-                <?php endforeach; ?> -->
-
-                <?php foreach($lista as $l): 
-
-                    $cor = '#000';
-                    $sinal = '';
-
-                    if ($l['TipoMov'] == 'ENTRADA') {
-                        $cor = '#16a34a'; 
-                        $sinal = '+ ';
-                    } elseif ($l['TipoMov'] == 'SAIDA') {
-                        $cor = '#dc2626'; 
-                        $sinal = '- ';
-                    } elseif ($l['TipoMov'] == 'AJUSTE') {
-                        $cor = '#f59e0b'; 
-                        $sinal = '± ';
-                    }
-
+    <!-- Histórico -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+            <div>
+                <h3>Histórico de movimentos</h3>
+                <p><?= count($lista) ?> lançamento(s) no caixa geral</p>
+            </div>
+            <div class="sc-actions">
+                <div class="fin-busca">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="filtroHist" class="form-control" placeholder="Filtrar histórico...">
+                </div>
+            </div>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table" id="tabHist">
+                <thead>
+                    <tr>
+                        <th style="width:150px;">Data / Hora</th>
+                        <th style="width:110px;">Tipo</th>
+                        <th>Descrição</th>
+                        <th style="text-align:right;width:160px;">Valor</th>
+                        <th style="width:110px;text-align:center;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach($lista as $l):
+                    $cor = $badgeClass = $sinal = '';
+                    if ($l['TipoMov'] === 'ENTRADA')     { $cor='var(--success)'; $sinal='+'; $badgeClass='badge-success'; }
+                    elseif ($l['TipoMov'] === 'SAIDA')   { $cor='var(--danger)';  $sinal='-'; $badgeClass='badge-danger'; }
+                    elseif ($l['TipoMov'] === 'AJUSTE')  { $cor='var(--accent-dark)'; $sinal='±'; $badgeClass='badge-accent'; }
+                    $dataFmt  = date('d/m/Y H:i', strtotime($l['Data']));
+                    $valorFmt = $sinal.' R$ '.number_format($l['Valor'],2,',','.');
                 ?>
-
                 <tr>
-
-                    <td><?= date('d/m/Y H:i', strtotime($l['Data'])) ?></td>
-
-                    <td style="color:<?= $cor ?>;font-weight:bold">
-                        <?= $l['TipoMov'] ?>
-                    </td>
-
+                    <td class="fin-data"><?= $dataFmt ?></td>
+                    <td><span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($l['TipoMov']) ?></span></td>
                     <td><?= htmlspecialchars($l['Descricao']) ?></td>
-
-                    <td style="color:<?= $cor ?>;font-weight:bold">
-                        <?= $sinal ?>R$ <?= number_format($l['Valor'],2,',','.') ?>
-                    </td>
-
-                    <td>
-                        <button 
-                            type="button"
-                            class="btnExcluir"
-                            onclick="abrirModalExcluir(<?= $l['Controle'] ?>,'<?= htmlspecialchars($l['Descricao'],ENT_QUOTES) ?>')"
-                        >
-                            🗑
+                    <td style="text-align:right;font-weight:700;color:<?= $cor ?>;white-space:nowrap;"><?= htmlspecialchars($valorFmt) ?></td>
+                    <td style="text-align:center;">
+                        <button type="button" class="btn-row danger" title="Excluir lançamento"
+                                data-id="<?= (int)$l['Controle'] ?>"
+                                data-desc="<?= htmlspecialchars($l['Descricao'], ENT_QUOTES) ?>"
+                                data-tipo="<?= htmlspecialchars($l['TipoMov'], ENT_QUOTES) ?>"
+                                data-valor="<?= htmlspecialchars($valorFmt, ENT_QUOTES) ?>"
+                                data-data="<?= $dataFmt ?>"
+                                onclick="confirmarExclusao(this)">
+                            <i class="fa-solid fa-trash-can"></i> Excluir
                         </button>
                     </td>
-
                 </tr>
-
                 <?php endforeach; ?>
-
-
+                <?php if(empty($lista)): ?>
+                <tr><td colspan="5">
+                    <div class="empty-state">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <h3>Nenhum movimento registrado</h3>
+                        <p>Use o formulário acima para adicionar lançamentos.</p>
+                    </div>
+                </td></tr>
+                <?php endif; ?>
+                </tbody>
             </table>
-
-            <div id="modalExcluir" class="modal">
-            
-                <div class="modal-content">
-            
-                    <h3>Excluir lançamento</h3>
-            
-                    <p id="textoExcluir"></p>
-            
-                    <form method="post">
-            
-                        <input type="hidden" name="idExcluir" id="idExcluir">
-            
-                        <div class="modal-botoes">
-            
-                            <button type="button" class="btnCancelar" onclick="fecharModal()">
-                                Cancelar
-                            </button>
-            
-                            <button type="submit" class="btnExcluirConfirmar">
-                                Excluir
-                            </button>
-            
-                        </div>
-            
-                    </form>
-            
-                </div>
-            
-            </div>
-
         </div>
-
     </div>
-</body>
 
-</html>
+</div><!-- /page-content -->
+
+<!-- Form oculto de exclusão (submetido após AdConfirm) -->
+<form method="post" id="formExcluir" style="display:none;">
+    <input type="hidden" name="idExcluir" id="idExcluir">
+</form>
+
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 
 <script>
-
-function abrirModalExcluir(id, descricao){
-
-    document.getElementById("modalExcluir").style.display = "flex";
-
-    document.getElementById("idExcluir").value = id;
-
-    document.getElementById("textoExcluir").innerText =
-        "Deseja excluir o lançamento: " + descricao + "?";
+function confirmarExclusao(btn) {
+    var d = btn.dataset;
+    AdConfirm.open({
+        title: 'Excluir lançamento?',
+        message: 'Esta ação não pode ser desfeita. O saldo do caixa geral será recalculado.',
+        details: [['Data', d.data], ['Tipo', d.tipo], ['Descrição', d.desc], ['Valor', d.valor]],
+        confirmText: 'Excluir',
+        variant: 'danger',
+        onConfirm: function () {
+            document.getElementById('idExcluir').value = d.id;
+            document.getElementById('formExcluir').submit();
+        }
+    });
 }
-
-function fecharModal(){
-    document.getElementById("modalExcluir").style.display = "none";
-}
-
-window.onclick = function(event) {
-    let modal = document.getElementById("modalExcluir");
-    if (event.target == modal) {
-        modal.style.display = "none";
-    }
-}
-
-//======================================================================
-function formatarMoeda(campo) {
-    let v = campo.value.replace(/\D/g, '');
-
-    v = (v / 100).toFixed(2) + '';
-    v = v.replace('.', ',');
-    v = v.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-
-    campo.value = v;
-}
-
-//======================================================================
-document.getElementById('valor')?.addEventListener('input', function () {
-    formatarMoeda(this);
+document.getElementById('valor').addEventListener('input', function(){
+    let v = this.value.replace(/\D/g,'');
+    v = (v/100).toFixed(2)+'';
+    v = v.replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+    this.value = v;
+});
+document.getElementById('filtroHist').addEventListener('input', function(){
+    var t = this.value.toLowerCase();
+    document.querySelectorAll('#tabHist tbody tr').forEach(function(tr){
+        if (tr.querySelector('.empty-state')) return;
+        tr.style.display = tr.textContent.toLowerCase().indexOf(t) >= 0 ? '' : 'none';
+    });
 });
 </script>
+</body>
+</html>

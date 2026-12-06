@@ -97,7 +97,9 @@ switch ($url) {
         require 'user/base.js';
         break;
     case 'gerencial/abrirArquivo':
-        require 'user/abrirArquivo';
+        $_GET['abrirArquivo'] = 1; // arquivo 'user/abrirArquivo' nunca existiu: delega ao handler do cadastro
+        if (!isset($_GET['raw'])) $_GET['raw'] = 1;
+        require 'user/frmForcli.php';
         break;
 
     //GRUPOS==============
@@ -153,6 +155,12 @@ switch ($url) {
         require 'user/frmConfig.php';
         break;
 
+
+
+    //CRM==============
+    case 'gerencial/CRM':
+        require 'user/frmCrm.php';
+        break;
 
     // ->ADMIN
     //GERENCIAL==============

@@ -107,8 +107,8 @@ $pdf->AddPage();
 $pdf->SetFont('Arial','',10);
 
 if ($tipoRelatorio == 'metas') {
-    setlocale(LC_TIME, 'pt_BR', 'pt_BR.utf-8', 'portuguese');
-    $periodo = strftime('%B', mktime(0,0,0,$mesSelecionado,1)).' de '.$anoSelecionado;
+    $mesesPt = [1=>'Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    $periodo = ($mesesPt[(int)$mesSelecionado] ?? '').' de '.$anoSelecionado;
 } else {
     $periodo = dataBR($dataInicial).' até '.dataBR($dataFinal);
 }
@@ -291,6 +291,9 @@ if ($tipoRelatorio == 'metas') {
         ORDER BY nome ASC
     ", null, $paramsLucro);
 
+    $totalFaturamento = 0;
+    $totalCusto = 0;
+    $totalLucro = 0;
     foreach ($lucroProdutos as $l) {
         $totalFaturamento += $l['faturamento'] ?? 0;
         $totalCusto += $l['custoTotal'] ?? 0;

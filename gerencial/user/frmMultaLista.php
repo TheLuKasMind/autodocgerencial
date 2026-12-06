@@ -194,637 +194,210 @@ foreach ($listaMultas as $multa) {
 
 
 ?>
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Lista de Multas</title>
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="stylesheet" href="/gerencial/css/home.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<style>
-    body {
-        font-family: 'Inter', sans-serif;
-    }
-
-    .modal h3 {
-        margin: 0 0 12px 0;
-        font-size: 18px;
-        color: #333;
-    }
-
-    
-    /* ===== MODAL PADRÃO DO SISTEMA ===== */
-
-    .modal-bg {
-        position: fixed;
-        inset: 0;
-        background: rgba(0,0,0,0.45);
-        backdrop-filter: blur(3px);
-        display: none;
-        justify-content: center;
-        align-items: center;
-        z-index: 9999;
-        animation: fadeIn 0.15s ease;
-    }
-    
-    .modal {
-        background: #ffffff;
-        width: 650px;
-        max-width: 95%;
-        border-radius: 14px;
-        padding: 22px;
-        box-shadow: 0 12px 35px rgba(0,0,0,0.18);
-        max-height: 80vh;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        animation: modalUp 0.18s ease;
-    }
-    
-    .modal h3 {
-        margin: 0 0 12px 0;
-        font-size: 18px;
-        color: #333;
-    }
-    
-    .modal-search {
-        width: 100%;
-        padding: 10px 12px;
-        border-radius: 8px;
-        border: 1px solid #dcdcdc;
-        font-size: 14px;
-        outline: none;
-        transition: border 0.2s, box-shadow 0.2s;
-    }
-    
-    .modal-search:focus {
-        border-color: #ea580c;
-        box-shadow: 0 0 0 2px rgba(234,88,12,0.15);
-    }
-    
-    .modal table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 12px;
-        font-size: 14px;
-    }
-    
-    .modal thead {
-        background: #fff7ed;
-    }
-    
-    .modal th {
-        text-align: left;
-        padding: 10px;
-        font-weight: 600;
-        color: #9a3412;
-    }
-    
-    .modal td {
-        padding: 9px 10px;
-        border-bottom: 1px solid #eee;
-        cursor: pointer;
-    }
-    
-    .modal tbody {
-        overflow-y: auto;
-    }
-    
-    .modal tbody tr {
-        transition: background 0.15s;
-    }
-    
-    .modal tbody tr:hover {
-        background: #fff7ed;
-    }
-    
-    
-    .modal button {
-        margin-top: 15px;
-        align-self: flex-end;
-    }
-    
-    
-    @keyframes modalUp {
-        from {
-            transform: translateY(15px);
-            opacity: 0;
-        }
-        to {
-            transform: translateY(0);
-            opacity: 1;
-        }
-    }
-    
-    @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
-
-    .modal-table-wrapper{
-        max-height: 380px;
-        overflow-y: auto;
-        margin-top: 10px;
-        border: 1px solid #eee;
-        border-radius: 8px;
-    }
-    
-    .modal-table-wrapper thead th{
-        position: sticky;
-        top: 0;
-        background: #fff7ed;
-        z-index: 2;
-    }
-    
-    .modal-table-wrapper::-webkit-scrollbar{
-        width: 8px;
-    }
-    
-    .modal-table-wrapper::-webkit-scrollbar-track{
-        background: #f1f1f1;
-        border-radius: 10px;
-    }
-    
-    .modal-table-wrapper::-webkit-scrollbar-thumb{
-        background: #d6d6d6;
-        border-radius: 10px;
-    }
-    
-    .modal-table-wrapper::-webkit-scrollbar-thumb:hover{
-        background: #bdbdbd;
-    }
-
-
-    .modal-table-wrapper {
-        height: 320px; 
-        max-height: 320px;
-        overflow-y: auto;
-        margin-top: 10px;
-        border: 1px solid #eee;
-        border-radius: 8px;
-    }
-
-    .form-grid {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 15px;
-        align-items: end;
-    }
-
-    @media (max-width: 1024px) {
-        .form-grid {
-            grid-template-columns: repeat(3, 1fr);
-        }
-    }
-
-    @media (max-width: 600px) {
-        .form-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    .actions {
-        margin-top: 25px;
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-    }
-
-    .totais-container {
-        display: flex;
-        justify-content: flex-end;
-        gap: 15px;
-        margin-top: 20px;
-        flex-wrap: wrap;
-    }
-
-    .totais-card {
-        background: #fff;
-        border: 1px solid #f97316;
-        border-radius: 10px;
-        padding: 15px 20px;
-        min-width: 200px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-        text-align: right;
-    }
-
-    .totais-label {
-        display: block;
-        font-size: 13px;
-        color: #777;
-        margin-bottom: 5px;
-    }
-
-    .totais-valor {
-        font-size: 20px;
-        font-weight: 700;
-        color: #f97316;
-    }
-
-    .autosuspensiva {
-        color: #dc2626;
-        font-weight: bold;
-    }
-
-    .modal-bg {
-        position: fixed;
-        inset: 0;
-        background: rgba(0,0,0,0.45);
-        display: none;
-        justify-content: center;
-        align-items: center;
-        z-index: 9999;
-    }
-
-    .modal {
-        background: #fff;
-        width: 650px;
-        max-width: 95%;
-        border-radius: 14px;
-        padding: 22px;
-    }
-
-    .modal-search {
-        width: 100%;
-        padding: 10px;
-        border: 1px solid #ccc;
-        border-radius: 8px;
-    }
-
-    .modal-table-wrapper {
-        max-height: 380px;
-        overflow-y: auto;
-        margin-top: 12px;
-    }
-
-    .modal table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    .modal th, .modal td {
-        padding: 10px;
-        border-bottom: 1px solid #eee;
-    }
-
-    .modal tbody tr:hover {
-        background: #fff7ed;
-        cursor: pointer;
-    }
-</style>
-</head>
+<?php $pageTitle = 'Multas'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmMultaLista.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmMultaLista.css') ?: time() ?>">
 <body>
 
-<?php include __DIR__ . '/../base/navbarUser.php'; ?>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-<div class="content">
+<div class="page-content">
 
-    <div class="page-title">Lista de Multas</div>
-
-        <?php
-
-            $msgRetorno = "";
-            $tipoMsg = "";
-            if (isset($_SESSION['mensagem_sucesso'])) {
-                $msgRetorno = $_SESSION['mensagem_sucesso'];
-                $tipoMsg = "success";
-                unset($_SESSION['mensagem_sucesso']);
-            }
-            if (isset($_SESSION['mensagem_erro'])) {
-                $tipoMsg = "error";
-                $msgRetorno = $_SESSION['mensagem_erro'];
-                unset($_SESSION['mensagem_erro']);
-            }
-
-            if ($msgRetorno): ?>
-            <div class="alert <?= $tipoMsg ?>">
-                <?= htmlspecialchars($msgRetorno) ?>
-            </div>
-            <?php endif;
-
-            if ($tipoMsg === 'success') {
-                $_POST = [];
-            }
-        ?>
-
-    <div class="card">
-        <form method="GET" id="formFiltro">
-
-            <div class="form-grid">
-
-                <div>
-                    <label>Data Inicial</label>
-                    <input type="date" name="dataInicial" value="<?= $dataInicial ?>">
-                </div>
-
-                <div>
-                    <label>Data Final</label>
-                    <input type="date" name="dataFinal" value="<?= $dataFinal ?>">
-                </div>
-
-                <div>
-                    <label>Status</label>
-                    <select name="status">
-                        <option value="">Todos</option>
-                        <option value="0" <?=($statusFiltro==='0')?'selected':''?>>Em Aberto</option>
-                        <option value="1" <?=($statusFiltro==='1')?'selected':''?>>Defesa Enviada</option>
-                        <option value="2" <?=($statusFiltro==='2')?'selected':''?>>Em Recurso</option>
-                        <option value="3" <?=($statusFiltro==='3')?'selected':''?>>Deferida</option>
-                        <option value="4" <?=($statusFiltro==='4')?'selected':''?>>Indeferida</option>
-                        <option value="5" <?=($statusFiltro==='5')?'selected':''?>>Finalizada</option>
-                        <option value="6" <?=($statusFiltro==='6')?'selected':''?>>Elaboração de defesa</option>
-                        <option value="7" <?=($statusFiltro==='7')?'selected':''?>>Defesa Enviada</option>
-                        <option value="8" <?=($statusFiltro==='8')?'selected':''?>>Elaboração de recurso</option>
-                        <option value="9" <?=($statusFiltro==='9')?'selected':''?>>Recurso 1º instância enviado</option>
-                        <option value="10" <?=($statusFiltro==='10')?'selected':''?>>Recurso 2º instância enviado</option>
-                        <option value="11" <?=($statusFiltro==='11')?'selected':''?>>Suspenso</option>''
-                    </select>
-                </div>
-
-                <div>
-                    <label>Cliente</label>
-                    <input type="hidden" name="cliente" id="cliente_id" value="<?= $clienteFiltro ?>">
-                    <input type="text" id="cliente_nome" readonly placeholder="Clique para buscar..." onclick="abrirModal()"
-                    value="<?php
-                        if($clienteFiltro){
-                            $c = ExSqlNET("SELECT Nome FROM forcli WHERE Id='$clienteFiltro'");
-                            echo $c[0]['Nome'] ?? '';
-                        }
-                    ?>">
-                </div>
-
-                <div>
-                    <label>Série</label>
-                    <input type="text" name="serie" value="<?= htmlspecialchars($serieFiltro) ?>">
-                </div>
-
-                <div>
-                    <label>Placa</label>
-                    <input type="text" name="placa" value="<?= htmlspecialchars($placaFiltro) ?>">
-                </div>
-
-                <div>
-                    <label>Órgão Fiscalizador</label>
-                    <select name="orgao">
-                        <option value="">Todos</option>
-                        <option value="Brigada Militar" <?=($orgaoFiltro==='Brigada Militar')?'selected':''?>>Brigada Militar</option>
-                        <option value="PRF" <?=($orgaoFiltro==='PRF')?'selected':''?>>PRF</option>
-                        <option value="DETRAN" <?=($orgaoFiltro==='DETRAN')?'selected':''?>>DETRAN</option>
-                        <option value="DNIT" <?=($orgaoFiltro==='DNIT')?'selected':''?>>DNIT</option>
-                        <option value="EPTC" <?=($orgaoFiltro==='EPTC')?'selected':''?>>EPTC</option>
-                        <option value="Prefeitura" <?=($orgaoFiltro==='Prefeitura')?'selected':''?>>Prefeitura</option>
-                        <option value="Outros" <?=($orgaoFiltro==='Outros')?'selected':''?>>Outros</option>
-                        <option value="DAER" <?=($orgaoFiltro==='DAER')?'selected':''?>>DAER</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>Número Processo</label>
-                    <input type="text" name="processo" value="<?= htmlspecialchars($processoFiltro) ?>">
-                </div>
-
-                <div>
-                    <label>Auto Suspensiva</label>
-                    <select name="auto">
-                        <option value="">Todos</option>
-                        <option value="1" <?=($autoFiltro==='1')?'selected':''?>>Sim</option>
-                        <option value="0" <?=($autoFiltro==='0')?'selected':''?>>Não</option>
-                    </select>
-                </div>
-
-            </div>
-
-            <div class="actions">
-                <a href="Multa" class="btn">Nova Multa</a>
-                <button type="submit" class="btn btn-secondary">Consultar</button>
-                <button type="button" class="btn btn-secondary" onclick="imprimirLista()">🖨 Imprimir</button>
-            </div>
-
-
-        </form>
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1>Multas</h1>
+            <p>Consulte, filtre e acompanhe as multas cadastradas.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="Multa" class="btn btn-accent">
+                <i class="fa-solid fa-plus"></i> Nova Multa
+            </a>
+        </div>
     </div>
 
-    <div class="card">
-        <table>
-            <thead>
-                <tr>
-                    <!-- <th>Código</th> -->
-                    <th>Data</th>
-                    <th>Cliente</th>
-                    <th>Série</th>
-                    <th>Processo</th>
-                    <th>Placa</th>
-                    <th>Órgão</th>
-                    <th>Prazo Defesa</th>
-                    <th>Auto Suspensiva</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if(count($listaMultas) > 0): ?>
-                    <?php foreach($listaMultas as $m): ?>
-                        <tr onclick="window.location.href='Multa?id=<?= $m['id'] ?>'" style="cursor:pointer;">
-                            <!-- <td><?= $m['id'] ?></td> -->
+    <?php
+        $msgRetorno = "";
+        $tipoMsg = "";
+        if (isset($_SESSION['mensagem_sucesso'])) {
+            $msgRetorno = $_SESSION['mensagem_sucesso'];
+            $tipoMsg = "success";
+            unset($_SESSION['mensagem_sucesso']);
+        }
+        if (isset($_SESSION['mensagem_erro'])) {
+            $tipoMsg = "error";
+            $msgRetorno = $_SESSION['mensagem_erro'];
+            unset($_SESSION['mensagem_erro']);
+        }
+        if ($msgRetorno): ?>
+    <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'danger' ?>">
+        <i class="fa-solid fa-<?= $tipoMsg === 'success' ? 'circle-check' : 'triangle-exclamation' ?>"></i>
+        <?= htmlspecialchars($msgRetorno) ?>
+    </div>
+    <?php endif;
+        if ($tipoMsg === 'success') { $_POST = []; }
+    ?>
+
+    <!-- =================== KPIs =================== -->
+    <div class="multa-kpis">
+        <div class="kpi-card">
+            <div class="kpi-icon orange"><i class="fa-solid fa-file-invoice"></i></div>
+            <div><div class="kpi-label">Total de Multas</div><div class="kpi-value"><?= (int)$totalMultas ?></div></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div><div class="kpi-label">Autossuspensivas</div><div class="kpi-value"><?= (int)$totalAuto ?></div></div>
+        </div>
+    </div>
+
+    <!-- =================== FILTROS (sempre visíveis) =================== -->
+    <form method="GET" id="formFiltro" class="filter-bar multa-filtros">
+        <div class="form-group">
+            <label class="form-label">Data Inicial</label>
+            <input type="date" name="dataInicial" class="form-control" value="<?= htmlspecialchars($dataInicial) ?>">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Data Final</label>
+            <input type="date" name="dataFinal" class="form-control" value="<?= htmlspecialchars($dataFinal) ?>">
+        </div>
+        <div class="form-group mf-wide">
+            <label class="form-label">Cliente</label>
+            <input type="hidden" name="cliente" id="cliente_id" value="<?= htmlspecialchars($clienteFiltro) ?>">
+            <div class="ad-lookup">
+                <input type="text" id="cliente_nome" readonly placeholder="Clique para pesquisar..." onclick="abrirModal()"
+                    value="<?php if ($clienteFiltro) { $c = ExSqlNET("SELECT Nome FROM forcli WHERE Id = ? AND idEmpresa = ?", null, [(int)$clienteFiltro, $idEmpresa]); echo htmlspecialchars($c[0]['Nome'] ?? ''); } ?>">
+                <button type="button" title="Limpar" onclick="limparCliente()"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModal()"><i class="fa-solid fa-magnifying-glass"></i></button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Status</label>
+            <select name="status" class="form-control">
+                <option value="">Todos</option>
+                <?php foreach ([0=>'Em Aberto',1=>'Defesa Enviada',2=>'Em Recurso',3=>'Deferida',4=>'Indeferida',5=>'Finalizada',6=>'Elaboração de defesa',7=>'Defesa Enviada',8=>'Elaboração de recurso',9=>'Recurso 1º instância enviado',10=>'Recurso 2º instância enviado',11=>'Suspenso'] as $k => $n): ?>
+                    <option value="<?= $k ?>" <?= ((string)$statusFiltro === (string)$k) ? 'selected' : '' ?>><?= $n ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Órgão Fiscalizador</label>
+            <select name="orgao" class="form-control">
+                <option value="">Todos</option>
+                <?php foreach (['Brigada Militar','PRF','DETRAN','DNIT','EPTC','Prefeitura','DAER','Outros'] as $o): ?>
+                    <option value="<?= $o ?>" <?= ($orgaoFiltro === $o) ? 'selected' : '' ?>><?= $o ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Série</label>
+            <input type="text" name="serie" class="form-control" placeholder="Série da multa" value="<?= htmlspecialchars($serieFiltro) ?>">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Placa</label>
+            <input type="text" name="placa" class="form-control" placeholder="AAA0A00" style="text-transform:uppercase" value="<?= htmlspecialchars($placaFiltro) ?>">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Nº Processo</label>
+            <input type="text" name="processo" class="form-control" placeholder="Processo" value="<?= htmlspecialchars($processoFiltro) ?>">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Autossuspensiva</label>
+            <select name="auto" class="form-control">
+                <option value="">Todos</option>
+                <option value="1" <?= ($autoFiltro === '1') ? 'selected' : '' ?>>Sim</option>
+                <option value="0" <?= ($autoFiltro === '0') ? 'selected' : '' ?>>Não</option>
+            </select>
+        </div>
+        <div class="mf-actions">
+            <a href="Multas?limparFiltros=1" class="btn btn-outline" title="Limpar filtros"><i class="fa-solid fa-eraser"></i> Limpar</a>
+            <button type="button" class="btn btn-outline" onclick="imprimirLista()"><i class="fa-solid fa-print"></i> Imprimir</button>
+            <button type="submit" class="btn btn-accent"><i class="fa-solid fa-magnifying-glass"></i> Consultar</button>
+        </div>
+    </form>
+
+    <!-- =================== TABELA =================== -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-list-ul"></i></div>
+            <div><h3>Multas cadastradas</h3><p><?= count($listaMultas) ?> registro(s) encontrado(s)</p></div>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table multa-table">
+                <thead>
+                    <tr>
+                        <th>Data</th><th>Cliente</th><th>Série</th><th>Processo</th><th>Placa</th><th>Órgão</th>
+                        <th>Prazo Defesa</th><th style="text-align:center;">Autossusp.</th><th style="text-align:center;">Status</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (count($listaMultas) > 0): ?>
+                    <?php foreach ($listaMultas as $m):
+                        $sStatus = (int)$m['StatusMulta'];
+                        if ($sStatus === 0 || in_array($sStatus, [9, 10])) $bClass = 'badge-warning';
+                        elseif ($sStatus === 3) $bClass = 'badge-success';
+                        elseif (in_array($sStatus, [4, 11])) $bClass = 'badge-danger';
+                        elseif ($sStatus === 5) $bClass = 'badge-muted';
+                        else $bClass = 'badge-primary';
+                        $prazoCls = '';
+                        if (!empty($m['PrazoDefesa']) && !in_array($sStatus, [3, 4, 5])) {
+                            $dias = (int)floor((strtotime(date('Y-m-d', strtotime($m['PrazoDefesa']))) - strtotime(date('Y-m-d'))) / 86400);
+                            $prazoCls = $dias < 0 ? 'prazo-vencido' : ($dias <= 7 ? 'prazo-urgente' : '');
+                        }
+                    ?>
+                        <tr onclick="window.location.href='Multa?id=<?= (int)$m['id'] ?>'" style="cursor:pointer;">
                             <td><?= date('d/m/Y', strtotime($m['DataCadastro'])) ?></td>
-                            <td><?= htmlspecialchars($m['ClienteNome']) ?></td>
-                            <td><?= htmlspecialchars($m['SerieMulta']) ?></td>
-                            <td><?= htmlspecialchars($m['CodigoProcesso']) ?></td>
-                            <td><?= htmlspecialchars($m['PlacaVeiculo']) ?></td>
-                            <td><?= htmlspecialchars($m['OrgaoFiscalizador']) ?></td>
-                            <td><?= !empty($m['PrazoDefesa']) ? date('d/m/Y', strtotime($m['PrazoDefesa'])) : '' ?></td>
-                            <td class="<?= ($m['AutoSuspensiva'] == 1 ? 'autosuspensiva' : '') ?>">
-                                <?= ($m['AutoSuspensiva'] == 1 ? 'SIM' : 'NÃO') ?>
+                            <td class="mt-cliente"><?= htmlspecialchars($m['ClienteNome'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($m['SerieMulta'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($m['CodigoProcesso'] ?? '') ?></td>
+                            <td><?php if (!empty($m['PlacaVeiculo'])): ?><span class="placa-tag"><?= htmlspecialchars($m['PlacaVeiculo']) ?></span><?php endif; ?></td>
+                            <td><?= htmlspecialchars($m['OrgaoFiscalizador'] ?? '') ?></td>
+                            <td class="<?= $prazoCls ?>"><?= !empty($m['PrazoDefesa']) ? date('d/m/Y', strtotime($m['PrazoDefesa'])) : '—' ?></td>
+                            <td style="text-align:center;">
+                                <?= $m['AutoSuspensiva'] == 1 ? '<span class="badge badge-danger">SIM</span>' : '<span class="badge badge-muted">NÃO</span>' ?>
                             </td>
-                            <td><?= $m['StatusLiteral'] ?></td>
+                            <td style="text-align:center;"><span class="badge <?= $bClass ?>"><?= htmlspecialchars($m['StatusLiteral'] ?? '') ?></span></td>
+                            <td style="text-align:right;"><a class="btn-row" href="Multa?id=<?= (int)$m['id'] ?>" title="Abrir"><i class="fa-solid fa-pen"></i></a></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
-                    <tr>
-                        <td colspan="10">Nenhuma multa encontrada.</td>
-                    </tr>
+                    <tr><td colspan="10" class="multa-vazio"><i class="fa-regular fa-folder-open"></i>Nenhuma multa encontrada.</td></tr>
                 <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-
-    <div class="totais-container">
-        <div class="totais-card">
-            <span class="totais-label">Total de Multas</span>
-            <span class="totais-valor"><?= $totalMultas ?></span>
-        </div>
-
-        <div class="totais-card">
-            <span class="totais-label">Auto Suspensivas</span>
-            <span class="totais-valor"><?= $totalAuto ?></span>
-        </div>
-    </div>
-
-</div>
-
-<!-- MODAL PADRÃO -->
-<div class="modal-bg" id="modalBg">
-    <div class="modal">
-        <h3 id="modalTitulo"></h3>
-        <input type="text" id="modalBusca" class="modal-search" placeholder="Digite para buscar...">
-
-        <div class="modal-table-wrapper">
-            <table>
-                <thead>
-                    <tr id="modalHead"></tr>
-                </thead>
-                <tbody id="modalBody"></tbody>
+                </tbody>
             </table>
         </div>
-
-        <button class="btn" onclick="fecharModal()">Fechar</button>
     </div>
 </div>
 
 <script>
-
-let clientes = <?= json_encode($clientes ?? []) ?>;
-
-    // function abrirModal() {
-    //     document.getElementById('modalTitulo').innerText = 'Selecionar Cliente';
-    //     document.getElementById('modalBg').style.display = 'flex';
-
-    //     document.getElementById('modalHead').innerHTML = `
-    //         <th>Nome</th>
-    //         <th>Documento</th>
-    //     `;
-
-    //     carregarClientes('');
-    //     document.getElementById('modalBusca').value = '';
-
-    //     setTimeout(() => {
-    //         document.getElementById('modalBusca').focus();
-    //     }, 50);
-
-    // }
-
-    // function fecharModal() {
-    //     document.getElementById('modalBg').style.display = 'none';
-    // }
-
-    // function carregarClientes(filtro = '') {
-    //     filtro = filtro.toLowerCase();
-    //     let html = '';
-
-    //     clientes
-    //         .filter(c => (c.Nome || '').toLowerCase().includes(filtro))
-    //         .forEach(c => {
-    //             let nomeSeguro = (c.Nome || '').replace(/'/g, "\\'");
-    //             html += `
-    //                 <tr onclick="selecionarCliente(${c.id}, '${nomeSeguro}')">
-    //                     <td>${c.Nome}</td>
-    //                     <td>${c.Documento || ''}</td>
-    //                 </tr>
-    //             `;
-    //         });
-
-    //     document.getElementById('modalBody').innerHTML = html;
-    // }
-
-    // function selecionarCliente(id, nome) {
-    //     document.getElementById('cliente_id').value = id;
-    //     document.getElementById('cliente_nome').value = nome;
-    //     fecharModal();
-    // }
-
-   function abrirModal() {
-        document.getElementById('modalTitulo').innerText = 'Selecionar Cliente';
-        document.getElementById('modalBg').style.display = 'flex';
-
-        document.getElementById('modalHead').innerHTML = `
-            <th>Nome</th>
-            <th>Documento</th>
-        `;
-
-        carregarClientes('');
-        document.getElementById('modalBusca').value = '';
-
-        setTimeout(() => {
-            document.getElementById('modalBusca').focus();
-        }, 50);
-    }
-
-    function fecharModal() {
-        document.getElementById('modalBg').style.display = 'none';
-    }
-
-    function carregarClientes(filtro = '') {
-        let body = document.getElementById('modalBody');
-        body.innerHTML = '<tr><td colspan="2" style="text-align:center; color:#777; padding: 20px;">A carregar...</td></tr>';
-
-        fetch(`?buscar_clientes=1&q=${encodeURIComponent(filtro)}`)
-            .then(response => response.json())
-            .then(clientes => {
-                let html = '';
-
-                if (!clientes || clientes.length === 0) {
-                    body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:#777; padding: 20px;">Nenhum registo encontrado</td></tr>`;
-                    return;
-                }
-
-                clientes.forEach(c => {
-                    let nome = c.Nome || '';
-                    let documento = c.Documento || '';
-                    let nomeSeguro = nome.replace(/'/g, "\\'");
-                    
-                    html += `
-                        <tr onclick="selecionarCliente(${c.Id}, '${nomeSeguro}')">
-                            <td>${nome}</td>
-                            <td>${documento}</td>
-                        </tr>
-                    `;
-                });
-
-                body.innerHTML = html;
-            })
-            .catch(error => {
-                console.error('Erro ao buscar clientes:', error);
-                body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:red; padding: 20px;">Erro ao carregar dados</td></tr>`;
-            });
-    }
-
-    function selecionarCliente(id, nome) {
-        // document.getElementById('clienteId').value = id;
-        // document.getElementById('clienteNome').value = nome;
-        document.getElementById('cliente_id').value = id;
-        document.getElementById('cliente_nome').value = nome;
-        fecharModal();
-    }
-
+function abrirModal() {
+    AdSearch.open({
+        title: 'Selecionar Cliente',
+        subtitle: 'Pesquise por nome ou CPF/CNPJ',
+        icon: 'fa-user',
+        placeholder: 'Buscar cliente...',
+        source: async (termo) => {
+            const r = await fetch('?buscar_clientes=1&q=' + encodeURIComponent(termo || ''));
+            return r.ok ? r.json() : [];
+        },
+        columns: [
+            { key: 'Nome', label: 'Nome', main: true },
+            { key: 'Documento', label: 'CPF/CNPJ', width: '170px' }
+        ],
+        onSelect: (c) => {
+            document.getElementById('cliente_id').value = c.Id;
+            document.getElementById('cliente_nome').value = c.Nome || '';
+        },
+        allowClear: true,
+        onClear: limparCliente
+    });
+}
+function limparCliente() {
+    document.getElementById('cliente_id').value = '';
+    document.getElementById('cliente_nome').value = '';
+}
 function imprimirLista() {
-    const form = document.getElementById('formFiltro');
-    const formData = new FormData(form);
-    const url = new URLSearchParams(formData).toString();
-
+    const url = new URLSearchParams(new FormData(document.getElementById('formFiltro'))).toString();
     window.open('Multas/ImprimirLista?' + url, '_blank');
 }
-
-document.addEventListener('DOMContentLoaded', function() {
-    document.getElementById('modalBusca').addEventListener('input', function() {
-        carregarClientes(this.value);
-    });
-
-    document.getElementById('modalBg').addEventListener('click', function(e) {
-        if (e.target === this) {
-            fecharModal();
-        }
-    });
-
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            fecharModal();
-        }
-    });
-});
 </script>
-
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 </body>
 </html>

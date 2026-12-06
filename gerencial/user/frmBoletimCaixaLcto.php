@@ -164,890 +164,290 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar'])) {
 
 ?>
 
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-<meta charset="UTF-8">
-<title>Novo Lançamento de Caixa - Autodoc</title>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<!-- CSS BASE DO SISTEMA -->
-<link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-
-    <style>
-        body {
-            margin: 0;
-            font-family: 'Inter', Arial, sans-serif;
-            background: #f8fafc;
-        }
-
-        .content {
-            margin-left: 240px;
-            padding: 30px;
-        }
-
-        @media (max-width: 768px) {
-            .content {
-                margin-left: 0;
-                padding: 20px;
-            }
-        }
-
-        .page-title {
-            font-size: 24px;
-            font-weight: 700;
-            color: #334155;
-            margin-bottom: 20px;
-        }
-
-        .card {
-            background: #fff;
-            padding: 24px;
-            border-radius: 12px;
-            box-shadow: 0 6px 14px rgba(0,0,0,.05);
-            max-width: 700px;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 20px;
-        }
-
-        label {
-            font-size: 14px;
-            color: #64748b;
-            margin-bottom: 6px;
-            display: block;
-        }
-
-        input, select, textarea {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-
-        textarea {
-            resize: vertical;
-            min-height: 80px;
-        }
-
-        .actions {
-            margin-top: 20px;
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .btn {
-            background: #f97316;
-            color: #fff;
-            border: none;
-            padding: 12px 18px;
-            border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .btn-secondary {
-            background: #fff;
-            color: #f97316;
-            border: 1px solid #f97316;
-            padding: 12px 18px;
-            border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .alert {
-            background: #fff7ed;
-            border-left: 4px solid #f97316;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 14px;
-            color: #9a3412;
-            margin-bottom: 20px;
-        }
-
-        /* ================= MODAL ================= */
-
-        .modal {
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.55);
-        backdrop-filter: blur(3px);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        z-index: 9999;
-        overflow-y: auto;
-        }
-
-        .modal-box {
-            background: #ffffff;
-            width: 100%;
-            max-width: 800px;
-            max-height: 90vh;
-            border-radius: 16px;
-            padding: 24px;
-            box-shadow: 0 20px 40px rgba(0,0,0,.15);
-            display: flex;
-            flex-direction: column;
-            animation: fadeIn .2s ease;
-        }
-
-        @keyframes fadeIn {
-            from { transform: translateY(10px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-
-        .modal-box h3 {
-            margin: 0 0 16px 0;
-            font-size: 18px;
-            color: #1e293b;
-        }
-
-        /* Scroll interno da tabela */
-        .modal-box table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-            min-width: 600px;
-        }
-
-        .modal-box thead {
-            background: #f97316;
-            color: #fff;
-        }
-
-        .modal-box th,
-        .modal-box td {
-            padding: 10px;
-            border-bottom: 1px solid #e5e7eb;
-            text-align: left;
-        }
-
-        .modal-box tbody {
-            display: block;
-            overflow-y: auto;
-            max-height: 300px;
-        }
-
-        .modal-box thead,
-        .modal-box tbody tr {
-            display: table;
-            width: 100%;
-            table-layout: fixed;
-        }
-
-        .modal-box tbody tr {
-            cursor: pointer;
-            transition: background .15s ease;
-        }
-
-        .modal-box tbody tr:hover {
-            background: #fff7ed;
-        }
-
-        /* Botão fechar */
-        .modal-box .btn-secondary {
-            margin-top: 18px;
-            align-self: flex-end;
-        }
-
-            /* Scroll horizontal se precisar */
-        .modal-box {
-            overflow: hidden;
-        }
-
-        .modal-table-wrapper {
-            overflow-x: auto;
-            max-height: 300px;
-            overflow-y: auto;
-            border-radius: 10px;
-        }
-
-        /* Tabela normal */
-        .modal-box table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-        }
-
-        .modal-box thead {
-            background: #f97316;
-            color: #fff;
-            position: sticky;
-            top: 0;
-        }
-
-        .modal-box th,
-        .modal-box td {
-            padding: 10px;
-            border-bottom: 1px solid #e5e7eb;
-            text-align: left;
-        }
-
-        .modal-box tbody tr:hover {
-            background: #fff7ed;
-            cursor: pointer;
-        }
-
-        .modal-table-wrapper{
-            max-height:350px;
-            overflow-y:auto;
-            border:1px solid #e5e7eb;
-            border-radius:8px;
-        }
-
-        .modal-table-wrapper {
-            height: 320px; 
-            max-height: 320px;
-            overflow-y: auto;
-            margin-top: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-
-        /* ================= RESPONSIVO ================= */
-
-        @media (max-width: 768px) {
-
-            .modal {
-                padding: 10px;
-            }
-
-            .modal-box {
-                padding: 18px;
-                border-radius: 14px;
-            }
-
-            .modal-box table {
-                font-size: 13px;
-                min-width: unset;
-            }
-
-            .modal-box tbody {
-                max-height: 250px;
-            }
-        }
-
-        .modal table,
-        .modal thead,
-        .modal tbody,
-        .modal tr,
-        .modal th,
-        .modal td {
-            display: revert !important;
-        }
-
-        .modal td::before {
-            content: none !important;
-        }
-
-        .grid-form {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-            gap: 16px;
-        }
-
-        hr {
-            margin: 24px 0;
-        }
-
-        h4 {
-            margin-top: 24px;
-            margin-bottom: 12px;
-            color: #333;
-        }
-
-
-
-        .pagamento-box {
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 1px solid #e5e7eb;
-        }
-
-        .btn{
-            font-family: 'Inter', Arial, sans-serif;
-        }
-
-        .card{
-            max-width:750px;
-            padding:30px;
-        }
-
-        .lancamento-grid{
-            display:grid;
-            gap:20px;
-        }
-
-        .campo-full{
-            width:100%;
-        }
-
-        .campo-full label,
-        .campo-valor label{
-            display:block;
-            margin-bottom:8px;
-            font-weight:600;
-            color:#444;
-        }
-
-        .campo-full input,
-        .campo-valor input{
-            width:100%;
-            padding:14px;
-            border:1px solid #e5e7eb;
-            border-radius:10px;
-            font-size:15px;
-            box-sizing:border-box;
-        }
-
-        .campo-click{
-            cursor:pointer;
-        }
-
-        .campo-click:hover{
-            border-color:#f97316;
-        }
-
-        .campo-valor input{
-            font-size:34px;
-            font-weight:bold;
-            color:#f97316;
-            background:#fff7ed;
-            border:2px solid #fed7aa;
-            text-align:center;
-            padding:20px;
-        }
-
-        .actions{
-            margin-top:30px;
-            display:flex;
-            gap:12px;
-        }
-
-        .btn{
-            background:#f97316;
-            color:white;
-            border:none;
-            padding:14px 22px;
-            border-radius:10px;
-            font-weight:600;
-            cursor:pointer;
-        }
-
-        .btn:hover{
-            opacity:.95;
-        }
-
-        .btn-secondary{
-            background:white;
-            color:#f97316;
-            border:1px solid #f97316;
-            padding:14px 22px;
-            border-radius:10px;
-            text-decoration:none;
-            font-weight:600;
-            cursor:pointer;
-        }
-
-        .btn-secondary:hover{
-            background:#fff7ed;
-        }
-
-
-        .modal-box h3{
-            margin-bottom:15px;
-        }
-
-        #modalBuscaDespesa,
-        #modalBuscaForcli{
-            margin-bottom:15px;
-        }
-
-
-        @media(max-width:768px){
-
-            .card{
-                padding:20px;
-            }
-
-            .campo-valor input{
-                font-size:28px;
-            }
-
-            .actions{
-                flex-direction:column;
-            }
-
-        }
-
-    </style>
-</head>
-
+<?php $pageTitle = 'Lançamento de Caixa'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmBoletimCaixaLcto.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmBoletimCaixaLcto.css') ?: time() ?>">
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
+<div class="page-content lc-page">
 
-<?php include __DIR__ . '/../base/navbarUser.php'; ?>
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1><i class="fa-solid fa-cash-register" style="color:var(--accent);"></i> Novo Lançamento de Caixa</h1>
+            <p>Registre uma entrada ou saída no boletim de caixa do dia.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="/gerencial/BoletimCaixa" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i> Voltar ao boletim</a>
+        </div>
+    </div>
 
-<div class="content">
-    <div class="page-title">Novo Lançamento de Caixa</div>
+    <?php if ($msgRetorno): ?>
+    <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'danger' ?> mb-4">
+        <i class="fa-solid fa-<?= $tipoMsg === 'success' ? 'circle-check' : 'circle-xmark' ?>"></i>
+        <?= htmlspecialchars($msgRetorno) ?>
+    </div>
+    <?php endif;
+    if ($tipoMsg === 'success') { $_POST = []; }
+    ?>
 
-        <?php
-            if ($msgRetorno): ?>
-            <div class="alert <?= $tipoMsg ?>">
-                <?= htmlspecialchars($msgRetorno) ?>
-            </div>
-            <?php endif;
+    <div class="alert alert-danger mb-4" id="lcErro" style="display:none;">
+        <i class="fa-solid fa-circle-exclamation"></i> <span></span>
+    </div>
 
-            if ($tipoMsg === 'success') {
-                $_POST = [];
-            }
-        ?>
-    <div class="card">
+    <form method="post" id="formLcto" autocomplete="off" onsubmit="return validarLcto()">
+    <div class="lc-grid">
 
-        <form method="post">
-
-            <div class="lancamento-grid">
-
-                <div class="campo-full">
-                    <label>Conta / Tipo de Despesa *</label>
-
-                    <input
-                        type="text"
-                        id="nomeDespesa"
-                        placeholder="Clique para selecionar a conta"
-                        readonly
-                        onclick="abrirModalDespesas()"
-                        class="campo-click"
-                    >
-
-                    <input type="hidden" id="tipodespesa" name="tipodespesa">
+        <!-- COLUNA PRINCIPAL -->
+        <div class="lc-main">
+            <div class="section-card">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                    <div>
+                        <h3>Dados do lançamento</h3>
+                        <p>A conta escolhida define se o movimento é entrada ou saída.</p>
+                    </div>
                 </div>
+                <div class="section-card-body">
+                    <div class="form-grid">
 
-                <div class="campo-full">
-                    <label>Descrição</label>
+                        <div class="form-group col-12">
+                            <label class="form-label">Conta / Tipo de despesa <span class="lc-req">*</span></label>
+                            <div class="ad-lookup">
+                                <input type="text" id="nomeDespesa" readonly placeholder="Clique para pesquisar a conta..." onclick="abrirModalDespesas()">
+                                <button type="button" title="Limpar" onclick="limparDespesa()"><i class="fa-solid fa-xmark"></i></button>
+                                <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModalDespesas()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                            </div>
+                            <input type="hidden" id="tipodespesa" name="tipodespesa">
+                        </div>
 
-                    <input
-                        type="text"
-                        id="descricao"
-                        name="descricao"
-                        placeholder="Descrição do lançamento"
-                    >
-                </div>
-                
-                <div class="campo-full">
-                    <label>Cliente (Opcional)</label>
+                        <div class="form-group col-12">
+                            <label class="form-label" for="descricao">Descrição</label>
+                            <input type="text" id="descricao" name="descricao" class="form-control" placeholder="Preenchida pela conta — edite se quiser detalhar" maxlength="200">
+                        </div>
 
-                    <input
-                        type="text"
-                        id="nomeForcli"
-                        placeholder="Clique para selecionar o cliente"
-                        readonly
-                        onclick="abrirModalForcli()"
-                        class="campo-click"
-                    >
+                        <div class="form-group col-12">
+                            <label class="form-label">Cliente / Fornecedor <span class="lc-opt">(opcional)</span></label>
+                            <div class="ad-lookup">
+                                <input type="text" id="nomeForcli" readonly placeholder="Clique para pesquisar o cliente..." onclick="abrirModalForcli()">
+                                <button type="button" title="Limpar" onclick="limparForcli()"><i class="fa-solid fa-xmark"></i></button>
+                                <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModalForcli()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                            </div>
+                            <input type="hidden" id="forcli" name="forcli">
+                        </div>
 
-                    <input type="hidden" id="forcli" name="forcli">
-                </div>
+                        <div class="form-group col-6 mb-0">
+                            <label class="form-label" for="valor">Valor (R$) <span class="lc-req">*</span></label>
+                            <div class="lc-money">
+                                <span>R$</span>
+                                <input type="text" id="valor" name="valor" placeholder="0,00" inputmode="numeric" class="form-control">
+                            </div>
+                        </div>
 
-                <div class="campo-valor">
-                    <label>Valor *</label>
-
-                    <input
-                        type="text"
-                        id="valor"
-                        name="valor"
-                        placeholder="0,00"
-                        autocomplete="off"
-                    >
-                </div>
-
-                <div>
-                    <label>Data</label>
-
-                    <input
-                        type="date"
-                        name="data"
-                        value="<?= date('Y-m-d') ?>"
-                    >
-                </div>
-
-            </div>
-
-
-            <!-- MODAL DESPESAS -->
-
-            <div id="modalDespesas" class="modal">
-
-                <div class="modal-box">
-
-                    <h3>Selecionar Conta</h3>
-
-                    <input
-                        type="text"
-                        id="modalBuscaDespesa"
-                        placeholder="Pesquisar conta..."
-                    >
-
-                    <div class="modal-table-wrapper">
-
-                        <table id="tabelaDespesas">
-
-                            <thead>
-                                <tr>
-                                    <th>Conta</th>
-                                    <th>Valor Base</th>
-                                </tr>
-                            </thead>
-
-                            <tbody id="modalBodyDespesa"></tbody>
-
-                        </table>
+                        <div class="form-group col-6 mb-0">
+                            <label class="form-label" for="dataLcto">Data</label>
+                            <input type="date" id="dataLcto" name="data" value="<?= date('Y-m-d') ?>" class="form-control">
+                        </div>
 
                     </div>
-
-                    <button
-                        type="button"
-                        class="btn-secondary"
-                        onclick="fecharModalDespesas()"
-                    >
-                        Fechar
-                    </button>
-
                 </div>
-
+                <div class="section-card-footer">
+                    <a href="/gerencial/BoletimCaixa" class="btn btn-outline">Cancelar</a>
+                    <button type="submit" class="btn btn-accent" name="salvar" value="1"><i class="fa-solid fa-floppy-disk"></i> Salvar lançamento</button>
+                </div>
             </div>
+        </div>
 
-
-
-            <!-- MODAL CLIENTE -->
-
-            <div id="modalForcli" class="modal">
-
-                <div class="modal-box">
-
-                    <h3>Selecionar Cliente</h3>
-
-                    <input
-                        type="text"
-                        id="modalBuscaForcli"
-                        placeholder="Pesquisar cliente..."
-                    >
-
-                    <div class="modal-table-wrapper">
-
-                        <table id="tabelaForcli">
-
-                            <thead>
-                                <tr>
-                                    <th>Nome</th>
-                                    <th>Razão Social</th>
-                                    <th>Documento</th>
-                                </tr>
-                            </thead>
-
-                            <tbody id="modalBodyForcli"></tbody>
-
-                        </table>
-
+        <!-- RESUMO -->
+        <aside class="lc-side">
+            <div class="section-card lc-resumo">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-receipt"></i></div>
+                    <div>
+                        <h3>Resumo</h3>
+                        <p>Confira antes de salvar</p>
                     </div>
-
-                    <button
-                        type="button"
-                        class="btn-secondary"
-                        onclick="fecharModalForcli()"
-                    >
-                        Fechar
-                    </button>
-
                 </div>
-
+                <div class="section-card-body">
+                    <div class="lc-mov" id="rsMov" data-tipo="">
+                        <i class="fa-solid fa-circle-question" id="rsMovIcon"></i>
+                        <div>
+                            <div class="lc-mov-label">Tipo de movimento</div>
+                            <div class="lc-mov-valor" id="rsMovTxt">Selecione a conta</div>
+                        </div>
+                    </div>
+                    <div class="lc-total">
+                        <div class="lc-total-label">Valor</div>
+                        <div class="lc-total-valor" id="rsValor">R$ 0,00</div>
+                    </div>
+                    <dl class="lc-dl">
+                        <dt>Conta</dt><dd id="rsConta">—</dd>
+                        <dt>Cliente</dt><dd id="rsCliente">—</dd>
+                        <dt>Data</dt><dd id="rsData">—</dd>
+                    </dl>
+                </div>
             </div>
-
-
-            <div class="actions">
-
-                <button class="btn" name="salvar">
-                    Salvar Lançamento
-                </button>
-
-                <a href="/gerencial/BoletimCaixa"
-                    class="btn-secondary">
-
-                    Voltar
-
-                </a>
-
+            <div class="lc-dica">
+                <i class="fa-solid fa-lightbulb"></i>
+                <span>Dica: pressione <kbd>Enter</kbd> no valor para salvar. Nas pesquisas use <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Enter</kbd>.</span>
             </div>
-
-        </form>
+        </aside>
 
     </div>
-</div>
+    </form>
 
-</body>
-</html>
+</div>
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 
 <script>
-    const clientes = <?= json_encode($forcli) ?>;
     const despesas = <?= json_encode($despesas) ?>;
 </script>
 
 <script>
+const fmtBRL = n => 'R$ ' + Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const despesaAcao = {}; // id -> Acao
+despesas.forEach(d => { despesaAcao[d.id] = parseInt(d.Acao, 10) || 0; });
 
-//======================================================================
 function formatarMoeda(campo) {
     let v = campo.value.replace(/\D/g, '');
-
     v = (v / 100).toFixed(2) + '';
     v = v.replace('.', ',');
     v = v.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-
     campo.value = v;
 }
+document.getElementById('valor').addEventListener('input', function () { formatarMoeda(this); atualizarResumo(); });
+document.getElementById('dataLcto').addEventListener('change', atualizarResumo);
 
-//======================================================================
-document.getElementById('valorPagamento')?.addEventListener('input', function () {
-    formatarMoeda(this);
-});
-//======================================================================
-document.getElementById('valor')?.addEventListener('input', function () {
-    formatarMoeda(this);
-});
-
+/* ===================== CONTA / TIPO DE DESPESA ===================== */
+function rotuloAcao(a) {
+    a = parseInt(a, 10);
+    if (a === 1)  return '<span class="badge badge-success">Entrada</span>';
+    if (a === -1) return '<span class="badge badge-danger">Saída</span>';
+    return '<span class="badge badge-muted">Ajuste</span>';
+}
 function abrirModalDespesas() {
-    document.getElementById('modalDespesas').style.display = 'flex';
-}
-
-function fecharModalDespesas() {
-    document.getElementById('modalDespesas').style.display = 'none';
-    document.getElementById('modalBuscaDespesa').value = '';
-}
-
-
-
-//====================================================================
-function abrirModalForcli() {
-    document.getElementById('modalForcli').style.display = 'flex';
-    carregarClientes("");
-    setTimeout(() => {
-        document.getElementById('modalBuscaForcli').focus();
-    }, 50);
-}
-
-function fecharModalForcli() {
-    document.getElementById('modalForcli').style.display = 'none';
-    document.getElementById('modalBuscaForcli').value = '';
-}
-
-function filtrarTabela(inputId, tabelaId) {
-    let input = document.getElementById(inputId);
-    let filtro = input.value.toLowerCase();
-
-    let tabela = document.getElementById(tabelaId);
-    let linhas = tabela.querySelectorAll("tbody tr");
-
-    linhas.forEach(function(linha){
-        let textoLinha = linha.textContent.toLowerCase();
-
-        if (textoLinha.includes(filtro)) {
-            linha.style.display = "";
-        } else {
-            linha.style.display = "none";
-        }
+    AdSearch.open({
+        title: 'Selecionar conta',
+        subtitle: 'Tipo de despesa / receita do lançamento',
+        icon: 'fa-file-invoice-dollar',
+        placeholder: 'Pesquisar conta...',
+        items: despesas,
+        avatar: false,
+        searchKeys: ['Descricao'],
+        columns: [
+            { key: 'Descricao', label: 'Conta', main: true },
+            { key: 'Acao', label: 'Tipo', width: '110px', align: 'center', render: v => rotuloAcao(v) },
+            { key: 'ValorBase', label: 'Valor base', width: '130px', align: 'right', render: v => fmtBRL(v) }
+        ],
+        allowClear: !!document.getElementById('tipodespesa').value,
+        onClear: limparDespesa,
+        onSelect: d => selecionarDespesa(d.id, d.Descricao, d.ValorBase ?? 0)
     });
 }
 
-document.getElementById("modalBuscaForcli").addEventListener("input", function () {
-    carregarClientes(this.value);
-});
-
-function carregarClientes(filtro = "") {
-    let body = document.getElementById("modalBodyForcli");
-    body.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#777; padding: 20px;">A carregar...</td></tr>';
-
-    // Faz a requisição AJAX ao PHP
-    fetch(`?buscar_clientes=1&q=${encodeURIComponent(filtro)}`)
-        .then(response => response.json())
-        .then(clientes => {
-            let html = '';
-
-            if (!clientes || clientes.length === 0) {
-                body.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#777; padding: 20px;">Nenhum registo encontrado</td></tr>`;
-                return;
-            }
-
-            clientes.forEach(c => {
-                let nome = c.Nome || '';
-                let razao = c.RazaoSocial || '';
-                let documento = c.Documento || '';
-                let nomeSeguro = nome.replace(/'/g, "\\'");
-
-                html += `
-                    <tr onclick="selecionarForcli(${c.id}, '${nomeSeguro}')">
-                        <td>${nome}</td>
-                        <td>${razao}</td>
-                        <td>${documento}</td>
-                    </tr>
-                `;
-            });
-
-            body.innerHTML = html;
-        })
-        .catch(error => {
-            console.error('Erro ao buscar clientes:', error);
-            body.innerHTML = `<tr><td colspan="3" style="text-align:center; color:red; padding: 20px;">Erro ao carregar dados</td></tr>`;
-        });
-}
-
-function selecionarForcli(id, nome) {
-    document.getElementById("forcli").value = id;
-    document.getElementById("nomeForcli").value = nome;
-    fecharModalForcli();
-}
-
-
-function abrirModalForcli() {
-
-    document.getElementById('modalForcli').style.display = 'flex';
-
-    carregarClientes("");
-
-    document.getElementById('modalBuscaForcli').focus();
-}
-
-document.getElementById("modalBuscaDespesa").addEventListener("input", function () {
-    carregarDespesas(this.value.toLowerCase());
-});
-
-function carregarDespesas(filtro = "") {
-
-    let body = document.getElementById("modalBodyDespesa");
-    body.innerHTML = "";
-
-    despesas
-        .filter(d => d.Descricao.toLowerCase().includes(filtro))
-        .forEach(d => {
-
-            let valor = parseFloat(d.ValorBase ?? 0).toFixed(2);
-            
-            body.innerHTML += `
-                <tr onclick="selecionarDespesa(
-                    ${d.id},
-                    '${d.Descricao.replace(/'/g,"\\'")}',
-                    ${d.ValorBase ?? 0}
-                )">
-            
-                    <td>${d.Descricao}</td>
-                    <td>R$ ${valor}</td>
-                </tr>
-            `;
-        });
-}
-
-function abrirModalDespesas() {
-
-    document.getElementById('modalDespesas').style.display = 'flex';
-
-    carregarDespesas("");
-
-    document.getElementById('modalBuscaDespesa').focus();
-}
-
 let ultimoValorAutomatico = 0;
-
 function selecionarDespesa(codigo, descricao, valor) {
+    document.getElementById('tipodespesa').value = codigo;
+    document.getElementById('nomeDespesa').value = descricao;
+    document.getElementById('descricao').value = descricao;
 
-    document.getElementById("tipodespesa").value = codigo;
-    document.getElementById("descricao").value = descricao;
-
-    const campoValor = document.getElementById("valor");
-
-    const valorTela = parseFloat(
-        campoValor.value.replace(/\./g, "").replace(",", ".")
-    ) || 0;
-
+    const campoValor = document.getElementById('valor');
+    const valorTela = parseFloat(campoValor.value.replace(/\./g, '').replace(',', '.')) || 0;
     // Só altera se estiver vazio, zero ou ainda com o último valor automático
     if (valorTela === 0 || valorTela === ultimoValorAutomatico) {
-
-        campoValor.value = Number(valor).toLocaleString("pt-BR", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
-
+        campoValor.value = Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         ultimoValorAutomatico = Number(valor);
     }
-
-    fecharModalDespesas();
+    atualizarResumo();
+    setTimeout(() => { campoValor.focus(); campoValor.select(); }, 60);
+}
+function limparDespesa() {
+    document.getElementById('tipodespesa').value = '';
+    document.getElementById('nomeDespesa').value = '';
+    atualizarResumo();
 }
 
-// ========================= FECHAR AO CLICAR FORA + LIMPAR =========================
+/* ===================== CLIENTE (busca remota) ===================== */
+function abrirModalForcli() {
+    AdSearch.open({
+        title: 'Selecionar cliente',
+        subtitle: 'Pesquise por nome, razão social ou CPF/CNPJ',
+        icon: 'fa-user',
+        placeholder: 'Buscar cliente...',
+        source: async termo => {
+            const r = await fetch('/gerencial/BoletimCaixa/Lancamento?buscar_clientes=1&q=' + encodeURIComponent(termo || ''));
+            return await r.json();
+        },
+        columns: [
+            { key: 'Nome', label: 'Nome', main: true },
+            { key: 'RazaoSocial', label: 'Razão social' },
+            { key: 'Documento', label: 'CPF/CNPJ', width: '170px' }
+        ],
+        subKey: 'Documento',
+        allowClear: !!document.getElementById('forcli').value,
+        onClear: limparForcli,
+        onSelect: c => selecionarForcli(c.id, c.Nome || c.RazaoSocial || '')
+    });
+}
+function selecionarForcli(id, nome) {
+    document.getElementById('forcli').value = id;
+    document.getElementById('nomeForcli').value = nome;
+    atualizarResumo();
+}
+function limparForcli() {
+    document.getElementById('forcli').value = '';
+    document.getElementById('nomeForcli').value = '';
+    atualizarResumo();
+}
 
-document.getElementById('modalDespesas').addEventListener('click', function(e) {
-    if (e.target === this) {
-        
-        // fecha
-        this.style.display = 'none';
-
-        // limpa busca
-        document.getElementById('modalBuscaDespesa').value = '';
-
-        // limpa tabela renderizada
-        document.getElementById('modalBodyDespesa').innerHTML = '';
-
-        // recarrega lista completa
-        carregarDespesas('');
+/* ===================== RESUMO ===================== */
+function atualizarResumo() {
+    const id = document.getElementById('tipodespesa').value;
+    const box = document.getElementById('rsMov');
+    const ic = document.getElementById('rsMovIcon');
+    const tx = document.getElementById('rsMovTxt');
+    let tipo = '';
+    if (id) {
+        const a = despesaAcao[id];
+        tipo = a === 1 ? 'ent' : (a === -1 ? 'sai' : 'aju');
     }
-});
+    box.dataset.tipo = tipo;
+    ic.className = 'fa-solid ' + ({ ent: 'fa-arrow-down', sai: 'fa-arrow-up', aju: 'fa-sliders' }[tipo] || 'fa-circle-question');
+    tx.textContent = ({ ent: 'Entrada no caixa', sai: 'Saída do caixa', aju: 'Ajuste' }[tipo] || 'Selecione a conta');
 
-document.getElementById('modalForcli').addEventListener('click', function(e) {
-    if (e.target === this) {
+    const v = parseFloat(document.getElementById('valor').value.replace(/\./g, '').replace(',', '.')) || 0;
+    const sinal = tipo === 'ent' ? '+ ' : (tipo === 'sai' ? '- ' : '');
+    const rv = document.getElementById('rsValor');
+    rv.textContent = sinal + fmtBRL(v);
+    rv.dataset.tipo = tipo;
 
-        // fecha
-        this.style.display = 'none';
+    document.getElementById('rsConta').textContent = document.getElementById('nomeDespesa').value || '—';
+    document.getElementById('rsCliente').textContent = document.getElementById('nomeForcli').value || '—';
+    const d = document.getElementById('dataLcto').value;
+    document.getElementById('rsData').textContent = d ? d.split('-').reverse().join('/') : '—';
+}
 
-        // limpa busca
-        document.getElementById('modalBuscaForcli').value = '';
-
-        // limpa tabela renderizada
-        document.getElementById('modalBodyForcli').innerHTML = '';
-
-        // recarrega lista completa
-        carregarClientes('');
+function mostrarErro(msg) {
+    const el = document.getElementById('lcErro');
+    el.querySelector('span').textContent = msg;
+    el.style.display = '';
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function validarLcto() {
+    if (!document.getElementById('tipodespesa').value) {
+        mostrarErro('Informe a conta / tipo de despesa.');
+        abrirModalDespesas();
+        return false;
     }
-});
-
-// ========================= ESC =========================
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-
-        const modalDespesas = document.getElementById('modalDespesas');
-        const modalForcli = document.getElementById('modalForcli');
-
-        if (modalDespesas.style.display === 'flex') {
-            modalDespesas.style.display = 'none';
-            document.getElementById('modalBuscaDespesa').value = '';
-            document.getElementById('modalBodyDespesa').innerHTML = '';
-            carregarDespesas('');
-        }
-
-        if (modalForcli.style.display === 'flex') {
-            modalForcli.style.display = 'none';
-            document.getElementById('modalBuscaForcli').value = '';
-            document.getElementById('modalBodyForcli').innerHTML = '';
-            carregarClientes('');
-        }
+    const v = parseFloat(document.getElementById('valor').value.replace(/\./g, '').replace(',', '.')) || 0;
+    if (v <= 0) {
+        mostrarErro('Informe um valor maior que zero.');
+        document.getElementById('valor').focus();
+        return false;
     }
-});
+    return true;
+}
 
 window.addEventListener('load', function () {
+    atualizarResumo();
     setTimeout(() => {
         const campoValor = document.getElementById('valor');
         campoValor.focus();
@@ -1055,3 +455,5 @@ window.addEventListener('load', function () {
     }, 50);
 });
 </script>
+</body>
+</html>

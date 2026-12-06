@@ -1,0 +1,42 @@
+/* Configurações — tokens do design-system (laranja, dark mode) */
+.cfg-page { max-width: 1180px; }
+.cfg-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.cfg-kpis .kpi-value { font-size: 24px; font-weight: 800; color: var(--text); line-height: 1.15; }
+.cfg-kpis .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+.cfg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+@media (max-width: 900px) { .cfg-grid, .cfg-kpis { grid-template-columns: 1fr; } }
+
+.cfg-money { position: relative; }
+.cfg-money span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 700; color: var(--accent-dark); pointer-events: none; }
+.cfg-money .form-control { padding-left: 40px; font-weight: 700; }
+
+.cfg-tip {
+    display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; padding: 12px 14px;
+    background: var(--accent-soft); border: 1px solid var(--accent-border); border-radius: var(--radius);
+    font-size: 12.5px; color: var(--text);
+}
+.cfg-tip i { color: var(--accent); margin-top: 2px; }
+
+.cfg-pass { position: relative; }
+.cfg-pass .form-control { padding-right: 44px; }
+.cfg-eye {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 32px; height: 32px; border: 0; background: transparent; color: var(--text-muted);
+    border-radius: 8px; cursor: pointer;
+}
+.cfg-eye:hover { background: var(--accent-soft); color: var(--accent); }
+
+.cfg-strength { margin-top: 10px; }
+.cfg-strength > div { height: 6px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.cfg-strength span { display: block; height: 100%; width: 0; background: var(--danger); transition: width .25s, background .25s; }
+.cfg-strength small { display: block; margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.cfg-strength[data-nivel="1"] span { width: 25%; background: var(--danger); }
+.cfg-strength[data-nivel="2"] span { width: 50%; background: var(--warning); }
+.cfg-strength[data-nivel="3"] span { width: 75%; background: var(--accent); }
+.cfg-strength[data-nivel="4"] span { width: 100%; background: var(--success); }
+
+.cfg-actions {
+    display: flex; justify-content: flex-end; padding: 16px 20px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+}

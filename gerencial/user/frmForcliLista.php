@@ -103,528 +103,104 @@ $urlUltima = $urlPagina($totalPaginas);
 $inicioExibicao = $totalRegistros > 0 ? $offset + 1 : 0;
 $fimExibicao = min($offset + $registrosPorPagina, $totalRegistros);
 ?>
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title>Clientes e Fornecedores | Autodoc</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-
-    <style>
-        :root {
-            --pd-orange: #f97316;
-            --pd-orange-dark: #ea580c;
-            --pd-orange-soft: #fff7ed;
-            --pd-text: #1f2937;
-            --pd-muted: #6b7280;
-            --pd-border: #e5e7eb;
-            --pd-bg: #f8fafc;
-            --pd-green: #15803d;
-            --pd-red: #b91c1c;
-        }
-
-        body {
-            background: var(--pd-bg);
-            color: var(--pd-text);
-        }
-
-        .content {
-            max-width: 1440px;
-            margin: 0 auto;
-            padding: 28px 24px 40px;
-        }
-
-        .clientes-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 20px;
-            margin-bottom: 24px;
-        }
-
-        .clientes-titulo {
-            margin: 0;
-            color: #111827;
-            font-size: clamp(23px, 3vw, 29px);
-            font-weight: 750;
-            letter-spacing: -0.7px;
-            line-height: 1.2;
-        }
-
-        .clientes-subtitulo {
-            margin: 8px 0 0;
-            color: var(--pd-muted);
-            font-size: 14px;
-            line-height: 1.5;
-        }
-
-        .btn-novo-cliente {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            flex-shrink: 0;
-            padding: 11px 16px;
-            border: 1px solid var(--pd-orange);
-            border-radius: 9px;
-            background: var(--pd-orange);
-            color: #fff !important;
-            font-size: 14px;
-            font-weight: 650;
-            text-decoration: none;
-            box-shadow: 0 2px 4px rgba(234, 88, 12, .12);
-            transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
-        }
-
-        .btn-novo-cliente:hover {
-            background: var(--pd-orange-dark);
-            box-shadow: 0 4px 10px rgba(234, 88, 12, .18);
-            transform: translateY(-1px);
-        }
-
-        .mensagem-cliente {
-            margin: 0 0 18px;
-            padding: 12px 15px;
-            border: 1px solid transparent;
-            border-radius: 9px;
-            font-size: 14px;
-        }
-
-        .mensagem-cliente.success {
-            color: #166534;
-            background: #f0fdf4;
-            border-color: #bbf7d0;
-        }
-
-        .mensagem-cliente.error {
-            color: #991b1b;
-            background: #fef2f2;
-            border-color: #fecaca;
-        }
-
-        .clientes-card {
-            overflow: hidden;
-            border: 1px solid var(--pd-border);
-            border-radius: 13px;
-            background: #fff;
-            box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
-        }
-
-        .clientes-toolbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 14px;
-            padding: 18px 20px;
-            border-bottom: 1px solid #f1f5f9;
-        }
-
-        .clientes-toolbar-titulo {
-            margin: 0;
-            color: #111827;
-            font-size: 15px;
-            font-weight: 700;
-        }
-
-        .clientes-toolbar-descricao {
-            margin: 4px 0 0;
-            color: var(--pd-muted);
-            font-size: 12px;
-        }
-
-        .pesquisa-clientes {
-            position: relative;
-            width: min(100%, 340px);
-        }
-
-        .pesquisa-clientes svg {
-            position: absolute;
-            left: 12px;
-            top: 50%;
-            width: 17px;
-            height: 17px;
-            color: #9ca3af;
-            transform: translateY(-50%);
-            pointer-events: none;
-        }
-
-        .pesquisa-clientes input {
-            display: block;
-            width: 100%;
-            height: 40px;
-            box-sizing: border-box;
-            padding: 9px 12px 9px 38px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            outline: none;
-            background: #fff;
-            color: var(--pd-text);
-            font-family: inherit;
-            font-size: 13px;
-            transition: border-color .18s ease, box-shadow .18s ease;
-        }
-
-        .pesquisa-clientes input:focus {
-            border-color: var(--pd-orange);
-            box-shadow: 0 0 0 3px rgba(249, 115, 22, .13);
-        }
-
-        .tabela-clientes-wrap {
-            width: 100%;
-            overflow-x: auto;
-        }
-
-        .tabela-clientes {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            text-align: left;
-        }
-
-        .tabela-clientes thead th {
-            padding: 12px 18px;
-            border-bottom: 1px solid var(--pd-border);
-            background: #f9fafb;
-            color: #6b7280;
-            font-size: 11px;
-            font-weight: 750;
-            letter-spacing: .055em;
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-
-        .tabela-clientes tbody td {
-            padding: 15px 18px;
-            border-bottom: 1px solid #f1f5f9;
-            color: #374151;
-            font-size: 13px;
-            vertical-align: middle;
-        }
-
-        .tabela-clientes tbody tr {
-            transition: background .15s ease;
-        }
-
-        .tabela-clientes tbody tr:hover {
-            background: #fffaf5;
-        }
-
-        .tabela-clientes tbody tr:last-child td {
-            border-bottom: 0;
-        }
-
-        .nome-cliente {
-            color: #111827 !important;
-            font-weight: 650;
-            min-width: 180px;
-        }
-
-        .tipo-badge {
-            display: inline-flex;
-            align-items: center;
-            padding: 4px 9px;
-            border: 1px solid #fed7aa;
-            border-radius: 999px;
-            background: var(--pd-orange-soft);
-            color: #c2410c;
-            font-size: 11px;
-            font-weight: 650;
-            white-space: nowrap;
-        }
-
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 9px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 650;
-            white-space: nowrap;
-        }
-
-        .status-badge::before {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            content: "";
-        }
-
-        .status-badge.ativo {
-            background: #f0fdf4;
-            color: var(--pd-green);
-        }
-
-        .status-badge.ativo::before {
-            background: #22c55e;
-        }
-
-        .status-badge.inativo {
-            background: #fef2f2;
-            color: var(--pd-red);
-        }
-
-        .status-badge.inativo::before {
-            background: #ef4444;
-        }
-
-        .sem-registros {
-            padding: 38px 20px !important;
-            color: var(--pd-muted) !important;
-            text-align: center;
-        }
-
-        .paginacao-clientes {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 14px;
-            padding: 15px 20px;
-            border-top: 1px solid var(--pd-border);
-            background: #fff;
-        }
-
-        .paginacao-info {
-            color: var(--pd-muted);
-            font-size: 12px;
-        }
-
-        .paginacao-info strong {
-            color: #374151;
-            font-weight: 700;
-        }
-
-        .paginacao-controles {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .paginacao-link {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 33px;
-            height: 33px;
-            box-sizing: border-box;
-            padding: 0 9px;
-            border: 1px solid #e5e7eb;
-            border-radius: 7px;
-            background: #fff;
-            color: #4b5563;
-            text-decoration: none;
-            font-size: 15px;
-            transition: .15s ease;
-        }
-
-        .paginacao-link:hover:not(.desabilitado) {
-            border-color: #fdba74;
-            background: var(--pd-orange-soft);
-            color: var(--pd-orange-dark);
-        }
-
-        .paginacao-link.desabilitado {
-            pointer-events: none;
-            color: #cbd5e1;
-            background: #f9fafb;
-        }
-
-        .paginacao-pagina {
-            padding: 0 9px;
-            color: #6b7280;
-            font-size: 12px;
-            white-space: nowrap;
-        }
-
-        .paginacao-pagina strong {
-            color: #111827;
-        }
-
-        @media (max-width: 700px) {
-            .content {
-                padding: 20px 12px 30px;
-            }
-
-            .clientes-header {
-                align-items: stretch;
-                flex-direction: column;
-                gap: 15px;
-                margin-bottom: 18px;
-            }
-
-            .btn-novo-cliente {
-                align-self: flex-start;
-            }
-
-            .clientes-toolbar {
-                align-items: stretch;
-                flex-direction: column;
-                padding: 16px;
-            }
-
-            .pesquisa-clientes {
-                width: 100%;
-            }
-
-            .tabela-clientes thead th,
-            .tabela-clientes tbody td {
-                padding: 12px;
-            }
-
-            .paginacao-clientes {
-                align-items: flex-start;
-                flex-direction: column;
-                padding: 14px 16px;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                transition-duration: .01ms !important;
-            }
-        }
-
-        .valor-devedor {
-            font-weight: 650;
-            white-space: nowrap;
-        }
-
-        .valor-devedor.devedor {
-            color: #b91c1c;
-        }
-
-        .valor-devedor.sem-debito {
-            color: #15803d;
-        }
-
-        .tipo-badge {
-            border-color: #e5e7eb;
-            background: #f8fafc;
-            color: #475569;
-        }
-
-        .tipo-badge.destaque {
-            border-color: #fed7aa;
-            background: var(--pd-orange-soft);
-            color: #c2410c;
-        }
-    </style>
-</head>
+<?php $pageTitle = 'Clientes e Fornecedores'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-<?php include __DIR__ . '/../base/navbarUser.php'; ?>
+<div class="page-content">
 
-<div class="content">
-    <header class="clientes-header">
-        <div>
-            <h1 class="clientes-titulo">Clientes e fornecedores</h1>
-            <p class="clientes-subtitulo">
-                Gerencie seus cadastros, consulte documentos e acompanhe valores em aberto.
-            </p>
+    <!-- ── Cabeçalho ── -->
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1><i class="fa-solid fa-users text-accent"></i> Clientes e Fornecedores</h1>
+            <p>Gerencie cadastros, consulte documentos e acompanhe saldos em aberto.</p>
         </div>
-
-        <a href="Cliente" class="btn-novo-cliente">
-            <span aria-hidden="true">+</span>
-            Novo cadastro
-        </a>
-    </header>
+        <div class="page-header-actions">
+            <a href="Cliente" class="btn btn-accent">
+                <i class="fa-solid fa-plus"></i> Novo Cadastro
+            </a>
+        </div>
+    </div>
 
     <?php if ($msgRetorno): ?>
-        <div class="mensagem-cliente <?= htmlspecialchars($tipoMsg, ENT_QUOTES, 'UTF-8') ?>" role="status">
-            <?= htmlspecialchars((string)$msgRetorno, ENT_QUOTES, 'UTF-8') ?>
-        </div>
+    <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'danger' ?> mb-4" role="status">
+        <i class="fa-solid fa-<?= $tipoMsg === 'success' ? 'circle-check' : 'circle-xmark' ?>"></i>
+        <?= htmlspecialchars((string)$msgRetorno, ENT_QUOTES, 'UTF-8') ?>
+    </div>
     <?php endif; ?>
 
-    <section class="clientes-card">
-        <div class="clientes-toolbar">
+    <!-- ── Tabela de clientes ── -->
+    <div class="table-wrapper">
+
+        <div class="table-toolbar">
             <div>
-                <h2 class="clientes-toolbar-titulo">Cadastros</h2>
-                <p class="clientes-toolbar-descricao">
+                <div class="toolbar-title">Cadastros</div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
                     <?= number_format($totalRegistros, 0, ',', '.') ?>
                     <?= $totalRegistros === 1 ? 'cadastro encontrado' : 'cadastros encontrados' ?>
-                </p>
+                </div>
             </div>
 
-            <form method="GET" id="formPesquisa" class="pesquisa-clientes" role="search">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                     aria-hidden="true">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <path d="m20 20-4-4"></path>
-                </svg>
-
-                <input
-                    type="search"
-                    name="busca"
-                    id="filtroNome"
-                    value="<?= htmlspecialchars($busca, ENT_QUOTES, 'UTF-8') ?>"
-                    placeholder="Buscar por nome ou documento..."
-                    autocomplete="off"
-                    aria-label="Buscar cliente ou fornecedor por nome ou documento"
-                >
+            <form method="GET" id="formPesquisa" class="input-search" style="width:min(100%,320px);" role="search">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="search" name="busca" id="filtroNome" class="form-control"
+                       value="<?= htmlspecialchars($busca, ENT_QUOTES, 'UTF-8') ?>"
+                       placeholder="Buscar por nome ou documento..."
+                       autocomplete="off">
                 <input type="hidden" name="pagina" value="1">
             </form>
         </div>
 
-        <div class="tabela-clientes-wrap">
-            <table class="tabela-clientes">
+        <div class="table-scroll">
+            <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Nome / Razão social</th>
+                        <th>Nome / Razão Social</th>
                         <th>Documento</th>
                         <th>Tipo</th>
                         <th>Status</th>
-                        <th>Total devedor</th>
+                        <th>Total Devedor</th>
                     </tr>
                 </thead>
-
                 <tbody>
                 <?php if (!empty($listaForcli)): ?>
                     <?php foreach ($listaForcli as $cli): ?>
-                        <?php
+                    <?php
                         $inativo = !empty($cli['Inativo']);
                         $totalDevedor = (float)($cli['TotalDevedor'] ?? 0);
                         $tipo = (string)($cli['TipoLiteral'] ?? '');
-                        ?>
-                        <tr onclick="abrirForcli(<?= (int)$cli['id'] ?>)" tabindex="0"
-                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirForcli(<?= (int)$cli['id'] ?>)}"
-                            style="cursor:pointer;">
-
-                            <td class="nome-cliente">
-                                <?= htmlspecialchars((string)($cli['Nome'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
-                            </td>
-
-                            <td>
-                                <?= htmlspecialchars((string)($cli['Documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
-                            </td>
-
-                            <td>
-                                <span class="tipo-badge <?= in_array($tipo, ['Despachante', 'Revenda'], true) ? 'destaque' : '' ?>">
-                                    <?= htmlspecialchars($tipo, ENT_QUOTES, 'UTF-8') ?>
-                                </span>
-                            </td>
-
-                            <td>
-                                <span class="status-badge <?= $inativo ? 'inativo' : 'ativo' ?>">
-                                    <?= $inativo ? 'Inativo' : 'Ativo' ?>
-                                </span>
-                            </td>
-
-                            <td class="valor-devedor <?= $totalDevedor > 0 ? 'devedor' : 'sem-debito' ?>">
-                                R$ <?= number_format($totalDevedor, 2, ',', '.') ?>
-                            </td>
-                        </tr>
+                    ?>
+                    <tr onclick="abrirForcli(<?= (int)$cli['id'] ?>)"
+                        style="cursor:pointer;"
+                        tabindex="0"
+                        onkeydown="if(event.key==='Enter'){abrirForcli(<?= (int)$cli['id'] ?>)}">
+                        <td style="font-weight:600;">
+                            <?= htmlspecialchars((string)($cli['Nome'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                        </td>
+                        <td class="muted"><?= htmlspecialchars((string)($cli['Documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td>
+                            <span class="badge <?= in_array($tipo, ['Despachante','Revenda'], true) ? 'badge-accent' : 'badge-muted' ?>">
+                                <?= htmlspecialchars($tipo, ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge <?= $inativo ? 'badge-danger' : 'badge-success' ?>">
+                                <?= $inativo ? 'Inativo' : 'Ativo' ?>
+                            </span>
+                        </td>
+                        <td style="font-weight:600;<?= $totalDevedor > 0 ? 'color:var(--danger)' : 'color:var(--success)' ?>">
+                            R$ <?= number_format($totalDevedor, 2, ',', '.') ?>
+                        </td>
+                    </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="5" class="sem-registros">
-                            <?= $busca !== ''
-                                ? 'Nenhum cliente ou fornecedor encontrado para essa pesquisa.'
-                                : 'Nenhum cliente ou fornecedor cadastrado ainda.' ?>
+                        <td colspan="5">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-users-slash"></i>
+                                <h3>Nenhum cadastro encontrado</h3>
+                                <p><?= $busca !== '' ? 'Tente outro termo de busca.' : 'Clique em "Novo Cadastro" para adicionar.' ?></p>
+                            </div>
                         </td>
                     </tr>
                 <?php endif; ?>
@@ -632,66 +208,50 @@ $fimExibicao = min($offset + $registrosPorPagina, $totalRegistros);
             </table>
         </div>
 
-        <footer class="paginacao-clientes">
-            <div class="paginacao-info">
+        <!-- ── Paginação ── -->
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;flex-wrap:wrap;gap:10px;border-top:1px solid var(--border);">
+            <div style="font-size:12px;color:var(--text-muted);">
                 <?php if ($totalRegistros > 0): ?>
-                    Exibindo <strong><?= number_format($inicioExibicao, 0, ',', '.') ?></strong>
-                    a <strong><?= number_format($fimExibicao, 0, ',', '.') ?></strong>
-                    de <strong><?= number_format($totalRegistros, 0, ',', '.') ?></strong> registros
-                <?php else: ?>
-                    Nenhum registro para exibir
-                <?php endif; ?>
+                    Exibindo <strong><?= number_format($inicioExibicao,0,',','.') ?></strong>
+                    a <strong><?= number_format($fimExibicao,0,',','.') ?></strong>
+                    de <strong><?= number_format($totalRegistros,0,',','.') ?></strong>
+                <?php else: ?> Nenhum registro <?php endif; ?>
             </div>
-
-            <nav class="paginacao-controles" aria-label="Paginação dos clientes e fornecedores">
+            <nav class="pagination" style="padding:0;" aria-label="Paginação">
                 <a href="<?= htmlspecialchars($urlPrimeira, ENT_QUOTES, 'UTF-8') ?>"
-                   class="paginacao-link <?= $pagina <= 1 ? 'desabilitado' : '' ?>"
-                   aria-label="Primeira página" title="Primeira página">«</a>
-
+                   class="<?= $pagina <= 1 ? 'disabled' : '' ?>">«</a>
                 <a href="<?= htmlspecialchars($urlAnterior, ENT_QUOTES, 'UTF-8') ?>"
-                   class="paginacao-link <?= $pagina <= 1 ? 'desabilitado' : '' ?>"
-                   aria-label="Página anterior" title="Página anterior">‹</a>
-
-                <span class="paginacao-pagina">
-                    Página <strong><?= $pagina ?></strong> de <strong><?= $totalPaginas ?></strong>
-                </span>
-
+                   class="<?= $pagina <= 1 ? 'disabled' : '' ?>">‹</a>
+                <span class="active"><?= $pagina ?> / <?= $totalPaginas ?></span>
                 <a href="<?= htmlspecialchars($urlProxima, ENT_QUOTES, 'UTF-8') ?>"
-                   class="paginacao-link <?= $pagina >= $totalPaginas ? 'desabilitado' : '' ?>"
-                   aria-label="Próxima página" title="Próxima página">›</a>
-
+                   class="<?= $pagina >= $totalPaginas ? 'disabled' : '' ?>">›</a>
                 <a href="<?= htmlspecialchars($urlUltima, ENT_QUOTES, 'UTF-8') ?>"
-                   class="paginacao-link <?= $pagina >= $totalPaginas ? 'desabilitado' : '' ?>"
-                   aria-label="Última página" title="Última página">»</a>
+                   class="<?= $pagina >= $totalPaginas ? 'disabled' : '' ?>">»</a>
             </nav>
-        </footer>
-    </section>
-</div>
+        </div>
+
+    </div><!-- /table-wrapper -->
+
+</div><!-- /page-content -->
+
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 
 <script>
-function abrirForcli(id) {
-    window.location.href = 'Cliente?id=' + encodeURIComponent(id);
-}
+function abrirForcli(id) { window.location.href = 'Cliente?id=' + encodeURIComponent(id); }
 
-const campoPesquisa = document.getElementById('filtroNome');
-const formularioPesquisa = document.getElementById('formPesquisa');
-let temporizadorPesquisa;
-
-campoPesquisa.addEventListener('input', function () {
-    clearTimeout(temporizadorPesquisa);
-    temporizadorPesquisa = setTimeout(function () {
-        formularioPesquisa.requestSubmit();
-    }, 400);
+var campoPesquisa = document.getElementById('filtroNome');
+var formPesquisa  = document.getElementById('formPesquisa');
+var timer;
+campoPesquisa.addEventListener('input', function(){
+    clearTimeout(timer);
+    timer = setTimeout(function(){ formPesquisa.requestSubmit(); }, 400);
 });
-
 <?php if ($busca !== ''): ?>
-window.addEventListener('DOMContentLoaded', function () {
+document.addEventListener('DOMContentLoaded', function(){
     campoPesquisa.focus();
-    const tamanhoTexto = campoPesquisa.value.length;
-    campoPesquisa.setSelectionRange(tamanhoTexto, tamanhoTexto);
+    campoPesquisa.setSelectionRange(campoPesquisa.value.length, campoPesquisa.value.length);
 });
 <?php endif; ?>
 </script>
-
 </body>
 </html>

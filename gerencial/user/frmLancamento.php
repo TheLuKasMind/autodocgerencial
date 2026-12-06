@@ -119,7 +119,7 @@ $tipoMsg = '';
 $dadosCadastro = [];
 $dadosCadastro['Data'] = $_POST['data'] ?? null;; 
 $dadosCadastro['Status'] = $_POST['statusPedido'] ?? null;; 
-$dadosCadastro['CondPgto'] = $_POST['CondPgto'] ?? null;; 
+$dadosCadastro['CondPgto'] = $_POST['CondPgto'] ?? ($_POST['condPgto'] ?? null); 
 $dadosCadastro['Forcli'] = $_POST['clienteId'] ?? null;; 
 
 // $dadosCadastro['ForcliRepasse'] = $_POST['pagadorId'] ?? 0;; 
@@ -177,7 +177,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
         }
         
         if ($Alterando === false){ //CADASTRANDO
+            unset($_SESSION['idGerado']);
             $retorno = Movimento($dadosCadastro, "CADASTRAR");
+            if ($retorno !== "" || empty($_SESSION['idGerado'])) {
+                $_SESSION['mensagem_erro'] = "Erro ao cadastrar o pedido. Erro -> " . ($retorno instanceof Throwable ? $retorno->getMessage() : $retorno);
+                header('Location: Pedido');
+                exit;
+            }
             $itens = json_decode($_POST['itens'] ?? '[]', true);
             $idGerado = $_SESSION['idGerado'];
             // file_put_contents(__DIR__ . '/../logs/frmLancamentoCadastrar.txt', print_r($itens , true) . "\n", FILE_APPEND);
@@ -463,1215 +469,320 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
 
 ?>
 
-<!DOCTYPE html>
-<html lang="pt-br">
-
-<head>
-    <meta charset="UTF-8">
-    <title>Lançamento de Venda / Prestação de Serviço</title>
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="stylesheet" href="/gerencial/css/home.css">
+<?php $pageTitle = $Alterando ? 'Editar Pedido #'.$dados['Codigo'] : 'Novo Pedido'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
 <style>
-
-    .topo-pagina{
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        margin-bottom:18px;
-        gap:10px;
-        flex-wrap:wrap;
-    }
-
-    .btn-voltar{
-        display:inline-flex;
-        align-items:center;
-        gap:8px;
-        background:#fff;
-        color:#f97316;
-        border:1px solid #fed7aa;
-        padding:10px 16px;
-        border-radius:12px;
-        font-size:14px;
-        font-weight:600;
-        text-decoration:none;
-        transition:.2s ease;
-        box-shadow:0 2px 10px rgba(0,0,0,0.04);
-    }
-
-    .btn-voltar:hover{
-        background:#f97316;
-        color:#fff;
-        transform:translateY(-1px);
-        box-shadow:0 6px 16px rgba(249,115,22,0.25);
-    }
-    .btn-secondary {
-        background: #fff;
-        color: #f97316;
-        border: 1px solid #f97316;
-        padding: 7px 12px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: .2s ease;
-    }
-
-    .btn-secondary:hover{
-        background:#f97316;
-        color:#fff;
-    }
-
-    .modal-bg {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.4);
-        display: none;
-        justify-content: center;
-        align-items: center;
-        z-index: 1000;
-    }
-
-    .modal {
-        background: #fff;
-        width: 600px;
-        max-width: 95%;
-        border-radius: 12px;
-        padding: 20px;
-        max-height: 80vh;
-        overflow: auto;
-    }
-
-    .modal h3 {
-        margin-top: 0;
-    }
-
-    .modal-search {
-        width: 100%;
-        padding: 8px;
-        margin-bottom: 10px;
-    }
-
-    .modal table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    .modal table th,
-    .modal table td {
-        padding: 8px;
-        border-bottom: 1px solid #eee;
-        cursor: pointer;
-    }
-
-    .modal table tr:hover {
-        background: #fff7ed;
-    }
-
-    .total-geral {
-        font-size: 18px;
-        font-weight: 700;
-        text-align: right;
-        margin-top: 15px;
-    }
-
-    .responsavel-box {
-        display: none;
-    }
-
-    .btn-remover {
-    background-color: #e74c3c;
-    color: #fff;
-    border: none;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: bold;
-    line-height: 28px;
-    text-align: center;
-    transition: 0.2s ease;
-    }
-
-    .btn-remover:hover {
-        background-color: #c0392b;
-        transform: scale(1.1);
-    }
-    
-    
-    /* ===== MODAL PADRÃO DO SISTEMA ===== */
-    
-    .modal-bg {
-        position: fixed;
-        inset: 0;
-        background: rgba(0,0,0,0.45);
-        backdrop-filter: blur(3px);
-        display: none;
-        justify-content: center;
-        align-items: center;
-        z-index: 9999;
-        animation: fadeIn 0.15s ease;
-    }
-    
-    .modal {
-        background: #ffffff;
-        width: 650px;
-        max-width: 95%;
-        border-radius: 14px;
-        padding: 22px;
-        box-shadow: 0 12px 35px rgba(0,0,0,0.18);
-        max-height: 80vh;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        animation: modalUp 0.18s ease;
-    }
-    
-    .modal h3 {
-        margin: 0 0 12px 0;
-        font-size: 18px;
-        color: #333;
-    }
-    
-    .modal-search {
-        width: 100%;
-        padding: 10px 12px;
-        border-radius: 8px;
-        border: 1px solid #dcdcdc;
-        font-size: 14px;
-        outline: none;
-        transition: border 0.2s, box-shadow 0.2s;
-    }
-    
-    .modal-search:focus {
-        border-color: #ea580c;
-        box-shadow: 0 0 0 2px rgba(234,88,12,0.15);
-    }
-    
-    .modal table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 12px;
-        font-size: 14px;
-    }
-    
-    .modal thead {
-        background: #fff7ed;
-    }
-    
-    .modal th {
-        text-align: left;
-        padding: 10px;
-        font-weight: 600;
-        color: #9a3412;
-    }
-    
-    .modal td {
-        padding: 9px 10px;
-        border-bottom: 1px solid #eee;
-        cursor: pointer;
-    }
-    
-    .modal tbody {
-        overflow-y: auto;
-    }
-    
-    .modal tbody tr {
-        transition: background 0.15s;
-    }
-    
-    .modal tbody tr:hover {
-        background: #fff7ed;
-    }
-    
-    .modal button {
-        margin-top: 15px;
-        align-self: flex-end;
-    }
-    
-    @keyframes modalUp {
-        from {
-            transform: translateY(15px);
-            opacity: 0;
-        }
-        to {
-            transform: translateY(0);
-            opacity: 1;
-        }
-    }
-    
-    @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
-
-
-
-    .modal-table-wrapper{
-        max-height: 380px;
-        overflow-y: auto;
-        margin-top: 10px;
-        border: 1px solid #eee;
-        border-radius: 8px;
-    }
-    
-    /* deixa o cabeçalho fixo */
-    .modal-table-wrapper thead th{
-        position: sticky;
-        top: 0;
-        background: #fff7ed;
-        z-index: 2;
-    }
-    
-    /* scroll bonito */
-    .modal-table-wrapper::-webkit-scrollbar{
-        width: 8px;
-    }
-    
-    .modal-table-wrapper::-webkit-scrollbar-track{
-        background: #f1f1f1;
-        border-radius: 10px;
-    }
-    
-    .modal-table-wrapper::-webkit-scrollbar-thumb{
-        background: #d6d6d6;
-        border-radius: 10px;
-    }
-    
-    .modal-table-wrapper::-webkit-scrollbar-thumb:hover{
-        background: #bdbdbd;
-    }
-
-    .modal-table-wrapper {
-        height: 320px;
-        max-height: 320px;
-        overflow-y: auto;
-        margin-top: 10px;
-        border: 1px solid #eee;
-        border-radius: 8px;
-    }
-
-    /* =========================================
-    CARD VEÍCULO - PROFISSIONAL
-    ========================================= */
-
-    .card-veiculo{
-        background:#fff;
-        border:1px solid #e5e7eb;
-        border-left:4px solid #f97316;
-        border-radius:14px;
-        padding:22px;
-        box-shadow:0 2px 10px rgba(0,0,0,0.04);
-    }
-
-    .header-veiculo{
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        margin-bottom:14px;
-    }
-
-    .header-veiculo h3{
-        margin:0;
-        font-size:18px;
-        font-weight:700;
-        color:#111827;
-    }
-
-    .header-veiculo p{
-        margin:4px 0 0 0;
-        font-size:13px;
-        color:#6b7280;
-    }
-
-    .linha-divisoria{
-        height:1px;
-        background:#f1f5f9;
-        margin-bottom:20px;
-    }
-
-    .grid-veiculo{
-        display:grid;
-        grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
-        gap:18px;
-    }
-
-    .grupo-campo{
-        display:flex;
-        flex-direction:column;
-    }
-
-    .grupo-campo label{
-        font-size:13px;
-        font-weight:600;
-        color:#374151;
-        margin-bottom:7px;
-    }
-
-    .grupo-campo input,
-    .grupo-campo select{
-        height:44px;
-        border:1px solid #d1d5db;
-        border-radius:10px;
-        padding:0 14px;
-        font-size:14px;
-        background:#fff;
-        transition:all .2s ease;
-        box-sizing:border-box;
-    }
-
-    .grupo-campo input:focus,
-    .grupo-campo select:focus{
-        outline:none;
-        border-color:#f97316;
-        box-shadow:0 0 0 3px rgba(249,115,22,0.10);
-    }
-
-    .grupo-campo input::placeholder{
-        color:#9ca3af;
-    }
-
-
-    /* =========================================================
-       AUTODOC — ACABAMENTO VISUAL E RESPONSIVIDADE
-       Mantém o PHP e o JavaScript existentes; altera apenas o visual.
-       ========================================================= */
-    * {
-        box-sizing: border-box;
-    }
-
-    html {
-        -webkit-text-size-adjust: 100%;
-        text-size-adjust: 100%;
-    }
-
-    body {
-        background: #f8fafc;
-        color: #1f2937;
-    }
-
-    .content {
-        width: min(100% - 32px, 1440px);
-        margin: 0 auto;
-        padding: 28px 0 40px;
-    }
-
-    .page-title {
-        display: block;
-        position: static;
-        width: 100%;
-        margin: 0 0 22px;
-        padding: 0 0 16px;
-        color: #111827;
-        font-size: clamp(1.45rem, 2.2vw, 1.9rem);
-        font-weight: 750;
-        line-height: 1.25;
-        letter-spacing: -0.035em;
-        overflow-wrap: anywhere;
-        border-bottom: 1px solid #e5e7eb;
-    }
-
-    .topo-pagina {
-        justify-content: flex-start;
-        margin: 0 0 16px;
-    }
-
-    .btn-voltar {
-        min-height: 42px;
-    }
-
-    .card {
-        min-width: 0;
-        margin: 0 0 18px;
-        padding: 22px;
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 14px;
-        box-shadow: 0 3px 12px rgba(15, 23, 42, .045);
-    }
-
-    .form-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 20px;
-    }
-
-    .form-grid > div,
-    form > .card > div {
-        min-width: 0;
-    }
-
-    form label,
-    .card > label {
-        display: block;
-        margin: 0 0 7px;
-        color: #374151;
-        font-size: 13px;
-        font-weight: 650;
-        line-height: 1.4;
-    }
-
-    form input:not([type="hidden"]):not([type="checkbox"]),
-    form select,
-    form textarea {
-        max-width: 100%;
-        min-width: 0;
-        color: #1f2937;
-        background-color: #fff;
-        border: 1px solid #d1d5db;
-        border-radius: 9px;
-        font: inherit;
-        font-size: 14px;
-        transition: border-color .18s ease, box-shadow .18s ease;
-    }
-
-    form input:not([type="hidden"]):not([type="checkbox"]),
-    form select {
-        min-height: 44px;
-        padding: 9px 12px;
-    }
-
-    form textarea {
-        padding: 11px 12px !important;
-        line-height: 1.5;
-    }
-
-    form input:focus,
-    form select:focus,
-    form textarea:focus {
-        outline: none;
-        border-color: #f97316;
-        box-shadow: 0 0 0 3px rgba(249, 115, 22, .13);
-    }
-
-    form input[readonly] {
-        background: #f9fafb;
-        color: #4b5563;
-    }
-
-    form .btn,
-    form .btn-imprimir,
-    form .btn-excluir,
-    .modal .btn {
-        min-height: 42px;
-        padding: 10px 16px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 650;
-        line-height: 1.25;
-        cursor: pointer;
-        transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
-    }
-
-    form .btn,
-    .modal .btn {
-        color: #fff;
-        background: #f97316;
-        border: 1px solid #f97316;
-        box-shadow: 0 2px 5px rgba(249, 115, 22, .14);
-    }
-
-    form .btn:hover,
-    .modal .btn:hover {
-        background: #ea580c;
-        border-color: #ea580c;
-        box-shadow: 0 4px 10px rgba(249, 115, 22, .2);
-    }
-
-    form .btn-imprimir {
-        color: #9a3412;
-        background: #fff7ed;
-        border: 1px solid #fed7aa;
-    }
-
-    form .btn-imprimir:hover {
-        background: #ffedd5;
-    }
-
-    form .btn-excluir {
-        color: #b91c1c;
-        background: #fff;
-        border: 1px solid #fecaca;
-    }
-
-    form .btn-excluir:hover {
-        background: #fef2f2;
-    }
-
-    #clienteNome,
-    #pagadorNome {
-        flex: 1 1 220px;
-        width: 100%;
-    }
-
-    #clienteNome + input,
-    #pagadorNome + input {
-        flex: 0 0 auto;
-    }
-
-    /* A rolagem horizontal fica no contêiner; a tabela mantém o layout nativo. */
-    .tabela-itens-wrapper {
-        width: 100%;
-        max-width: 100%;
-        margin-top: 15px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior-x: contain;
-        border-radius: 8px;
-    }
-
-    #tabelaItens {
-        width: 100%;
-        min-width: 680px;
-        border-collapse: separate;
-        border-spacing: 0;
-        margin-top: 0;
-        font-size: 13px;
-    }
-
-    #tabelaItens th {
-        padding: 12px 10px;
-        text-align: left;
-        color: #9a3412;
-        background: #fff7ed;
-        border-bottom: 1px solid #fed7aa;
-        font-size: 12px;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    #tabelaItens td {
-        padding: 10px;
-        background: #fff;
-        border-bottom: 1px solid #f1f5f9;
-        vertical-align: middle;
-    }
-
-    #tabelaItens tbody tr:hover td {
-        background: #fffaf5;
-    }
-
-    #tabelaItens input {
-        width: 100%;
-        min-width: 74px;
-        min-height: 40px;
-        padding: 7px 8px;
-        border-radius: 8px;
-    }
-
-    #tabelaItens td:first-child {
-        min-width: 170px;
-        overflow-wrap: anywhere;
-    }
-
-    .total-geral {
-        margin-top: 18px;
-        padding-top: 16px;
-        color: #111827;
-        border-top: 1px solid #e5e7eb;
-        font-size: 18px;
-        line-height: 1.4;
-    }
-
-    #totalGeral {
-        color: #c2410c;
-        font-size: 1.2em;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .card-veiculo {
-        margin-top: 18px !important;
-    }
-
-    .modal-bg {
-        padding: 16px;
-        overscroll-behavior: contain;
-    }
-
-    .modal {
-        width: min(650px, 100%);
-        max-width: 100%;
-        padding: 22px;
-        border: 1px solid #e5e7eb;
-        border-radius: 16px;
-        box-shadow: 0 24px 70px rgba(15, 23, 42, .24);
-    }
-
-    .modal h3 {
-        color: #111827;
-        line-height: 1.35;
-        overflow-wrap: anywhere;
-    }
-
-    .modal-search {
-        box-sizing: border-box;
-        width: 100%;
-        min-height: 44px;
-        margin-bottom: 8px;
-    }
-
-    .modal-table-wrapper {
-        width: 100%;
-        max-width: 100%;
-        height: min(320px, 42vh);
-        max-height: 42vh;
-        overflow: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .modal table {
-        min-width: 100%;
-        width: max-content;
-        border-collapse: separate;
-        border-spacing: 0;
-    }
-
-    .modal th,
-    .modal td {
-        overflow-wrap: anywhere;
-    }
-
-    .modal td {
-        min-height: 42px;
-    }
-
-    .btn-remover {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 36px;
-        height: 36px;
-        line-height: 1;
-        background: #fef2f2;
-        color: #b91c1c;
-        border: 1px solid #fecaca;
-    }
-
-    .btn-remover:hover {
-        background: #fee2e2;
-    }
-
-    .alert {
-        margin: 0 0 18px;
-        padding: 13px 16px;
-        border-radius: 10px;
-        line-height: 1.5;
-        overflow-wrap: anywhere;
-    }
-
-    @media (max-width: 900px) {
-        .content {
-            width: min(100% - 28px, 760px);
-            padding-top: 22px;
-        }
-
-        .form-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-        }
-
-        .card {
-            padding: 18px;
-        }
-    }
-
-    @media (max-width: 600px) {
-        .content {
-            width: calc(100% - 24px);
-            padding: 18px 0 28px;
-        }
-
-        .page-title {
-            margin-bottom: 16px;
-            padding-bottom: 13px;
-            font-size: 1.4rem;
-            line-height: 1.3;
-            letter-spacing: -0.025em;
-        }
-
-        .topo-pagina {
-            margin-bottom: 12px;
-        }
-
-        .btn-voltar {
-            min-height: 44px;
-            padding: 10px 13px;
-        }
-
-        .card {
-            padding: 15px;
-            margin-bottom: 14px;
-            border-radius: 12px;
-        }
-
-        .form-grid {
-            grid-template-columns: minmax(0, 1fr);
-            gap: 15px;
-        }
-
-        form label,
-        .card > label {
-            font-size: 13px;
-        }
-
-        form input:not([type="hidden"]):not([type="checkbox"]),
-        form select {
-            width: 100%;
-            min-height: 46px;
-            font-size: 16px;
-        }
-
-        form textarea {
-            width: 100% !important;
-            min-height: 100px;
-            font-size: 16px;
-        }
-
-        /* Cliente e responsável: campo e botão não ficam espremidos. */
-        #clienteNome,
-        #pagadorNome {
-            flex: 1 1 100%;
-            width: 100%;
-        }
-
-        #clienteNome + input,
-        #pagadorNome + input {
-            display: none;
-        }
-
-        form .card > div[style*="display:flex"] {
-            display: flex !important;
-            flex-wrap: wrap;
-            gap: 9px !important;
-        }
-
-        form .card > div[style*="display:flex"] .btn {
-            flex: 0 0 auto;
-            min-height: 44px;
-        }
-
-        /* A tabela rola dentro do contêiner sem deformar as colunas/linhas. */
-        .tabela-itens-wrapper {
-            width: 100%;
-            max-width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        #tabelaItens {
-            display: table;
-            width: 680px;
-            min-width: 680px;
-            max-width: none;
-        }
-
-        #tabelaItens th,
-        #tabelaItens td {
-            padding: 10px 8px;
-        }
-
-        #tabelaItens input {
-            min-width: 82px;
-            min-height: 44px;
-            font-size: 16px;
-        }
-
-        .total-geral {
-            font-size: 16px;
-            text-align: right;
-        }
-
-        .total-geral #totalGeral {
-            display: inline-block;
-            margin-top: 4px;
-            font-size: 1.15em;
-        }
-
-        .grid-veiculo {
-            grid-template-columns: minmax(0, 1fr);
-            gap: 15px;
-        }
-
-        .card-veiculo {
-            padding: 16px;
-        }
-
-        .header-veiculo h3 {
-            font-size: 17px;
-        }
-
-        /* Ações em largura total e fáceis de tocar. */
-        form > button[type="submit"],
-        form > .btn-imprimir,
-        form > .btn-excluir {
-            width: 100%;
-            min-height: 46px;
-            margin: 5px 0;
-        }
-
-        .modal-bg {
-            align-items: center;
-            padding: 12px;
-        }
-
-        .modal {
-            width: 100%;
-            max-width: 100%;
-            max-height: 88dvh;
-            padding: 16px;
-            border-radius: 14px;
-        }
-
-        .modal h3 {
-            font-size: 17px;
-        }
-
-        .modal-table-wrapper {
-            height: min(48dvh, 360px);
-            max-height: 48dvh;
-        }
-
-        .modal table {
-            font-size: 13px;
-        }
-
-        .modal th,
-        .modal td {
-            padding: 10px 8px;
-        }
-
-        .modal .btn {
-            min-height: 44px;
-        }
-    }
-
-    @media (max-width: 360px) {
-        .content {
-            width: calc(100% - 18px);
-        }
-
-        .card {
-            padding: 12px;
-        }
-
-        .page-title {
-            font-size: 1.25rem;
-        }
-
-        .modal {
-            padding: 12px;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before,
-        *::after {
-            scroll-behavior: auto !important;
-            animation-duration: .01ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: .01ms !important;
-        }
-    }
-
+/* ── frmLancamento — estilos específicos ─────────────────── */
+.tabela-itens { width:100%; border-collapse:collapse; }
+.tabela-itens th { padding:10px 12px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted); background:var(--surface-2); border-bottom:2px solid var(--border); text-align:left; }
+.tabela-itens td { padding:10px 12px; border-bottom:1px solid var(--border); vertical-align:middle; font-size:13px; }
+.tabela-itens tbody tr:hover { background:var(--surface-2); }
+.tabela-itens input[type="text"], .tabela-itens input[type="number"] { background:transparent; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; width:90px; font-size:13px; color:var(--text); }
+.tabela-itens input:focus { outline:none; border-color:var(--accent); }
+.total-geral-row { background:var(--surface-2); }
+.total-geral-row td { font-weight:700; border-top:2px solid var(--border); }
+.badge-status-pedido { font-size:13px; padding:4px 12px; }
+/* Campo cliente/pagador */
+.ad-lookup > input { cursor:pointer; }
+/* Veículo card — aparece condicionalmente */
+#dadosVeiculo { transition:all .2s; }
+/* ── Visual do cadastro (cards com cabeçalho tingido, laranja) ── */
+.pedido-layout { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:20px; align-items:start; }
+.pedido-side { position:sticky; top:24px; }
+@media (max-width: 1100px) { .pedido-layout { grid-template-columns:1fr; } .pedido-side { position:static; } }
+.pedido-form .card { padding:0; overflow:hidden; border:1px solid var(--border); box-shadow:var(--shadow-sm); border-radius:var(--radius-md); background:var(--surface); }
+.pedido-form .card > .card-header { margin:0; padding:14px 20px; background:var(--header-tint, var(--accent-soft)); border-bottom:1px solid var(--accent-border); display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.pedido-form .card > .card-header .card-title { font-size:14px; font-weight:700; color:var(--text); display:flex; align-items:center; gap:10px; margin:0; }
+.pedido-form .card > .card-header .card-title i { width:30px; height:30px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center; background:var(--accent); color:#fff !important; font-size:13px; box-shadow:0 4px 10px -4px var(--accent); }
+.pedido-form .card > :not(.card-header) { margin:18px 20px; }
+.pedido-form .card > textarea { width:calc(100% - 40px); }
+.pedido-form .card > div[style*="overflow-x"] { margin:0; }
+.pedido-form .card > div[style*="text-align:right"] { margin:0; padding:14px 20px !important; background:var(--surface-2); border-top:1px solid var(--border) !important; }
+.tabela-itens th { background:var(--surface-2); }
+.tabela-itens th:first-child, .tabela-itens td:first-child { padding-left:20px; }
+.itens-vazio { display:none; padding:30px 20px; text-align:center; color:var(--text-muted); font-size:13px; }
+.itens-vazio i { display:block; font-size:28px; color:var(--accent); opacity:.55; margin-bottom:8px; }
+#tabelaItens:not(:has(tbody tr)) + .itens-vazio { display:block; }
+.pedido-form .card > .btn-block { width:calc(100% - 40px); }
+.resumo-card > .card-header { background:var(--brand-grad, var(--accent)) !important; border-bottom:0 !important; }
+.resumo-card > .card-header .card-title { color:#fff !important; }
+.resumo-card > .card-header .card-title i { background:rgba(255,255,255,.22) !important; box-shadow:none !important; }
+.resumo-card #resumoTotal { font-size:30px !important; letter-spacing:-.02em; }
+.pedido-form .form-label { font-weight:600; }
+.btn-remover { width:32px; height:32px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--border); background:var(--surface); color:var(--text-muted); cursor:pointer; transition:var(--transition); }
+.btn-remover:hover { background:var(--danger-soft); color:var(--danger); border-color:var(--danger-border); }
+.tabela-itens .linhaTotal { font-weight:700; color:var(--text); }
 </style>
 
-</head>
+<div class="page-content">
 
-<body>
-
-    <?php include __DIR__ . '/../base/navbarUser.php'; ?>
-
-    <div class="content">
-          <div class="page-title">Lançamento de Venda / Prestação de Serviço</div>
-
-        <?php
-            if ($msgRetorno): ?>
-            <div class="alert <?= $tipoMsg ?>">
-                <?= htmlspecialchars($msgRetorno) ?>
-            </div>
-            <?php endif;
-
-            if ($tipoMsg === 'success') {
-                $_POST = [];
-            }
-        ?>
-
-        <?php if ($Alterando && !empty($dados['NomeUsuario'])): ?>
-            <div style="
-                font-size:12px;
-                color:#999;
-                text-align:right;
-                margin-bottom:15px;
-            ">
-                👤 <?= htmlspecialchars($dados['NomeUsuario']) ?> • 
+    <!-- ── Page header ── -->
+    <div class="page-header">
+        <div class="page-header-left">
+            <?php if ($Alterando): ?>
+            <h1>
+                <i class="fa-solid fa-cart-shopping" style="color:var(--accent);"></i>
+                Pedido #<?= $dados['Codigo'] ?>
+            </h1>
+            <p>
+                <?php if (!empty($dados['NomeUsuario'])): ?>
+                <i class="fa-regular fa-user"></i>
+                <?= htmlspecialchars($dados['NomeUsuario']) ?> &bull;
                 <?= date('d/m/Y H:i', strtotime($dados['DataAltPedido'])) ?>
-            </div>
-        <?php endif; ?>
+                <?php endif; ?>
+            </p>
+            <?php else: ?>
+            <h1><i class="fa-solid fa-plus" style="color:var(--accent);"></i> Novo Pedido</h1>
+            <p>Registre um novo pedido de serviço ou venda</p>
+            <?php endif; ?>
+        </div>
+        <div class="page-header-actions">
+            <a href="Pedidos" class="btn btn-outline">
+                <i class="fa-solid fa-arrow-left"></i> Voltar
+            </a>
+            <?php if ($Alterando): ?>
+            <a href="Pedido/Imprimir?id=<?= $id ?>" target="_blank" class="btn btn-outline">
+                <i class="fa-solid fa-print"></i> Gerar PDF
+            </a>
+            <button type="button" class="btn btn-danger" onclick="confirmarExclusaoPedido()">
+                <i class="fa-solid fa-trash"></i> Excluir
+            </button>
+            <?php endif; ?>
+            <button type="submit" form="formPedido" name="salvar" class="btn btn-accent" onclick="return prepararEnvio()">
+                <i class="fa-solid fa-floppy-disk"></i> Salvar Pedido
+            </button>
+        </div>
+    </div>
 
-        <form method="post">
-            <div class="topo-pagina">
-                <a href=Pedidos class="btn-voltar">
-                    ← Voltar para lista
-                </a>
-            </div>
-            <div class="card">
-                
-                <div class="form-grid">
+    <!-- ── Alertas ── -->
+    <?php if ($msgRetorno): ?>
+    <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'danger' ?> mb-4">
+        <i class="fa-solid fa-<?= $tipoMsg === 'success' ? 'circle-check' : 'circle-xmark' ?>"></i>
+        <?= htmlspecialchars($msgRetorno) ?>
+    </div>
+    <?php endif; ?>
 
-                    <div>
-                        <label>Data</label>
-                        <input type="date" name="data" id="data" value="<?= $Alterando ? date('Y-m-d', strtotime($dados['Data'])) : date('Y-m-d') ?>">
+    <form method="post" id="formPedido" class="pedido-form">
+    <input type="hidden" name="itens" id="itens">
+    <?php if ($Alterando): ?><input type="hidden" name="excluir" id="flagExcluir" value="1" disabled><?php endif; ?>
+
+    <!-- ── Layout 2 colunas: form esq + resumo dir ── -->
+    <div class="pedido-layout">
+
+        <!-- Coluna esquerda: dados + itens -->
+        <div>
+
+            <!-- Card 1: Dados do Pedido -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-clipboard-list text-accent"></i> Dados do Pedido</div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Data</label>
+                        <input type="date" name="data" id="data" class="form-control"
+                               value="<?= $Alterando ? date('Y-m-d', strtotime($dados['Data'])) : date('Y-m-d') ?>">
                     </div>
-
-                    <div id="dataPagamentoContainer">
-                        <label>Data de Pagamento</label>
-                        <input type="date" name="dataPgto" id="dataPgto" 
-                            value="<?= $Alterando && !empty($dados['DataPgto']) 
-                                ? date('Y-m-d', strtotime($dados['DataPgto'])) 
-                                : '' ?>">
+                    <div class="form-group mb-0" id="dataPagamentoContainer">
+                        <label class="form-label">Data Pagamento</label>
+                        <input type="date" name="dataPgto" id="dataPgto" class="form-control"
+                               value="<?= $Alterando && !empty($dados['DataPgto']) ? date('Y-m-d', strtotime($dados['DataPgto'])) : '' ?>">
                     </div>
-
-                    <div>
-                        <label>Status</label>
-                            <select id="statusPedido" name="statusPedido" onchange="atualizarStatus()">
-                                <option value="1" <?= $Alterando && $dados['Status']==1 ? 'selected' : '' ?>>Pago</option>
-                                <option value="0" <?= $Alterando && $dados['Status']==0 ? 'selected' : '' ?>>Não Pago</option>
-                                <option value="2" <?= $Alterando && $dados['Status']==2 ? 'selected' : '' ?>>Orçamento</option>
-                                 <option value="3" <?= $Alterando && $dados['Status']==3 ? 'selected' : '' ?>>Débito</option>
-                                  <option value="4" <?= $Alterando && $dados['Status']==4 ? 'selected' : '' ?>>Débito Pago</option>
-                            </select>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Status</label>
+                        <select id="statusPedido" name="statusPedido" class="form-control" onchange="atualizarStatus()">
+                            <option value="1" <?= $Alterando && $dados['Status']==1 ? 'selected' : '' ?>>Pago</option>
+                            <option value="0" <?= !$Alterando || $dados['Status']==0 ? 'selected' : '' ?>>Em Aberto</option>
+                            <option value="2" <?= $Alterando && $dados['Status']==2 ? 'selected' : '' ?>>Orçamento</option>
+                            <option value="3" <?= $Alterando && $dados['Status']==3 ? 'selected' : '' ?>>Débito</option>
+                        </select>
                     </div>
-
-                    <div>
-                        <label>Condição de Pagamento</label>
-                        <select name="CondPgto" id="CondPgto">
-                            <option value="1" <?= $Alterando && $dados['CondPgto']==1 ? 'selected' : '' ?>>À Vista / Dinheiro</option>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Cond. Pagamento</label>
+                        <select name="CondPgto" id="condPgto" class="form-control">
+                            <option value="1" <?= $Alterando && $dados['CondPgto']==1 ? 'selected' : '' ?>>Dinheiro</option>
                             <option value="2" <?= $Alterando && $dados['CondPgto']==2 ? 'selected' : '' ?>>Pix</option>
-                            <option value="3" <?= $Alterando && $dados['CondPgto']==3 ? 'selected' : '' ?>>Cartão de Crédito</option>
-                            <option value="4" <?= $Alterando && $dados['CondPgto']==4 ? 'selected' : '' ?>>Cartão de Débito</option>
+                            <option value="3" <?= $Alterando && $dados['CondPgto']==3 ? 'selected' : '' ?>>Cartão Crédito</option>
+                            <option value="4" <?= $Alterando && $dados['CondPgto']==4 ? 'selected' : '' ?>>Cartão Débito</option>
                             <option value="5" <?= $Alterando && $dados['CondPgto']==5 ? 'selected' : '' ?>>Cheque</option>
                             <option value="6" <?= $Alterando && $dados['CondPgto']==6 ? 'selected' : '' ?>>30 Dias</option>
                             <option value="7" <?= $Alterando && $dados['CondPgto']==7 ? 'selected' : '' ?>>60 Dias</option>
                         </select>
                     </div>
-
-                    <div>
-                        <label>Andamento Processo</label>
-                        <select id="statusProcesso" name="statusProcesso">
-                            <option value="0" <?= $Alterando && $dados['StatusProcesso']==0 ? 'selected' : '' ?>></option>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Processo</label>
+                        <select id="statusProcesso" name="statusProcesso" class="form-control">
+                            <option value="0" <?= $Alterando && $dados['StatusProcesso']==0 ? 'selected' : '' ?>>—</option>
                             <option value="1" <?= $Alterando && $dados['StatusProcesso']==1 ? 'selected' : '' ?>>Em Andamento</option>
                             <option value="2" <?= $Alterando && $dados['StatusProcesso']==2 ? 'selected' : '' ?>>Concluído</option>
                         </select>
                     </div>
-
                 </div>
-
             </div>
 
-            <!-- CLIENTE -->
-            <div class="card">
-
-                <label>Cliente</label>
-
-                <div style="display:flex; gap:10px;">
-                    <input type="text" id="clienteNome" name="clienteNome"
-                        value="<?= $Alterando ? htmlspecialchars($dados['ForcliNome'] ?? '') : '' ?>"
-                        readonly>
-
-                    <input type="hidden" id="clienteId" name="clienteId"
-                        value="<?= $Alterando ? $dados['ForcliId'] ?? '' : '' ?>">
-                    <button type="button" class="btn" onclick="abrirModal('cliente')">Selecionar</button>
-                    <input type="hidden" id="clienteDoc" name="clienteDoc">
+            <!-- Card 2: Cliente + Pagador -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-user text-accent"></i> Cliente e Responsável</div>
                 </div>
-
-            </div>
-
-            <!-- RESPONSÁVEL -->
-            <div class="card responsavel-box" id="responsavelBox">
-
-                <label>Responsável pela Dívida</label>
-
-                <div style="display:flex; gap:10px;">
-                <input type="text" id="pagadorNome" name="pagadorNome"
-                        value="<?= $Alterando ? htmlspecialchars($dados['PagadorNome'] ?? '') : '' ?>"
-                        readonly>
-
-                    <input type="hidden" id="pagadorId" name="pagadorId"
-                        value="<?= $Alterando ? $dados['PagadorId'] ?? '' : '' ?>">
-                
-
-                    <button type="button" class="btn" onclick="abrirModal('pagador')">Selecionar</button>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Cliente *</label>
+                        <input type="hidden" id="clienteId" name="clienteId"
+                               value="<?= $Alterando ? ($dados['ForcliId'] ?? '') : '' ?>">
+                        <input type="hidden" id="clienteDoc" name="clienteDoc">
+                        <div class="ad-lookup">
+                            <input type="text" id="clienteNome" name="clienteNome"
+                                   value="<?= $Alterando ? htmlspecialchars($dados['ForcliNome'] ?? '') : '' ?>"
+                                   placeholder="Clique para pesquisar..." onclick="abrirModal('cliente')" readonly>
+                            <button type="button" title="Limpar" onclick="limparLookup('cliente')"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModal('cliente')"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-group mb-0 responsavel-box" id="responsavelBox">
+                        <label class="form-label">Responsável pela Dívida</label>
+                        <input type="hidden" id="pagadorId" name="pagadorId"
+                               value="<?= $Alterando ? ($dados['PagadorId'] ?? '') : '' ?>">
+                        <div class="ad-lookup">
+                            <input type="text" id="pagadorNome" name="pagadorNome"
+                                   value="<?= $Alterando ? htmlspecialchars($dados['PagadorNome'] ?? '') : '' ?>"
+                                   placeholder="Mesmo que cliente" onclick="abrirModal('pagador')" readonly>
+                            <button type="button" title="Limpar" onclick="limparLookup('pagador')"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModal('pagador')"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                    </div>
                 </div>
-
-            </div>
-            
-            <!-- OBSERVAÇÃO -->
-            <div class="card">
-            
-                <label>Observação</label>
-            
-                <textarea name="obs" id="obs" rows="3"
-                    placeholder="Digite uma observação para este pedido..."
-                    style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; resize:vertical;"
-                ><?= $Alterando ? htmlspecialchars($dados['Obs'] ?? '') : '' ?></textarea>
-            
             </div>
 
-            <!-- PRODUTOS -->
-            <div class="card">
-
-                <label>Produtos / Serviços</label>
-
-                <button type="button" class="btn" onclick="abrirModal('produto')">
-                    Adicionar Produto
-                </button>
-
-                <div class="tabela-itens-wrapper">
-                    <table id="tabelaItens" name="tabelaItens">
+            <!-- Card 3: Itens / Serviços -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-box text-accent"></i> Produtos / Serviços</div>
+                    <button type="button" class="btn btn-accent btn-sm" onclick="abrirModal('produto')">
+                        <i class="fa-solid fa-plus"></i> Adicionar
+                    </button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table class="tabela-itens" id="tabelaItens" name="tabelaItens">
                         <thead>
                             <tr>
-                                <!-- <th>Código</th> -->
                                 <th>Descrição</th>
-                                <th>Qtd</th>
-                                <th>Valor Custo</th>
-                                <th>Valor Venda</th>
-                                <th>Total</th>
-                                <th></th>
+                                <th style="width:70px;">Qtd</th>
+                                <th style="width:120px;">Custo</th>
+                                <th style="width:120px;">Venda</th>
+                                <th style="width:110px;">Total</th>
+                                <th style="width:40px;"></th>
                             </tr>
                         </thead>
                         <tbody></tbody>
                     </table>
+                    <div class="itens-vazio"><i class="fa-solid fa-box-open"></i>Nenhum item adicionado — clique em <strong>Adicionar</strong> para incluir produtos ou serviços.</div>
                 </div>
-
-                <div class="total-geral">
-                    Total Geral: <span id="totalGeral">R$ 0,00</span>
+                <div style="text-align:right;padding:12px 0 0;border-top:2px solid var(--border);margin-top:4px;">
+                    <span style="font-size:13px;color:var(--text-muted);">Total Geral:</span>
+                    <span id="totalGeral" style="font-size:22px;font-weight:800;color:var(--accent);margin-left:8px;">R$ 0,00</span>
                 </div>
-
             </div>
 
-            <div id="dadosVeiculo" class="card card-veiculo" style="display:none; margin-top:25px;">
-
-                <div class="header-veiculo">
-                    <div>
-                        <h3>Dados do Veículo</h3>
-                        <p>Informações vinculadas ao atendimento</p>
-                    </div>
+            <!-- Card 4: Veículo (aparece quando produto exige) -->
+            <div id="dadosVeiculo" class="card mb-4" style="display:none;">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-car text-accent"></i> Dados do Veículo</div>
                 </div>
-
-                <div class="linha-divisoria"></div>
-
-                <div class="grid-veiculo">
-
-                    <div class="grupo-campo">
-                        <label>Modelo do Veículo</label>
-
-                        <input 
-                            type="text"
-                            id="veiculo_modelo"
-                            name="veiculo_modelo"
-                            placeholder="Informe o modelo do veículo"
-                            value="<?= $Alterando ? htmlspecialchars($dados['ModeloVeiculo'] ?? '') : '' ?>"
-                        >
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
+                    <div class="form-group mb-0" style="grid-column:span 1;">
+                        <label class="form-label">Modelo</label>
+                        <input type="text" id="veiculo_modelo" name="veiculo_modelo" class="form-control"
+                               placeholder="Ex: GOL, CORSA, CIVIC"
+                               value="<?= $Alterando ? htmlspecialchars($dados['ModeloVeiculo'] ?? '') : '' ?>">
                     </div>
-
-                    <div class="grupo-campo">
-                        <label>Cor</label>
-
-                        <select name="veiculo_cor" id="veiculo_cor">
-                            <option value="" <?= $Alterando && $dados['CorVeiculo']=="" ? 'selected' : '' ?>></option>
-                            <option value="Amarelo" <?= $Alterando && $dados['CorVeiculo']=="Amarelo" ? 'selected' : '' ?>>AMARELO</option>
-                            <option value="Azul" <?= $Alterando && $dados['CorVeiculo']=="Azul" ? 'selected' : '' ?>>AZUL</option>
-                            <option value="Bege" <?= $Alterando && $dados['CorVeiculo']=="Bege" ? 'selected' : '' ?>>BEGE</option>
-                            <option value="Branco" <?= $Alterando && $dados['CorVeiculo']=="Branco" ? 'selected' : '' ?>>BRANCO</option>
-                            <option value="Cinza" <?= $Alterando && $dados['CorVeiculo']=="Cinza" ? 'selected' : '' ?>>CINZA</option>
-                            <option value="Prata" <?= $Alterando && $dados['CorVeiculo']=="Prata" ? 'selected' : '' ?>>PRATA</option>
-                            <option value="Preto" <?= $Alterando && $dados['CorVeiculo']=="Preto" ? 'selected' : '' ?>>PRETO</option>
-                            <option value="Verde" <?= $Alterando && $dados['CorVeiculo']=="Verde" ? 'selected' : '' ?>>VERDE</option>
-                            <option value="Vermelho" <?= $Alterando && $dados['CorVeiculo']=="Vermelho" ? 'selected' : '' ?>>VERMELHO</option>
-                            <option value="Laranja" <?= $Alterando && $dados['CorVeiculo']=="Laranja" ? 'selected' : '' ?>>LARANJA</option>
-                            <option value="Roxo" <?= $Alterando && $dados['CorVeiculo']=="Roxo" ? 'selected' : '' ?>>ROXO</option>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Cor</label>
+                        <select name="veiculo_cor" id="veiculo_cor" class="form-control">
+                            <option value="">—</option>
+                            <?php foreach (['Amarelo','Azul','Bege','Branco','Cinza','Prata','Preto','Verde','Vermelho','Laranja','Roxo'] as $cor): ?>
+                            <option value="<?= $cor ?>" <?= $Alterando && $dados['CorVeiculo']==$cor ? 'selected' : '' ?>>
+                                <?= strtoupper($cor) ?>
+                            </option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
-
-                    <div class="grupo-campo">
-                        <label>Placa</label>
-
-                        <input 
-                            type="text"
-                            id="veiculo_placa"
-                            name="veiculo_placa"
-                            placeholder="ABC1D23"
-                            style="text-transform:uppercase"
-                            value="<?= $Alterando ? htmlspecialchars($dados['PlacaVeiculo'] ?? '') : '' ?>"
-                        >
+                    <div class="form-group mb-0">
+                        <label class="form-label">Placa</label>
+                        <input type="text" id="veiculo_placa" name="veiculo_placa" class="form-control"
+                               placeholder="ABC1D23" style="text-transform:uppercase;"
+                               value="<?= $Alterando ? htmlspecialchars($dados['PlacaVeiculo'] ?? '') : '' ?>">
                     </div>
-
                 </div>
-
             </div>
 
-            <?php if ($Alterando): ?>
-                <button 
-                    type="submit"
-                    name="excluir"
-                    class="btn-excluir"
-                    onclick="return confirm('Tem certeza que deseja excluir este Pedido? Essa ação não pode ser desfeita.')"
-                >
-                    Excluir
-                </button>
-            <?php endif; ?>
+            <!-- Card 5: Observação -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-regular fa-comment-dots text-accent"></i> Observação</div>
+                </div>
+                <textarea name="obs" id="obs" rows="3" class="form-control"
+                          placeholder="Observações internas sobre este pedido..."><?= $Alterando ? htmlspecialchars($dados['Obs'] ?? '') : '' ?></textarea>
+            </div>
 
-            <input type="hidden" name="itens" id="itens">
+        </div><!-- /coluna esquerda -->
 
-            <?php if ($Alterando): ?>
-
-            <button class="btn-imprimir"
-                    onclick="window.open('Pedido/Imprimir?id=<?= $id ?>', '_blank')">
-
-                🖨 Gerar PDF
-
-            </button>
-
-            <?php endif; ?>
-
-            <button type="submit" name="salvar" id="salvar"
-                    class="btn"
-                    onclick="return prepararEnvio()">
-                Salvar Pedido
-            </button>
-
-        </form>
-
-    </div>
-
-    <!-- ================= MODAL ================= -->
-
-    <div class="modal-bg" id="modalBg">
-        <div class="modal">
-
-            <h3 id="modalTitulo"></h3>
-
-            <input type="text" id="modalBusca" class="modal-search" placeholder="Digite para buscar...">
-
-                <div class="modal-table-wrapper">
-                    <table>
-                        <thead>
-                            <tr id="modalHead"></tr>
-                        </thead>
-                        <tbody id="modalBody"></tbody>
-                    </table>
+        <!-- Coluna direita: resumo financeiro -->
+        <div class="pedido-side">
+            <div class="card resumo-card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-chart-pie text-accent"></i> Resumo</div>
                 </div>
 
-            <br>
-            <button class="btn" onclick="fecharModal()">Fechar</button>
+                <?php if ($Alterando): ?>
+                <div style="margin-bottom:16px;">
+                    <div class="kpi-label">Status atual</div>
+                    <div style="margin-top:6px;">
+                        <?php
+                        $sBadge = match((int)$dados['Status']) {
+                            1 => ['badge-success','Pago'],
+                            2 => ['badge-primary','Orçamento'],
+                            3 => ['badge-warning','Débito'],
+                            4 => ['badge-muted','Débito Pago'],
+                            default => ['badge-warning','Em Aberto'],
+                        };
+                        ?>
+                        <span class="badge badge-status-pedido <?= $sBadge[0] ?>"><?= $sBadge[1] ?></span>
+                    </div>
+                </div>
+                <hr class="divider">
+                <?php endif; ?>
 
-        </div>
-    </div>
+                <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">Total do pedido</div>
+                <div id="resumoTotal" style="font-size:28px;font-weight:800;color:var(--accent);">R$ 0,00</div>
+
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">Itens adicionados</div>
+                    <div id="resumoItens" style="font-size:20px;font-weight:700;color:var(--text);">0</div>
+                </div>
+
+                <hr class="divider">
+
+                <button type="submit" form="formPedido" name="salvar" class="btn btn-accent btn-block btn-lg"
+                        onclick="return prepararEnvio()" style="margin-bottom:10px;">
+                    <i class="fa-solid fa-floppy-disk"></i> Salvar Pedido
+                </button>
+                <?php if ($Alterando): ?>
+                <a href="Pedido/Imprimir?id=<?= $id ?>" target="_blank" class="btn btn-outline btn-block">
+                    <i class="fa-solid fa-print"></i> Gerar PDF
+                </a>
+                <?php endif; ?>
+            </div>
+        </div><!-- /coluna direita -->
+
+    </div><!-- /grid 2 colunas -->
+    </form>
+
+</div><!-- /page-content -->
+
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 
 <script>
         // const clientes = <?= json_encode($listaForcli) ?>;
@@ -1718,32 +829,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
         return true;
     }
     
+    function fmtBRL(v) {
+        return 'R$ ' + (parseFloat(v) || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
     function abrirModal(tipo) {
-    
         tipoModal = tipo;
-    
-        document.getElementById('modalBg').style.display = 'flex';
-    
-        let input = document.getElementById('modalBusca');
-    
-        input.value = '';
-    
-        carregarModal('');
-    
-        // foca no campo de busca
-        setTimeout(() => {
-            input.focus();
-        }, 50);
-
+        if (tipo === 'produto') {
+            AdSearch.open({
+                title: 'Selecionar Produto / Serviço',
+                subtitle: 'Digite para filtrar pelo nome ou código',
+                icon: 'fa-box',
+                placeholder: 'Buscar produto ou serviço...',
+                avatar: false,
+                source: function (termo) {
+                    return fetch('Pedido?buscar_produtos=1&q=' + encodeURIComponent((termo || '').toLowerCase()))
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) { return Array.isArray(d) ? d : []; });
+                },
+                columns: [
+                    { key: 'Nome', label: 'Produto / Serviço', main: true },
+                    { key: 'SolicitaVeiculo', label: 'Veículo', width: '90px', align: 'center',
+                      render: function (v) { return parseInt(v || 0) ? '<span class="badge badge-accent"><i class="fa-solid fa-car"></i></span>' : ''; } },
+                    { key: 'ValorVenda', label: 'Valor', width: '130px', align: 'right',
+                      render: function (v) { return '<strong>' + fmtBRL(v) + '</strong>'; } }
+                ],
+                subKey: 'Codigo',
+                searchKeys: ['Nome', 'Codigo'],
+                onSelect: function (p) {
+                    selecionarProduto(p.Id, p.Codigo || '', p.Nome || '',
+                        parseFloat(p.ValorCusto ?? 0), parseFloat(p.ValorVenda ?? 0), parseInt(p.SolicitaVeiculo ?? 0));
+                }
+            });
+            return;
+        }
+        AdSearch.open({
+            title: tipo === 'cliente' ? 'Selecionar Cliente' : 'Selecionar Responsável pela Dívida',
+            subtitle: 'Digite para filtrar pelo nome ou documento',
+            icon: tipo === 'cliente' ? 'fa-user' : 'fa-hand-holding-dollar',
+            placeholder: 'Buscar por nome ou CPF/CNPJ...',
+            source: function (termo) {
+                return fetch('Pedido?buscar_clientes=1&q=' + encodeURIComponent((termo || '').toLowerCase()))
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) { return Array.isArray(d) ? d : []; });
+            },
+            columns: [
+                { key: 'Nome', label: 'Nome', main: true },
+                { key: 'Documento', label: 'CPF/CNPJ', width: '170px' }
+            ],
+            searchKeys: ['Nome', 'Documento'],
+            onSelect: function (c) { selecionarCliente(c.Id != null ? c.Id : c.id, c.Nome || ''); }
+        });
     }
 
-    function fecharModal() {
-        document.getElementById('modalBg').style.display = 'none';
-    }
+    function fecharModal() { if (window.AdSearch) AdSearch.close(); }
 
-    document.getElementById('modalBusca').addEventListener('input', function() {
-        carregarModal(this.value.toLowerCase());
-    });
+    function limparLookup(tipo) {
+        if (tipo === 'cliente') {
+            document.getElementById('clienteId').value = '';
+            document.getElementById('clienteNome').value = '';
+        } else {
+            document.getElementById('pagadorId').value = '';
+            document.getElementById('pagadorNome').value = '';
+        }
+    }
 
     function verificarVeiculoObrigatorio() {
 
@@ -1766,149 +915,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
         }
     }
 
-    // function carregarModal(filtro) {
-
-    //     let head = document.getElementById('modalHead');
-    //     let body = document.getElementById('modalBody');
-
-    //     head.innerHTML = '';
-    //     body.innerHTML = '';
-
-    //     if (tipoModal === 'cliente' || tipoModal === 'pagador') {
-
-    //         document.getElementById('modalTitulo').innerText = 'Selecionar Cliente';
-
-    //         head.innerHTML = '<th>Nome</th><th>Documento</th>';
-
-    //         clientes
-    //             .filter(c => c.Nome.toLowerCase().includes(filtro))
-    //             .forEach(c => {
-
-    //                 body.innerHTML += `
-    //         <tr onclick="selecionarCliente(${c.Id}, '${c.Nome.replace(/'/g,"\\'")}')">
-    //             <td>${c.Nome}</td>
-    //             <td>${c.Documento ?? ''}</td>
-    //         </tr>`;
-    //             });
-
-    //     }
-
-    //     if (tipoModal === 'produto') {
-
-    //         document.getElementById('modalTitulo').innerText = 'Selecionar Produto';
-
-    //         // head.innerHTML = '<th>Código</th><th>Nome</th><th>Valor</th>';
-    //         head.innerHTML = '<th>Nome</th><th>Valor</th>';
-    //         //   <td>${p.Codigo}</td>
-    //         produtos
-    //             .filter(p => p.Nome.toLowerCase().includes(filtro))
-    //             .forEach(p => {
-
-    //                 body.innerHTML += `
-    //                 <tr onclick="selecionarProduto(
-    //                     ${p.Id},
-    //                     '${p.Codigo}',
-    //                     '${p.Nome.replace(/'/g,"\\'")}',
-    //                      ${p.ValorCusto ?? 0},
-    //                     ${p.ValorVenda ?? 0},
-    //                     ${p.SolicitaVeiculo ?? 0}
-    //                 )">
-                      
-    //                     <td>${p.Nome}</td>
-    //                     <td>R$ ${parseFloat(p.ValorVenda ?? 0).toFixed(2)}</td>
-    //                 </tr>`;
-    //             });
-    //     }
-    // }
-
-    function carregarModal(filtro = '') {
-        let head = document.getElementById('modalHead');
-        let body = document.getElementById('modalBody');
-
-        head.innerHTML = '';
-        body.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#777; padding: 20px;">A carregar...</td></tr>';
-
-        filtro = filtro.toLowerCase();
-
-        if (tipoModal === 'cliente' || tipoModal === 'pagador') {
-            document.getElementById('modalTitulo').innerText = 'Selecionar Cliente';
-            head.innerHTML = '<th>Nome</th><th>Documento</th>';
-
-            fetch(`Pedido?buscar_clientes=1&q=${encodeURIComponent(filtro)}`)
-                .then(response => response.json())
-                .then(clientes => {
-                    let html = '';
-                    
-                    if (!clientes || clientes.length === 0) {
-                        body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:#777; padding: 20px;">Nenhum registo encontrado</td></tr>`;
-                        return;
-                    }
-
-                    clientes.forEach(c => {
-                        let nome = c.Nome || '';
-                        let doc = c.Documento || '';
-                        let nomeSeguro = nome.replace(/'/g, "\\'");
-                        
-                        html += `
-                            <tr onclick="selecionarCliente(${c.Id}, '${nomeSeguro}')">
-                                <td>${nome}</td>
-                                <td>${doc}</td>
-                            </tr>`;
-                    });
-
-                    body.innerHTML = html;
-                })
-                .catch(error => {
-                    console.error('Erro ao buscar clientes:', error);
-                    body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:red; padding: 20px;">Erro ao carregar dados</td></tr>`;
-                });
-        }
-
-        if (tipoModal === 'produto') {
-            document.getElementById('modalTitulo').innerText = 'Selecionar Produto';
-            head.innerHTML = '<th>Nome</th><th>Valor</th>';
-
-            fetch(`Pedido?buscar_produtos=1&q=${encodeURIComponent(filtro)}`)
-                .then(response => response.json())
-                .then(produtos => {
-                    let html = '';
-                    
-                    if (!produtos || produtos.length === 0) {
-                        body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:#777; padding: 20px;">Nenhum produto encontrado</td></tr>`;
-                        return;
-                    }
-
-                    produtos.forEach(p => {
-                        let nome = p.Nome || '';
-                        let codigo = p.Codigo || '';
-                        let valorVenda = parseFloat(p.ValorVenda ?? 0);
-                        let valorCusto = parseFloat(p.ValorCusto ?? 0);
-                        let solicitaVeiculo = parseInt(p.SolicitaVeiculo ?? 0);
-                        let nomeSeguro = nome.replace(/'/g, "\\'");
-
-                        html += `
-                            <tr onclick="selecionarProduto(
-                                ${p.Id},
-                                '${codigo}',
-                                '${nomeSeguro}',
-                                ${valorCusto},
-                                ${valorVenda},
-                                ${solicitaVeiculo}
-                            )">
-                                <td>${nome}</td>
-                                <td>R$ ${valorVenda.toFixed(2)}</td>
-                            </tr>`;
-                    });
-
-                    body.innerHTML = html;
-                })
-                .catch(error => {
-                    console.error('Erro ao buscar produtos:', error);
-                    body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:red; padding: 20px;">Erro ao carregar dados</td></tr>`;
-                });
-        }
-    }
-    
     function selecionarCliente(id, nome) {
         if (tipoModal === 'cliente') {
             document.getElementById('clienteId').value = id;
@@ -1972,7 +978,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
 
             <td>
                 <button class="btn-remover" type="button"
-                    onclick="removerLinha(this)">×</button>
+                    onclick="removerLinha(this)" title="Remover item"><i class="fa-solid fa-trash-can"></i></button>
             </td>
 
         </tr>`;
@@ -2075,6 +1081,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
             });
+
+        // Atualiza o card de resumo lateral
+        var rt = document.getElementById('resumoTotal');
+        if (rt) rt.innerText = 'R$ ' + totalGeral.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        var ri = document.getElementById('resumoItens');
+        if (ri) ri.innerText = document.querySelectorAll('#tabelaItens tbody tr').length;
     }
 
 
@@ -2196,7 +1208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
                 <td>
                     <button class="btn-remover"
                         type="button"
-                        onclick="removerLinha(this)">×</button>
+                        onclick="removerLinha(this)" title="Remover item"><i class="fa-solid fa-trash-can"></i></button>
                 </td>
             </tr>`;
 
@@ -2323,20 +1335,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
 
     window.addEventListener('DOMContentLoaded', atualizarStatus);
 
-    document.getElementById("modalBg").addEventListener("click", function(e){
-    
-        if(e.target === this){
-            fecharModal();
-        }
-    
-    });
-
-    //FECHANDO QUALQUER MODAL
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            fecharModal();
-        }
-    });
+    function confirmarExclusaoPedido() {
+        AdConfirm.open({
+            title: 'Excluir pedido?',
+            message: 'Esta ação não pode ser desfeita.',
+            details: [['Pedido', '#<?= $Alterando ? (int)$dados['Codigo'] : '' ?>'], ['Cliente', document.getElementById('clienteNome').value || '—'], ['Total', document.getElementById('totalGeral').innerText]],
+            confirmText: 'Excluir',
+            variant: 'danger',
+            onConfirm: function () {
+                var f = document.getElementById('flagExcluir');
+                if (f) f.disabled = false;
+                document.getElementById('formPedido').submit();
+            }
+        });
+    }
 
 </script>
 

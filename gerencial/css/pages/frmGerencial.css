@@ -1,0 +1,52 @@
+/* Painel Gerencial (admin) — usa somente tokens do design-system (laranja, dark mode) */
+.ger-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.ger-kpis .kpi-value { font-size: 26px; font-weight: 800; color: var(--text); line-height: 1.1; }
+.ger-kpis .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+@media (max-width: 1100px) { .ger-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px)  { .ger-kpis { grid-template-columns: 1fr; } }
+
+.ger-filter-btn { display: flex; align-items: flex-end; }
+
+.ger-table td { vertical-align: middle; }
+.ger-emp { display: flex; align-items: center; gap: 12px; min-width: 260px; }
+.ger-avatar {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    background: var(--brand-grad); color: #fff; font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-sm);
+}
+.ger-emp-info strong { color: var(--text); font-weight: 650; }
+.ger-id { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-left: 4px; }
+.ger-emp-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: 12px; color: var(--text-muted); }
+.ger-emp-meta i { color: var(--accent); opacity: .8; margin-right: 3px; font-size: 11px; }
+.ger-nowrap { white-space: nowrap; }
+.ger-nowrap .badge { margin-left: 6px; }
+
+.ger-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: nowrap; }
+.ger-inline { display: inline; margin: 0; }
+.ger-operando {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    color: var(--success); padding: 0 10px; height: 32px; white-space: nowrap;
+}
+.ger-operando i { font-size: 7px; }
+
+@keyframes gerFlash { 0%, 60% { background: var(--accent-soft); } 100% { background: transparent; } }
+.ger-flash td { animation: gerFlash 2s ease; }
+
+.ger-key { display: flex; gap: 8px; }
+.ger-key .form-control { font-family: var(--font-mono, monospace); }
+
+.ger-metricas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ger-metrica {
+    display: flex; align-items: center; gap: 12px; padding: 14px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.ger-metrica-ic {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border);
+    display: flex; align-items: center; justify-content: center;
+}
+.ger-metrica span { display: block; font-size: 12px; color: var(--text-muted); }
+.ger-metrica strong { display: block; font-size: 20px; font-weight: 800; color: var(--text); }
+@media (max-width: 560px) { .ger-metricas { grid-template-columns: 1fr; } }
+.ger-table th:first-child, .ger-table td:first-child { text-align: left; }
+.ger-table th:last-child { text-align: right; }

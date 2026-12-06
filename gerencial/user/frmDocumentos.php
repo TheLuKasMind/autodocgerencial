@@ -119,373 +119,184 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gerarDocumento'])) {
     }
 }
 ?>
-
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Geração de Documentos - Autodoc</title>
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-
-    <style>
-
-        .document-selector {
-            position: relative;
-        }
-
-        .document-selector select {
-            background: linear-gradient(135deg, #fff7ed, #ffffff);
-            border: 1px solid #fdba74;
-            font-weight: 600;
-            color: #9a3412;
-        }
-
-        .dynamic-fields {
-            margin-top: 25px;
-            padding-top: 20px;
-            border-top: 1px solid #e2e8f0;
-        }
-
-        .section-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: #334155;
-            margin-bottom: 15px;
-        }
-
-        .fade-in {
-            animation: fadeIn .25s ease;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .info-box-doc {
-            background: #fff7ed;
-            border: 1px solid #fdba74;
-            color: #9a3412;
-            padding: 14px;
-            border-radius: 10px;
-            margin-top: 15px;
-            font-size: 14px;
-        }
-
-
-        
-        /* ===== MODAL PADRÃO DO SISTEMA ===== */
-        
-        .modal-bg {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.45);
-            backdrop-filter: blur(3px);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            animation: fadeIn 0.15s ease;
-        }
-        
-        .modal {
-            background: #ffffff;
-            width: 650px;
-            max-width: 95%;
-            border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 12px 35px rgba(0,0,0,0.18);
-            max-height: 80vh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            animation: modalUp 0.18s ease;
-        }
-        
-        .modal h3 {
-            margin: 0 0 12px 0;
-            font-size: 18px;
-            color: #333;
-        }
-        
-        .modal-search {
-            width: 100%;
-            padding: 10px 12px;
-            border-radius: 8px;
-            border: 1px solid #dcdcdc;
-            font-size: 14px;
-            outline: none;
-            transition: border 0.2s, box-shadow 0.2s;
-        }
-        
-        .modal-search:focus {
-            border-color: #ea580c;
-            box-shadow: 0 0 0 2px rgba(234,88,12,0.15);
-        }
-        
-        .modal table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 12px;
-            font-size: 14px;
-        }
-        
-        .modal thead {
-            background: #fff7ed;
-        }
-        
-        .modal th {
-            text-align: left;
-            padding: 10px;
-            font-weight: 600;
-            color: #9a3412;
-        }
-        
-        .modal td {
-            padding: 9px 10px;
-            border-bottom: 1px solid #eee;
-            cursor: pointer;
-        }
-        
-        .modal tbody {
-            overflow-y: auto;
-        }
-        
-        .modal tbody tr {
-            transition: background 0.15s;
-        }
-        
-        .modal tbody tr:hover {
-            background: #fff7ed;
-        }
-        
-        
-        .modal button {
-            margin-top: 15px;
-            align-self: flex-end;
-        }
-        
-        
-        @keyframes modalUp {
-            from {
-                transform: translateY(15px);
-                opacity: 0;
-            }
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-    
-    
-    
-        .modal-table-wrapper{
-            max-height: 380px;
-            overflow-y: auto;
-            margin-top: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-        
-        .modal-table-wrapper thead th{
-            position: sticky;
-            top: 0;
-            background: #fff7ed;
-            z-index: 2;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar{
-            width: 8px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-track{
-            background: #f1f1f1;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb{
-            background: #d6d6d6;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb:hover{
-            background: #bdbdbd;
-        }
-    </style>
-</head>
+<?php $pageTitle = 'Geração de Documentos'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmDocumentos.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmDocumentos.css') ?: time() ?>">
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
+<div class="page-content docs-page">
 
-<?php include __DIR__ . '/../base/navbarUser.php'; ?>
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1>Geração de Documentos</h1>
+            <p>Gere procurações e outros documentos em PDF com os dados do cliente e do seu cadastro.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="/gerencial/Home" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i> Voltar</a>
+        </div>
+    </div>
 
-<div class="content">
+    <?php if ($msgRetorno): ?>
+        <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'danger' ?>">
+            <i class="fa-solid fa-circle-info"></i> <span><?= htmlspecialchars($msgRetorno, ENT_QUOTES, 'UTF-8') ?></span>
+        </div>
+    <?php endif; ?>
+
     <form method="POST" target="_blank" id="formDocumentos">
+        <input type="hidden" name="tipoDocumento" id="tipoDocumento" value="">
 
-        <div class="page-title">Geração de Documentos</div>
-        <div class="page-subtitle">
-            Gere documentos personalizados de forma rápida e profissional.
-        </div>
-
-        <?php if ($msgRetorno): ?>
-            <div class="alert <?= $tipoMsg ?>">
-                <?= htmlspecialchars($msgRetorno) ?>
-            </div>
-        <?php endif; ?>
-
-        <div class="card">
-            <div class="form-grid">
-
-                <div class="document-selector">
-                    <label>Tipo de Documento</label>
-                    <select name="tipoDocumento" id="tipoDocumento" onchange="atualizarCamposDocumento()">
-                        <option value="">Selecione...</option>
-                        <option value="procuracao">Procuração</option>
-                    </select>
+        <div class="docs-layout">
+            <!-- 1. MODELO -->
+            <div class="section-card">
+                <div class="section-card-header">
+                    <div class="sc-icon">1</div>
+                    <div><h3>Modelo do documento</h3><p>Escolha o tipo de documento a gerar</p></div>
                 </div>
-
+                <div class="section-card-body">
+                    <div class="docs-models">
+                        <button type="button" class="docs-model" data-tipo="procuracao" onclick="selecionarModelo('procuracao')">
+                            <span class="docs-model-icon"><i class="fa-solid fa-file-signature"></i></span>
+                            <span class="docs-model-text">
+                                <strong>Procuração</strong>
+                                <small>Outorga de poderes do cliente para você (outorgado) junto aos órgãos de trânsito.</small>
+                            </span>
+                            <i class="fa-solid fa-circle-check docs-model-check"></i>
+                        </button>
+                        <div class="docs-model is-disabled" aria-disabled="true">
+                            <span class="docs-model-icon"><i class="fa-solid fa-file-contract"></i></span>
+                            <span class="docs-model-text">
+                                <strong>Contrato de honorários</strong>
+                                <small>Em breve</small>
+                            </span>
+                        </div>
+                        <div class="docs-model is-disabled" aria-disabled="true">
+                            <span class="docs-model-icon"><i class="fa-solid fa-file-lines"></i></span>
+                            <span class="docs-model-text">
+                                <strong>Declaração</strong>
+                                <small>Em breve</small>
+                            </span>
+                        </div>
+                    </div>
                 </div>
+            </div>
 
-            <div id="camposDinamicos" class="dynamic-fields"></div>
-        </div>
-
-        <div class="card">
-            <div class="actions">
-                <a href="dashboard.php" class="btn btn-secondary">Voltar</a>
-                <button type="submit" name="gerarDocumento" class="btn">
-                    Gerar Documento PDF
-                </button>
+            <!-- 2. DADOS -->
+            <div class="section-card">
+                <div class="section-card-header">
+                    <div class="sc-icon">2</div>
+                    <div><h3>Dados do documento</h3><p id="docsDadosSub">Selecione um modelo para continuar</p></div>
+                </div>
+                <div class="section-card-body">
+                    <div id="camposDinamicos">
+                        <div class="docs-placeholder">
+                            <i class="fa-regular fa-hand-pointer"></i>
+                            <span>Escolha um modelo ao lado para preencher os dados.</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="section-card-footer">
+                    <span class="docs-footer-hint"><i class="fa-solid fa-circle-info"></i> O PDF abre em uma nova aba.</span>
+                    <button type="submit" name="gerarDocumento" id="btnGerar" class="btn btn-accent" disabled>
+                        <i class="fa-solid fa-file-pdf"></i> Gerar documento PDF
+                    </button>
+                </div>
             </div>
         </div>
-
     </form>
 </div>
 
 <script>
-    let tipoModal = '';
-    let clientes = <?= json_encode($clientes ?? []) ?>;
+    const clientes = <?= json_encode($clientes ?? [], JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+    const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function selecionarModelo(tipo) {
+        document.getElementById('tipoDocumento').value = tipo;
+        document.querySelectorAll('.docs-model[data-tipo]').forEach(b => b.classList.toggle('is-active', b.dataset.tipo === tipo));
+        atualizarCamposDocumento();
+    }
 
     function atualizarCamposDocumento() {
         const tipo = document.getElementById('tipoDocumento').value;
         const container = document.getElementById('camposDinamicos');
-
-        container.innerHTML = '';
+        const sub = document.getElementById('docsDadosSub');
 
         if (tipo === 'procuracao') {
+            sub.textContent = 'Procuração — informe o cliente outorgante';
             container.innerHTML = `
                 <div class="fade-in">
-                    <div class="section-title">Dados do Cliente / Outorgante</div>
-
-                    <div class="form-grid">
-                        <div>
-                            <label>Cliente / Outorgante</label>
-                            <input type="hidden" name="cliente_id" id="cliente_id">
-                            <input type="text"
-                                   id="cliente_nome"
-                                   placeholder="Clique para buscar cliente..."
-                                   onclick="abrirModal('cliente')"
-                                   readonly>
+                    <div class="form-group">
+                        <label class="form-label">Cliente / Outorgante <span class="text-danger">*</span></label>
+                        <input type="hidden" name="cliente_id" id="cliente_id">
+                        <div class="ad-lookup">
+                            <input type="text" id="cliente_nome" readonly placeholder="Clique para pesquisar..." onclick="abrirModal('cliente')">
+                            <button type="button" title="Limpar" onclick="limparCliente()"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar cliente" onclick="abrirModal('cliente')"><i class="fa-solid fa-magnifying-glass"></i></button>
                         </div>
                     </div>
-
-                    
-                </div>
-            `;
+                    <div class="docs-info">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <div>Os dados do <strong>outorgante</strong> (endereço, estado civil, profissão) vêm do cadastro do cliente, e os do <strong>outorgado</strong> vêm de <a href="/gerencial/MeuCadastro">Meu Cadastro</a>. Mantenha-os atualizados para um documento completo.</div>
+                    </div>
+                </div>`;
+        } else {
+            sub.textContent = 'Selecione um modelo para continuar';
+            container.innerHTML = '';
         }
+        atualizarBotao();
+    }
+
+    function atualizarBotao() {
+        const tipo = document.getElementById('tipoDocumento').value;
+        const cli = document.getElementById('cliente_id');
+        document.getElementById('btnGerar').disabled = !(tipo && (!cli || cli.value));
     }
 
     function abrirModal(tipo) {
-        tipoModal = tipo;
-        document.getElementById('modalBg').style.display = 'flex';
-        document.getElementById('modalBusca').value = '';
-        carregarModal('');
-        setTimeout(() => {
-            document.getElementById('modalBusca').focus();
-        }, 50);
-    }
-
-    function fecharModal() {
-        document.getElementById('modalBg').style.display = 'none';
-    }
-
-    function carregarModal(filtro = '') {
-        let head = document.getElementById('modalHead');
-        let body = document.getElementById('modalBody');
-
-        head.innerHTML = '';
-        body.innerHTML = '';
-
-        filtro = filtro.toLowerCase();
-        let html = '';
-
-        if (tipoModal === 'cliente') {
-            document.getElementById('modalTitulo').innerText = 'Selecionar Cliente';
-            head.innerHTML = '<th>Nome</th><th>Documento</th>';
-
-            (clientes || [])
-                .filter(c => (c.Nome || '').toLowerCase().includes(filtro))
-                .forEach(c => {
-                    let nomeSeguro = (c.Nome || '').replace(/'/g, "\'");
-                    html += `
-                        <tr onclick="selecionarCliente(${c.id}, '${nomeSeguro}')">
-                            <td>${c.Nome}</td>
-                            <td>${c.Documento || ''}</td>
-                        </tr>`;
-                });
-        }
-
-        body.innerHTML = html;
+        if (tipo !== 'cliente') return;
+        AdSearch.open({
+            title: 'Selecionar cliente',
+            subtitle: 'Cliente outorgante do documento',
+            icon: 'fa-user',
+            placeholder: 'Buscar por nome ou CPF/CNPJ...',
+            items: clientes || [],
+            columns: [
+                { key: 'Nome', label: 'Cliente', main: true },
+            ],
+            subKey: 'Documento',
+            searchKeys: ['Nome', 'Documento'],
+            onSelect: c => selecionarCliente(c.id, c.Nome),
+            allowClear: true,
+            onClear: limparCliente,
+            createLabel: 'Novo cliente',
+            onCreate: () => window.open('/gerencial/Cliente', '_blank')
+        });
     }
 
     function selecionarCliente(id, nome) {
         document.getElementById('cliente_id').value = id;
-        document.getElementById('cliente_nome').value = nome;
-        fecharModal();
+        document.getElementById('cliente_nome').value = nome || '';
+        atualizarBotao();
     }
+    function limparCliente() {
+        const id = document.getElementById('cliente_id');
+        if (!id) return;
+        id.value = '';
+        document.getElementById('cliente_nome').value = '';
+        atualizarBotao();
+    }
+    function fecharModal() { AdSearch.close && AdSearch.close(); }
 
-    document.addEventListener('DOMContentLoaded', function() {
-        document.getElementById('modalBusca').addEventListener('input', function() {
-            carregarModal(this.value);
-        });
-
-        document.getElementById('modalBg').addEventListener('click', function(e) {
-            if (e.target === this) fecharModal();
-        });
-
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') fecharModal();
-        });
-    });
-
-    document.getElementById('formDocumentos').addEventListener('submit', function() {
+    document.getElementById('formDocumentos').addEventListener('submit', function(e) {
+        const tipo = document.getElementById('tipoDocumento').value;
+        const cli = document.getElementById('cliente_id');
+        if (!tipo) { e.preventDefault(); alert('Selecione o modelo do documento.'); return; }
+        if (cli && !cli.value) { e.preventDefault(); abrirModal('cliente'); return; }
         this.target = '_blank';
     });
 
+    // pré-seleciona o único modelo disponível
+    selecionarModelo('procuracao');
 </script>
 
-<!-- MODAL PADRÃO -->
-<div class="modal-bg" id="modalBg">
-    <div class="modal">
-        <h3 id="modalTitulo"></h3>
-        <input type="text" id="modalBusca" class="modal-search" placeholder="Digite para buscar...">
-
-        <div class="modal-table-wrapper">
-            <table>
-                <thead>
-                    <tr id="modalHead"></tr>
-                </thead>
-                <tbody id="modalBody"></tbody>
-            </table>
-        </div>
-
-        <button class="btn" onclick="fecharModal()">Fechar</button>
-    </div>
-</div>
-
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 </body>
 </html>

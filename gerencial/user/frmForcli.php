@@ -59,13 +59,16 @@ if (isset($_GET['consultarCnpjAjax'])) {
 
 $id = $_GET['id'] ?? null;
 
-// ABRINDO ARQUIVO 
+// ABRINDO ARQUIVO
+// ?abrirArquivo=1&id=N          -> JSON (compatibilidade)
+// ?abrirArquivo=1&id=N&raw=1    -> entrega o arquivo binário (inline) para abrir direto em nova aba
 if (isset($_GET['abrirArquivo'])) {
 
-    header('Content-Type: application/json; charset=utf-8');
+    // descarta qualquer saída anterior (warnings/BOM) para não quebrar os headers
+    while (ob_get_level() > 0) { ob_end_clean(); }
 
-    $idArquivo = $_GET['id'] ?? 0;
-    $idEmpresa = $_SESSION['idEmpresa'] ?? 0;
+    $idArquivo = (int)($_GET['idArquivo'] ?? $_GET['id'] ?? 0);
+    $idEmpresa = (int)($_SESSION['idEmpresa'] ?? 0);
 
     $arquivo = ExSqlNET("
         SELECT id, NomeArquivo, ArquivoBase64
@@ -73,11 +76,37 @@ if (isset($_GET['abrirArquivo'])) {
         WHERE id = ? AND idEmpresa = ?
     ", null, [$idArquivo, $idEmpresa]);
 
-    echo json_encode([
-        "debug_id" => $idArquivo,
-        "debug_empresa" => $idEmpresa,
-        "rows" => $arquivo
-    ]);
+    if (!empty($_GET['raw'])) {
+        $row = $arquivo[0] ?? null;
+        if (!$row || empty($row['ArquivoBase64'])) {
+            http_response_code(404);
+            header('Content-Type: text/html; charset=utf-8');
+            echo '<p style="font-family:sans-serif;padding:24px">Arquivo não encontrado.</p>';
+            exit;
+        }
+        $conteudo = $row['ArquivoBase64'];
+        $mime = 'application/octet-stream';
+        if (preg_match('/^data:([^;,]+)?(;base64)?,/i', $conteudo, $m)) {
+            if (!empty($m[1])) $mime = $m[1];
+            $conteudo = substr($conteudo, strlen($m[0]));
+        } elseif (preg_match('/\.pdf$/i', $row['NomeArquivo'] ?? '')) {
+            $mime = 'application/pdf';
+        }
+        $bin = base64_decode($conteudo);
+        if ($bin === false) { http_response_code(500); echo 'Arquivo corrompido.'; exit; }
+        $nome = $row['NomeArquivo'] ?: ('arquivo_' . $idArquivo);
+        $nomeAscii = preg_replace('/[^A-Za-z0-9._-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nome) ?: 'arquivo');
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . strlen($bin));
+        header("Content-Disposition: inline; filename=\"{$nomeAscii}\"; filename*=UTF-8''" . rawurlencode($nome));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=0');
+        echo $bin;
+        exit;
+    }
+
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(["rows" => $arquivo], JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
@@ -159,6 +188,40 @@ if ($id) {
 
 $msgRetorno =  '';
 $tipoMsg = '';
+
+// POST maior que post_max_size: o PHP descarta $_POST inteiro (documentos grandes em base64)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    $_SESSION['mensagem_erro'] = 'Os arquivos enviados excedem o limite do servidor (' . ini_get('post_max_size') . '). Envie arquivos menores ou um de cada vez.';
+    header('Location: ' . ($id ? 'Cliente?id=' . (int)$id : 'Clientes'));
+    exit;
+}
+
+// Grava os documentos novos enviados em documentos_json; retorna lista de erros
+function salvarDocumentosForcli($idForcli) {
+    $erros = [];
+    $documentos = json_decode($_POST['documentos_json'] ?? '[]', true);
+    if (!is_array($documentos) || !$idForcli) return $erros;
+    foreach ($documentos as $d) {
+        if (!is_array($d) || empty($d['novo'])) continue; // ignora arquivos já gravados
+        $tipo = $d['tipo'] ?? null;
+        $nome = $d['nome'] ?? '';
+        $base64 = $d['base64'] ?? null;
+        if (!$tipo || !$nome || !$base64) { $erros[] = ($nome ?: 'Arquivo') . ': dados incompletos (tipo/arquivo)'; continue; }
+        $ret = Arquivo([
+            'idEmpresa'     => $_SESSION['idEmpresa'],
+            'idForcli'      => $idForcli,
+            'Tipo'          => $tipo,
+            'Descricao'     => $d['descricao'] ?? '',
+            'NomeArquivo'   => $nome,
+            'ArquivoBase64' => $base64
+        ], "CADASTRAR");
+        if ($ret !== "") {
+            error_log('frmForcli upload: ' . (is_object($ret) ? $ret->getMessage() : $ret));
+            $erros[] = $nome . ': falha ao gravar';
+        }
+    }
+    return $erros;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_POST['excluir'])) {
     
@@ -257,39 +320,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
 
         if ($retorno === "") {
 
-            $documentos = json_decode($_POST['documentos_json'] ?? '[]', true);
-            
             // PEGANDO O ID DO FORCLI CADASTRADO AQUI NA HORA
             $result = ExSqlNET("SELECT id FROM forcli WHERE idEmpresa = ? AND Codigo = ? LIMIT 1
             ", null, [$_SESSION['idEmpresa'], $dados['Codigo']]);
             $dados['idForcli'] = $result[0]['id'] ?? null;
 
-            foreach ($documentos as $d) {
-
-                if (!is_array($d) || empty($d['novo'])) {
-                    continue; // ignora arquivos antigos
-                }
-
-                $tipo = $d['tipo'] ?? null;
-                $descricao = $d['descricao'] ?? '';
-                $nome = $d['nome'] ?? '';
-                $base64 = $d['base64'] ?? null;
-
-                if (!$tipo || !$nome || !$base64) {
-                    continue;
-                }
-
-                $dadosArquivo = [
-                    'idEmpresa' => $_SESSION['idEmpresa'],
-                    'idForcli' => $dados['idForcli'],
-                    // 'idForcli' => $dados['id'],
-                    'Tipo' => $tipo,
-                    'Descricao' => $descricao,
-                    'NomeArquivo' => $nome,
-                    'ArquivoBase64' => $base64
-                ];
-
-                Arquivo($dadosArquivo, "CADASTRAR");
+            $errosDocs = salvarDocumentosForcli($dados['idForcli']);
+            if ($errosDocs) {
+                $_SESSION['mensagem_erro'] = 'Cliente cadastrado, mas houve erro nos documentos: ' . implode('; ', $errosDocs);
             }
 
             $msgRetorno = "Cliente / Fornecedor cadastrado com sucesso!";
@@ -307,33 +345,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
     }else if ($Alterando === true && isset($_POST['salvar'])){
 
         $retorno = Forcli($dados, "ATUALIZAR");
-        $documentos = json_decode($_POST['documentos_json'] ?? '[]', true);
-
-        foreach ($documentos as $d) {
-
-            if (!is_array($d) || empty($d['novo'])) {
-                continue; // ignora arquivos antigos
-            }
-
-            $tipo = $d['tipo'] ?? null;
-            $descricao = $d['descricao'] ?? '';
-            $nome = $d['nome'] ?? '';
-            $base64 = $d['base64'] ?? null;
-
-            if (!$tipo || !$nome || !$base64) {
-                continue;
-            }
-
-            $dadosArquivo = [
-                'idEmpresa' => $_SESSION['idEmpresa'],
-                'idForcli' => $dados['id'],
-                'Tipo' => $tipo,
-                'Descricao' => $descricao,
-                'NomeArquivo' => $nome,
-                'ArquivoBase64' => $base64
-            ];
-
-            Arquivo($dadosArquivo, "CADASTRAR");
+        $errosDocs = salvarDocumentosForcli($dados['id']);
+        if ($errosDocs) {
+            $_SESSION['mensagem_erro'] = 'Houve erro ao gravar documentos: ' . implode('; ', $errosDocs);
         }
 
         if ($retorno === "") {
@@ -351,14 +365,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
         }
 
     }else if(isset($_POST['excluir'])){
-        $dadosArquivo = [
-            'idEmpresa' => $_SESSION['idEmpresa'],
-            'idForcli' => $dados['id'],
-            'Tipo' => $d['tipo'],
-            'Descricao' => $d['descricao'],
-            'NomeArquivo' => $d['nome'],
-            'ArquivoBase64' => $d['base64']
-        ];
+        // exclui todos os arquivos do cliente ($d não existe aqui — antes gerava warning e quebrava o redirect)
+        $dadosArquivo = ['idEmpresa' => $_SESSION['idEmpresa'], 'idForcli' => $dados['id']];
         Arquivo($dadosArquivo, "EXCLUIR");
         $retorno = Forcli($dados, "EXCLUIR");
         if ($retorno === "") {
@@ -386,1506 +394,586 @@ if (!empty($dados['Grupo'])) {
         $nomeGrupo = $grupoSelecionado[0]['Nome'];
     }
 }
+// mensagens vindas de redirect (ex.: limite de upload)
+if (!empty($_SESSION['mensagem_erro']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $msgRetorno = $_SESSION['mensagem_erro'];
+    $tipoMsg = 'error';
+    unset($_SESSION['mensagem_erro']);
+}
+$postMaxBytes = (function ($v) { $v = trim((string)$v); $n = (float)$v; $u = strtolower(substr($v, -1));
+    if ($u === 'g') $n *= 1024 * 1024 * 1024; elseif ($u === 'm') $n *= 1024 * 1024; elseif ($u === 'k') $n *= 1024; return (int)$n; })(ini_get('post_max_size'));
+$hojeISO = date('Y-m-d');
+$linkExtrato = $Alterando ? "Cliente/Extrato?cliente={$id}&dataInicial={$hojeISO}&dataFinal={$hojeISO}" : '';
 ?>
-
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Cadastro de Cliente - Autodoc</title>
+    <title>Cliente / Fornecedor - Autodoc</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <!-- CSS BASE DO SISTEMA -->
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
-
-    <style>
-        /* ===== MODAL PADRÃO DO SISTEMA ===== */
-        
-        .btn-icon {
-            border: none;
-            background: transparent;
-            cursor: pointer;
-            font-size: 16px;
-            padding: 4px 6px;
-            transition: 0.2s;
-        }
-
-        .btn-icon:hover {
-            transform: scale(1.2);
-        }
-
-        .btn-danger {
-            color: #dc2626;
-        }
-
-        .obrigatorio {
-            color: red;
-            font-weight: bold;
-            margin-left: 3px; 
-            content: " *";
-            color: red;
-            font-weight: bold;
-        }
-
-        .modal-bg {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.45);
-            backdrop-filter: blur(3px);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            animation: fadeIn 0.15s ease;
-        }
-        
-        .modal {
-            background: #ffffff;
-            width: 650px;
-            max-width: 95%;
-            border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 12px 35px rgba(0,0,0,0.18);
-            max-height: 80vh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            animation: modalUp 0.18s ease;
-        }
-        
-        .modal h3 {
-            margin: 0 0 12px 0;
-            font-size: 18px;
-            color: #333;
-        }
-        
-        .modal-search {
-            width: 100%;
-            padding: 10px 12px;
-            border-radius: 8px;
-            border: 1px solid #dcdcdc;
-            font-size: 14px;
-            outline: none;
-            transition: border 0.2s, box-shadow 0.2s;
-        }
-        
-        .modal-search:focus {
-            border-color: #ea580c;
-            box-shadow: 0 0 0 2px rgba(234,88,12,0.15);
-        }
-        
-        .modal table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 12px;
-            font-size: 14px;
-        }
-        
-        .modal thead {
-            background: #fff7ed;
-        }
-        
-        .modal th {
-            text-align: left;
-            padding: 10px;
-            font-weight: 600;
-            color: #9a3412;
-        }
-        
-        .modal td {
-            padding: 9px 10px;
-            border-bottom: 1px solid #eee;
-            cursor: pointer;
-        }
-        
-        .modal tbody {
-            overflow-y: auto;
-        }
-        
-        .modal tbody tr {
-            transition: background 0.15s;
-        }
-        
-        .modal tbody tr:hover {
-            background: #fff7ed;
-        }
-        
-        
-        .modal button {
-            margin-top: 15px;
-            align-self: flex-end;
-        }
-        
-        
-        @keyframes modalUp {
-            from {
-                transform: translateY(15px);
-                opacity: 0;
-            }
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        .modal-table-wrapper{
-            max-height: 380px;
-            overflow-y: auto;
-            margin-top: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-        
-        .modal-table-wrapper thead th{
-            position: sticky;
-            top: 0;
-            background: #fff7ed;
-            z-index: 2;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar{
-            width: 8px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-track{
-            background: #f1f1f1;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb{
-            background: #d6d6d6;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb:hover{
-            background: #bdbdbd;
-        }
-
-        .total-devedor-box{
-            width: 100%;
-            margin-bottom: 24px;
-
-            background: linear-gradient(135deg, #fff7ed, #ffedd5);
-            border: 1px solid #fdba74;
-
-            border-radius: 18px;
-
-            padding: 22px 24px;
-
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-
-            box-shadow:
-                0 10px 30px rgba(249, 115, 22, 0.10);
-
-            transition: all .25s ease;
-        }
-
-        .total-devedor-box:hover{
-            transform: translateY(-2px);
-
-            box-shadow:
-                0 14px 34px rgba(249, 115, 22, 0.16);
-        }
-
-        .total-devedor-info{
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .total-label{
-            font-size: 13px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: .08em;
-
-            color: #9a3412;
-        }
-
-        .total-value{
-            font-size: 34px;
-            font-weight: 800;
-
-            color: #ea580c;
-
-            line-height: 1;
-        }
-
-        .total-icon{
-            width: 70px;
-            height: 70px;
-
-            border-radius: 18px;
-
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            font-size: 34px;
-
-            background: rgba(255,255,255,.7);
-
-            box-shadow:
-                inset 0 1px 0 rgba(255,255,255,.7),
-                0 6px 18px rgba(249,115,22,.12);
-        }
-
-
-
-
-        .actions{
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            align-items: center;
-        }
-
-        .btn,
-        .btn-secondary,
-        .btn-excluir{
-            font-family: 'Inter', sans-serif;
-            border: none;
-            border-radius: 14px;
-            padding: 12px 20px;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 0.2px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            text-decoration: none;
-            transition:
-                transform .18s ease,
-                box-shadow .18s ease,
-                background .18s ease,
-                border .18s ease,
-                color .18s ease;
-
-            position: relative;
-            white-space: nowrap;
-        }
-
-        /* ================= SALVAR ================= */
-
-        .btn{
-            background: linear-gradient(135deg, #f97316, #ea580c);
-            color: white;
-
-            box-shadow:
-                0 10px 25px rgba(249,115,22,.22);
-        }
-
-        .btn:hover{
-            transform: translateY(-2px);
-
-            box-shadow:
-                0 14px 30px rgba(249,115,22,.30);
-
-            background: linear-gradient(135deg, #fb923c, #f97316);
-        }
-
-        .btn:active{
-            transform: scale(.98);
-        }
-
-        /* ================= SECUNDÁRIO ================= */
-
-        .btn-secondary{
-            background: white;
-
-            border: 1px solid #fed7aa;
-
-            color: #c2410c;
-
-            box-shadow:
-                0 6px 18px rgba(15,23,42,.04);
-        }
-
-        .btn-secondary:hover{
-            background: #fff7ed;
-
-            border-color: #fdba74;
-
-            color: #9a3412;
-
-            transform: translateY(-2px);
-
-            box-shadow:
-                0 10px 24px rgba(249,115,22,.10);
-        }
-
-        /* ================= EXCLUIR ================= */
-
-        .btn-excluir{
-            background: linear-gradient(135deg, #ef4444, #dc2626);
-            color: white;
-
-            box-shadow:
-                0 10px 24px rgba(239,68,68,.22);
-        }
-
-        .btn-excluir:hover{
-            transform: translateY(-2px);
-
-            background: linear-gradient(135deg, #f87171, #ef4444);
-
-            box-shadow:
-                0 14px 30px rgba(239,68,68,.30);
-        }
-
-        .btn-excluir:active{
-            transform: scale(.98);
-        }
-
-        /* ===== DESIGN MODERNO: CADASTRO DE CLIENTES ===== */
-        .content {
-            max-width: 1180px;
-            margin: 28px auto 48px;
-            padding: 0 22px;
-            box-sizing: border-box;
-        }
-
-        .content > form {
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-        }
-
-        .page-title {
-            margin: 0;
-            color: #172033;
-            font-size: 27px;
-            font-weight: 750;
-            letter-spacing: -0.6px;
-            line-height: 1.25;
-        }
-
-        .page-subtitle {
-            margin: -12px 0 2px;
-            color: #64748b;
-            font-size: 14px;
-            line-height: 1.6;
-        }
-
-        .content .card {
-            box-sizing: border-box;
-            width: 100%;
-            margin: 0;
-            padding: 24px;
-            background: #fff;
-            border: 1px solid #e8edf3;
-            border-radius: 14px;
-            box-shadow: 0 4px 16px rgba(15, 23, 42, .035);
-        }
-
-        .form-section-heading {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 0 0 20px;
-            padding-bottom: 13px;
-            border-bottom: 1px solid #eef2f6;
-            color: #1e293b;
-            font-size: 16px;
-            font-weight: 700;
-            letter-spacing: -.2px;
-        }
-
-        .form-section-heading::before {
-            content: "";
-            display: block;
-            width: 4px;
-            height: 19px;
-            flex: 0 0 4px;
-            border-radius: 4px;
-            background: #f97316;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 19px 22px;
-        }
-
-        .form-grid > div {
-            min-width: 0;
-        }
-
-        .content label {
-            display: block;
-            margin: 0 0 7px;
-            color: #374151;
-            font-size: 13px;
-            font-weight: 650;
-        }
-
-        .content input:not([type="checkbox"]):not([type="file"]),
-        .content select,
-        .content textarea {
-            width: 100%;
-            min-height: 42px;
-            box-sizing: border-box;
-            padding: 10px 12px;
-            border: 1px solid #dbe2ea;
-            border-radius: 8px;
-            background: #fff;
-            color: #1f2937;
-            font: 400 14px 'Inter', sans-serif;
-            outline: none;
-            transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
-        }
-
-        .content textarea {
-            min-height: 96px;
-            resize: vertical;
-        }
-
-        .content input:not([type="checkbox"]):not([type="file"]):focus,
-        .content select:focus,
-        .content textarea:focus {
-            border-color: #f97316;
-            box-shadow: 0 0 0 3px rgba(249, 115, 22, .12);
-        }
-
-        .content input[readonly] {
-            background: #f8fafc !important;
-            cursor: pointer;
-        }
-
-        .content input[type="checkbox"] {
-            accent-color: #f97316;
-            width: 16px;
-            height: 16px;
-        }
-
-        .content .checkbox {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            align-self: end;
-            min-height: 42px;
-            padding-bottom: 2px;
-        }
-
-        .content .checkbox label {
-            margin: 0;
-            cursor: pointer;
-        }
-
-        .obrigatorio {
-            color: #dc2626;
-            margin-left: 3px;
-        }
-
-        .content .actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .content .btn,
-        .content .btn-secondary,
-        .content .btn-excluir {
-            min-height: 42px;
-            border-radius: 9px;
-            padding: 10px 16px;
-            font-size: 13px;
-            font-weight: 650;
-        }
-
-        .content .btn {
-            background: #f97316;
-            box-shadow: 0 3px 8px rgba(249, 115, 22, .16);
-        }
-
-        .content .btn:hover {
-            background: #ea580c;
-            box-shadow: 0 5px 12px rgba(249, 115, 22, .22);
-            transform: translateY(-1px);
-        }
-
-        .content .btn-secondary {
-            border: 1px solid #e2e8f0;
-            background: #fff;
-            color: #475569;
-            box-shadow: none;
-        }
-
-        .content .btn-secondary:hover {
-            border-color: #fdba74;
-            background: #fff7ed;
-            color: #c2410c;
-            transform: translateY(-1px);
-        }
-
-        .content .btn-excluir {
-            box-shadow: none;
-        }
-
-        .content .total-devedor-box {
-            margin-bottom: 22px;
-            padding: 20px 22px;
-            border: 1px solid #fed7aa;
-            border-radius: 12px;
-            background: #fff7ed;
-            box-shadow: none;
-        }
-
-        .content .total-devedor-box:hover {
-            transform: none;
-            box-shadow: 0 5px 16px rgba(249, 115, 22, .08);
-        }
-
-        .content .total-label {
-            font-size: 11px;
-            letter-spacing: .07em;
-            color: #9a3412;
-        }
-
-        .content .total-value {
-            font-size: 30px;
-            color: #ea580c;
-            font-weight: 750;
-        }
-
-        .content .total-icon {
-            width: 54px;
-            height: 54px;
-            border-radius: 12px;
-            font-size: 26px;
-            box-shadow: none;
-        }
-
-        .content table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            font-size: 13px;
-        }
-
-        .content table thead th {
-            padding: 12px 13px;
-            background: #fff7ed;
-            color: #9a3412;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: .045em;
-            text-align: left;
-            text-transform: uppercase;
-            border-bottom: 1px solid #fed7aa;
-        }
-
-        .content table tbody td {
-            padding: 12px 13px;
-            color: #475569;
-            border-bottom: 1px solid #eef2f6;
-            overflow-wrap: anywhere;
-        }
-
-        .content table tbody tr:last-child td {
-            border-bottom: 0;
-        }
-
-        .content hr {
-            border: 0;
-            border-top: 1px solid #eef2f6;
-        }
-
-        .content .alert {
-            border-radius: 9px;
-            padding: 12px 15px;
-        }
-
-        .modal {
-            border: 1px solid #e8edf3;
-            border-radius: 14px;
-        }
-
-        .modal .btn {
-            min-height: 40px;
-        }
-
-        @media (max-width: 700px) {
-            .content {
-                margin-top: 20px;
-                padding: 0 13px;
-            }
-
-            .page-title {
-                font-size: 23px;
-            }
-
-            .content .card {
-                padding: 17px;
-                border-radius: 12px;
-            }
-
-            .form-grid {
-                grid-template-columns: minmax(0, 1fr);
-                gap: 15px;
-            }
-
-            .content .total-devedor-box {
-                padding: 17px;
-            }
-
-            .content .total-value {
-                font-size: 25px;
-            }
-
-            .content .actions {
-                align-items: stretch;
-            }
-
-            .content .actions .btn,
-            .content .actions .btn-secondary,
-            .content .actions .btn-excluir {
-                flex: 1 1 auto;
-            }
-
-            .content table {
-                font-size: 12px;
-            }
-
-            .content table thead th,
-            .content table tbody td {
-                padding: 10px 8px;
-            }
-        }
-
-    </style>
-
+    <link rel="stylesheet" href="/gerencial/css/design-system.css?v=<?= @filemtime(__DIR__.'/../css/design-system.css') ?: time() ?>">
+    <link rel="stylesheet" href="/gerencial/css/pages/frmForcli.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmForcli.css') ?: time() ?>">
+    <script>(function(){var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
 <body>
 
 <?php include __DIR__ . '/../base/navbarUser.php'; ?>
 
-<div class="content">
-    <form method="post">
-        <div class="page-title"><?= $Alterando ? "Editar Cliente / Fornecedor" : "Cadastro de Cliente" ?></div>
-        <div class="page-subtitle"><?= $Alterando ? "Atualize os dados cadastrais, endereço e documentos." : "Preencha os dados para cadastrar um cliente ou fornecedor." ?></div>
-        <?php
-            if ($msgRetorno): ?>
-            <div class="alert <?= $tipoMsg ?>">
-                <?= htmlspecialchars($msgRetorno) ?>
+<div class="page-content forcli-page">
+    <form method="post" id="formForcli">
+
+        <div class="page-header">
+            <div class="page-header-left">
+                <h1><?= $Alterando ? 'Editar Cliente / Fornecedor' : 'Novo Cliente / Fornecedor' ?></h1>
+                <p><?= $Alterando ? 'Atualize os dados cadastrais, endereço e documentos.' : 'Preencha os dados para cadastrar um novo cliente ou fornecedor.' ?></p>
             </div>
-            <?php endif;
-
-            if ($tipoMsg === 'success') {
-                $_POST = [];
-            }
-        ?>
-        <!-- DADOS PRINCIPAIS -->
-        <div class="card">
-            <h3 class="form-section-heading">Classificação do cadastro</h3>
-            <div class="form-grid">
-
-                <div>
-                    <label>Tipo de Cliente</label>
-                    <select name="Tipo">
-                        <option value="1" <?= ($Alterando && $dados['Tipo'] == 1) ? 'selected' : '' ?>>
-                            Despachante
-                        </option>
-                        <option value="2" <?= ($Alterando && $dados['Tipo'] == 2) ? 'selected' : '' ?>>
-                            Revenda
-                        </option>
-                        <option value="3" <?= ($Alterando && $dados['Tipo'] == 3) ? 'selected' : '' ?>>
-                            Fornecedor
-                        </option>
-                        <option value="4" <?= ($Alterando && $dados['Tipo'] == 4) ? 'selected' : '' ?>>
-                            Consumidor Final
-                        </option>
-                        <option value="5" <?= ($Alterando && $dados['Tipo'] == 5) ? 'selected' : '' ?>>
-                            Desmanche
-                        </option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>Grupo</label>
-                
-                    <input type="hidden" name="grupo" id="grupo_id" value="<?= $dados['Grupo'] ?? '' ?>">
-                
-                    <input type="text"
-                           id="grupo_nome"
-                           value="<?= htmlspecialchars($nomeGrupo) ?>"
-                           placeholder="Clique para buscar..."
-                           onclick="abrirModal('grupo')"
-                           readonly>
-                </div>
-                
-                <div class="checkbox">
-                    <input 
-                        type="checkbox" 
-                        id="inativo" 
-                        name="inativo"
-                        value="1"
-                        <?= ($Alterando && $dados['Inativo'] == 1) ? 'checked' : '' ?>
-                    >
-                    <label for="inativo">Cliente Inativo</label>
-                </div>
-
+            <div class="page-header-actions">
+                <a href="Clientes" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i> Voltar</a>
+                <?php if ($Alterando): ?>
+                    <a href="<?= $linkExtrato ?>" class="btn btn-outline"><i class="fa-solid fa-file-invoice-dollar"></i> Extrato</a>
+                <?php endif; ?>
+                <button type="submit" name="salvar" class="btn btn-accent"><i class="fa-solid fa-floppy-disk"></i> <?= $Alterando ? 'Atualizar' : 'Salvar' ?></button>
             </div>
         </div>
 
-        <!-- DADOS DO CLIENTE -->
-        <div class="card">
-            <h3 class="form-section-heading">Dados do cliente</h3>
-            <div class="form-grid">
+        <?php if ($msgRetorno): ?>
+        <div class="alert <?= $tipoMsg === 'success' ? 'alert-success' : 'alert-danger' ?>">
+            <i class="fa-solid <?= $tipoMsg === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' ?>"></i>
+            <span><?= htmlspecialchars($msgRetorno) ?></span>
+        </div>
+        <?php endif;
+        if ($tipoMsg === 'success') { $_POST = []; } ?>
 
-                <div>
-                    <label>Documento - CPF/CNPJ<span class="obrigatorio">*</span></label>
-                    <input type="text" id = "Documento" name ="Documento" value="<?= $Alterando ? htmlspecialchars($dados['Documento']) : '' ?>" oninput="mascararDocumento(this)">
+        <?php if ($Alterando): ?>
+        <div class="forcli-summary">
+            <div class="forcli-avatar"><?= htmlspecialchars(mb_strtoupper(mb_substr(trim($dados['Nome'] ?? '?'), 0, 1))) ?></div>
+            <div class="forcli-summary-info">
+                <strong><?= htmlspecialchars($dados['Nome'] ?? '') ?></strong>
+                <span><?= htmlspecialchars(implode(' · ', array_filter([trim($dados['Documento'] ?? ''), $nomeGrupo ? 'Grupo ' . $nomeGrupo : '']))) ?: 'Sem documento informado' ?></span>
+            </div>
+            <div class="forcli-summary-badges">
+                <?php if (!empty($dados['Inativo'])): ?>
+                    <span class="badge badge-muted"><i class="fa-solid fa-ban"></i> Inativo</span>
+                <?php else: ?>
+                    <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Ativo</span>
+                <?php endif; ?>
+                <span class="badge badge-accent"><i class="fa-solid fa-paperclip"></i> <?= count($arquivos ?: []) ?> documento(s)</span>
+            </div>
+            <div class="forcli-summary-kpi <?= ((float)($dados['TotalDevedor'] ?? 0)) > 0 ? 'is-debt' : '' ?>">
+                <span>Saldo em aberto</span>
+                <strong>R$ <?= number_format((float)($dados['TotalDevedor'] ?? 0), 2, ',', '.') ?></strong>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <!-- DADOS PRINCIPAIS -->
+        <div class="section-card">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-solid fa-id-card"></i></div>
+                <div><h3>Dados principais</h3><p>Identificação, tipo e grupo do cadastro</p></div>
+            </div>
+            <div class="section-card-body">
+                <div class="form-grid">
+                    <div class="form-group col-4">
+                        <label class="form-label">Documento (CPF / CNPJ) <span class="text-danger">*</span></label>
+                        <input type="text" id="Documento" name="Documento" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['Documento'] ?? '') : '' ?>"
+                            oninput="mascararDocumento(this)" placeholder="000.000.000-00">
+                        <small class="forcli-hint"><i class="fa-solid fa-wand-magic-sparkles"></i> CNPJ preenche os dados automaticamente</small>
+                    </div>
+                    <div class="form-group col-4">
+                        <label class="form-label">Nome <span class="text-danger">*</span></label>
+                        <input type="text" id="Nome" name="Nome" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['Nome'] ?? '') : '' ?>" placeholder="Nome completo ou fantasia">
+                    </div>
+                    <div class="form-group col-4">
+                        <label class="form-label">Razão social</label>
+                        <input type="text" id="RazaoSocial" name="RazaoSocial" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['RazaoSocial'] ?? '') : '' ?>" placeholder="Razão social">
+                    </div>
+                    <div class="form-group col-4">
+                        <label class="form-label">Tipo de cliente</label>
+                        <select name="Tipo" class="form-control">
+                            <option value="1" <?= ($Alterando && $dados['Tipo'] == 1) ? 'selected' : '' ?>>Despachante</option>
+                            <option value="2" <?= ($Alterando && $dados['Tipo'] == 2) ? 'selected' : '' ?>>Revenda</option>
+                            <option value="3" <?= ($Alterando && $dados['Tipo'] == 3) ? 'selected' : '' ?>>Fornecedor</option>
+                            <option value="4" <?= ($Alterando && $dados['Tipo'] == 4) ? 'selected' : '' ?>>Consumidor Final</option>
+                            <option value="5" <?= ($Alterando && $dados['Tipo'] == 5) ? 'selected' : '' ?>>Desmanche</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-4">
+                        <label class="form-label">Grupo</label>
+                        <input type="hidden" name="grupo" id="grupo_id" value="<?= htmlspecialchars((string)($dados['Grupo'] ?? '')) ?>">
+                        <div class="ad-lookup">
+                            <input type="text" id="grupo_nome" readonly value="<?= htmlspecialchars($nomeGrupo) ?>"
+                                   placeholder="Clique para pesquisar..." onclick="abrirModal('grupo')">
+                            <button type="button" title="Limpar" onclick="limparGrupo()"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar grupo" onclick="abrirModal('grupo')"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-group col-4">
+                        <label class="form-label">Situação</label>
+                        <label class="forcli-check">
+                            <input type="checkbox" id="inativo" name="inativo" value="1" <?= ($Alterando && $dados['Inativo'] == 1) ? 'checked' : '' ?>>
+                            <span>Cadastro <strong>inativo</strong><small>Não aparece nas pesquisas e seleções</small></span>
+                        </label>
+                    </div>
                 </div>
+            </div>
+        </div>
 
-                <div>
-                    <label>Nome<span class="obrigatorio">*</span></label>
-                    <input type="text" id= "Nome" name ="Nome" value="<?= $Alterando ? htmlspecialchars($dados['Nome']) : '' ?>">
+        <div class="forcli-two-cols">
+            <!-- CONTATO -->
+            <div class="section-card">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-phone"></i></div>
+                    <div><h3>Contato</h3><p>Telefone, e-mail e observações</p></div>
                 </div>
-
-                <div>
-                    <label>Razão Social</label>
-                    <input type="text" id = "RazaoSocial" name ="RazaoSocial" value="<?= $Alterando ? htmlspecialchars($dados['RazaoSocial']) : '' ?>">
+                <div class="section-card-body">
+                    <div class="form-grid">
+                        <div class="form-group col-6">
+                            <label class="form-label">Telefone</label>
+                            <input type="text" id="Telefone" name="Telefone" class="form-control"
+                                value="<?= $Alterando ? htmlspecialchars($dados['Telefone'] ?? '') : '' ?>"
+                                oninput="formatarTelefone(this)" placeholder="(00) 00000-0000">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label">E-mail</label>
+                            <input type="email" id="Email" name="Email" class="form-control"
+                                value="<?= $Alterando ? htmlspecialchars($dados['Email'] ?? '') : '' ?>" placeholder="email@exemplo.com">
+                        </div>
+                        <div class="form-group col-12">
+                            <label class="form-label">Observações</label>
+                            <textarea id="Obs" name="Obs" class="form-control" rows="4"
+                                placeholder="Observações sobre o cliente..."><?= htmlspecialchars($dados['Obs'] ?? '') ?></textarea>
+                        </div>
+                    </div>
                 </div>
+            </div>
 
-                <div>
-                    <label>Telefone</label>
-                    <input type="text"
-                        id="Telefone"
-                        name="Telefone"
-                        value="<?= $Alterando ? htmlspecialchars($dados['Telefone']) : '' ?>"
-                        oninput="formatarTelefone(this)">
+            <!-- DADOS ADICIONAIS -->
+            <div class="section-card">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-user-tag"></i></div>
+                    <div><h3>Dados pessoais</h3><p>Usados em procurações e contratos</p></div>
                 </div>
-
-                <div>
-                    <label>E-mail</label>
-                    <input type="email" id ="Email" name ="Email" value="<?= $Alterando ? htmlspecialchars($dados['Email']) : '' ?>">
-                </div>
-
-                <div style="grid-column: 1 / -1;">
-                    <label>Descrição / Observações</label>
-                    <textarea id ="Obs" name ="Obs"><?= htmlspecialchars($dados['Obs'] ?? '') ?></textarea>
-                </div>
-
-                <div>
-                    <label>Estado Civil<span class="obrigatorio">*</span></label>
-                    <select name="EstadoCivil" id="EstadoCivil">
-                        <option value="0">Selecione</option>
-
-                        <option value="1" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 1) ? 'selected' : '' ?>>
-                            Solteiro(a)
-                        </option>
-
-                        <option value="2" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 2) ? 'selected' : '' ?>>
-                            Casado(a)
-                        </option>
-
-                        <option value="3" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 3) ? 'selected' : '' ?>>
-                            Divorciado(a)
-                        </option>
-
-                        <option value="4" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 4) ? 'selected' : '' ?>>
-                            Viúvo(a)
-                        </option>
-
-                        <option value="5" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 5) ? 'selected' : '' ?>>
-                            União estável
-                        </option>
-
-                    </select>
-                </div>
-                
-                <div>
-                    <label>Profissão<span class="obrigatorio">*</span></label>
-                    <input type="text" id = "Profissao" name ="Profissao" value="<?= $Alterando ? htmlspecialchars($dados['Profissao'] ?? '') : '' ?>">
-                </div>
-
-                <div>
-                    <label>Número CNH</label>
-                    <input type="text" id="NumeroCNH" name="NumeroCNH" value="<?= $Alterando ? htmlspecialchars($dados['NumeroCNH'] ?? '') : '' ?>">
-                </div>
-
-                <div>
-                    <label>Data de Nascimento</label>
-                    <input type="text" id="DataNasc" name="DataNasc" placeholder="dd/mm/aaaa" maxlength="10" value="<?= $Alterando && !empty($dados['DataNasc']) ? date('d/m/Y', strtotime($dados['DataNasc'])) : '' ?>" oninput="mascararData(this)">
+                <div class="section-card-body">
+                    <div class="form-grid">
+                        <div class="form-group col-6">
+                            <label class="form-label">Estado civil</label>
+                            <select name="EstadoCivil" id="EstadoCivil" class="form-control">
+                                <option value="0">Selecione</option>
+                                <option value="1" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 1) ? 'selected' : '' ?>>Solteiro(a)</option>
+                                <option value="2" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 2) ? 'selected' : '' ?>>Casado(a)</option>
+                                <option value="3" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 3) ? 'selected' : '' ?>>Divorciado(a)</option>
+                                <option value="4" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 4) ? 'selected' : '' ?>>Viúvo(a)</option>
+                                <option value="5" <?= ($Alterando && ($dados['EstadoCivil'] ?? '') == 5) ? 'selected' : '' ?>>União estável</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label">Data de nascimento</label>
+                            <input type="text" id="DataNasc" name="DataNasc" class="form-control" placeholder="dd/mm/aaaa" maxlength="10"
+                                value="<?= $Alterando && !empty($dados['DataNasc']) ? date('d/m/Y', strtotime($dados['DataNasc'])) : '' ?>"
+                                oninput="mascararData(this)">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label">Profissão</label>
+                            <input type="text" id="Profissao" name="Profissao" class="form-control"
+                                value="<?= $Alterando ? htmlspecialchars($dados['Profissao'] ?? '') : '' ?>" placeholder="Profissão">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label">Número CNH</label>
+                            <input type="text" id="NumeroCNH" name="NumeroCNH" class="form-control"
+                                value="<?= $Alterando ? htmlspecialchars($dados['NumeroCNH'] ?? '') : '' ?>" placeholder="Registro CNH">
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- ENDEREÇO -->
-        <div class="card">
-            <h3 class="form-section-heading">Endereço</h3>
-            <div class="form-grid">
-                <div>
-                    <label>CEP<span class="obrigatorio">*</span></label>
-                    <input type="text" id ="CEP" name ="CEP" value="<?= $Alterando ? htmlspecialchars($dados['CEP']) : '' ?>">
-                </div>
-                <div>
-                    <label>Rua<span class="obrigatorio">*</span></label>
-                    <input type="text" id ="Rua" name ="Rua" value="<?= $Alterando ? htmlspecialchars($dados['Rua']) : '' ?>">
-                </div>
-                <div>
-                    <label>Número<span class="obrigatorio">*</span></label>
-                    <input type="text" id ="NumeroEndereco" name ="NumeroEndereco" value="<?= $Alterando ? htmlspecialchars($dados['NumeroEndereco']) : '' ?>">
-                </div>
-                <div>
-                    <label>Bairro<span class="obrigatorio">*</span></label>
-                    <input type="text" id ="Bairro" name ="Bairro" value="<?= $Alterando ? htmlspecialchars($dados['Bairro']) : '' ?>">
-                </div>
-                <div>
-                    <label>Cidade<span class="obrigatorio">*</span></label>
-                    <input type="text" id ="Cidade" name ="Cidade" value="<?= $Alterando ? htmlspecialchars($dados['Cidade']) : '' ?>">
-                </div>
-                <div>
-                    <label>UF</label>
-                    <input type="text" id ="UF" name ="UF" value="<?= $Alterando ? htmlspecialchars($dados['UF']) : '' ?>">
-                </div>
+        <div class="section-card">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-solid fa-location-dot"></i></div>
+                <div><h3>Endereço</h3><p>Informe o CEP para preencher automaticamente</p></div>
             </div>
-
-        </div>
-
-                    <div class="card">
-                <h3 class="form-section-heading">Documentos do cliente</h3>
-
+            <div class="section-card-body">
                 <div class="form-grid">
-
-                    <div>
-                        <label>Tipo de Documento</label>
-                        <select id="docTipo">
-                            <option value="">Selecione</option>
-                            <!-- <option value="CNH">CNH</option>
-                            <!-- <option value="CPF">CPF</option> -->
-                            <!-- <option value="RG">RG</option> -->
-                            <!-- <option value="Comprovante">Comprovante</option>
-                            <option value="Contrato">Contrato</option>
-                            <option value="Outros">Outros</option> --> 
-
-                            <option value="CNH">CNH</option>
-                            <option value="PROCURACAO">Procuração</option>
-                            <option value="HONORARIOS">Contrato de Honorários</option>
-                            <option value="AIT">AIT</option>
-                        </select>
+                    <div class="form-group col-2">
+                        <label class="form-label">CEP</label>
+                        <input type="text" id="CEP" name="CEP" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['CEP'] ?? '') : '' ?>" placeholder="00000-000" maxlength="9">
                     </div>
-
-                    <div>
-                        <label>Descrição</label>
-                        <input type="text" id="docDescricao">
+                    <div class="form-group col-8">
+                        <label class="form-label">Rua / Logradouro</label>
+                        <input type="text" id="Rua" name="Rua" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['Rua'] ?? '') : '' ?>" placeholder="Rua, Avenida...">
                     </div>
-
-                    <div>
-                        <label>Arquivo</label>
-                        <input type="file" id="docArquivo">
+                    <div class="form-group col-2">
+                        <label class="form-label">Número</label>
+                        <input type="text" id="NumeroEndereco" name="NumeroEndereco" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['NumeroEndereco'] ?? '') : '' ?>" placeholder="Nº">
                     </div>
-
-                    <div style="display:flex; align-items:end;">
-                        <button type="button" class="btn" onclick="adicionarDocumento()">
-                            Adicionar
-                        </button>
+                    <div class="form-group col-4">
+                        <label class="form-label">Bairro</label>
+                        <input type="text" id="Bairro" name="Bairro" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['Bairro'] ?? '') : '' ?>" placeholder="Bairro">
                     </div>
-
+                    <div class="form-group col-6">
+                        <label class="form-label">Cidade</label>
+                        <input type="text" id="Cidade" name="Cidade" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['Cidade'] ?? '') : '' ?>" placeholder="Cidade">
+                    </div>
+                    <div class="form-group col-2">
+                        <label class="form-label">UF</label>
+                        <input type="text" id="UF" name="UF" class="form-control"
+                            value="<?= $Alterando ? htmlspecialchars($dados['UF'] ?? '') : '' ?>" placeholder="RS" maxlength="2" style="text-transform:uppercase;">
+                    </div>
                 </div>
-
-                <hr style="margin:15px 0;">
-
-                <table style="width:100%;">
-                    <thead>
-                        <tr>
-                            <th>Tipo</th>
-                            <th>Descrição</th>
-                            <th>Arquivo</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="gridDocumentos"></tbody>
-                </table>
-            </div>
-
-
-            <input type="hidden" name="documentos_json" id="documentos_json">
-
-        <!-- FINANCEIRO -->
-        <div class="card">
-            <h3 class="form-section-heading">Resumo financeiro</h3>
-            <!-- <div class="info-box">
-                Total Devedor:
-                <?= $Alterando
-                    ? 'R$ ' . number_format((float)$dados['TotalDevedor'], 2, ',', '.')
-                    : 'R$ 0,00'
-                ?>
-            </div> -->
-
-            <div class="total-devedor-box">
-    
-                <div class="total-devedor-info">
-                    <span class="total-label">
-                        Total Devedor
-                    </span>
-
-                    <span class="total-value">
-                        <?= $Alterando
-                            ? 'R$ ' . number_format((float)$dados['TotalDevedor'], 2, ',', '.')
-                            : 'R$ 0,00'
-                        ?>
-                    </span>
-                </div>
-
-                <div class="total-icon">
-                    💰
-                </div>
-
-            </div>
-
-            <div class="actions">
-
-                <div class="actions">
-                    <a href="Clientes" class="btn btn-secondary">
-                        ← Listar Clientes
-                    </a>
-                    <?php if ($Alterando): ?>
-
-                        <a href="Cliente/Extrato?cliente=<?= $id ?>&dataInicial=<?= date('Y-m-d') ?>&dataFinal=<?= date('Y-m-d') ?>" 
-                        class="btn btn-secondary">
-                            📄 Abrir Extrato
-                        </a>
-                        <button 
-                            type="submit"
-                            name="excluir"
-                            class="btn-excluir"
-                            onclick="return confirm('Tem certeza que deseja excluir este Cliente / Fornecedor? Essa ação não pode ser desfeita.')"
-                        >
-                            🗑 Excluir
-                        </button>
-                    <?php endif; ?>
-                    <button type="submit" name="salvar" class="btn">
-                        💾 <?= $Alterando ? 'Atualizar' : 'Salvar' ?>
-                    </button>
-            </div>
-            </div>
-        </form>
-        
-         <!-- ================= MODAL ================= -->
-    
-        <div class="modal-bg" id="modalBg">
-            <div class="modal">
-    
-                <h3 id="modalTitulo"></h3>
-    
-                <input type="text" id="modalBusca" class="modal-search" placeholder="Digite para buscar...">
-            
-    
-                    <div class="modal-table-wrapper">
-                        <table>
-                            <thead>
-                                <tr id="modalHead"></tr>
-                            </thead>
-                            <tbody id="modalBody"></tbody>
-                        </table>
-                    </div>
-    
-                <br>
-                <button class="btn" onclick="fecharModal()">Fechar</button>
-    
             </div>
         </div>
-        
+
+        <!-- DOCUMENTOS -->
+        <div class="section-card">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-solid fa-paperclip"></i></div>
+                <div><h3>Documentos do cliente</h3><p>CNH, procurações, contratos e AITs. Novos arquivos são gravados ao salvar.</p></div>
+                <div class="sc-actions"><span class="badge badge-accent" id="docCount">0</span></div>
+            </div>
+            <div class="section-card-body">
+                <div class="forcli-upload">
+                    <div class="form-grid">
+                        <div class="form-group col-3">
+                            <label class="form-label">Tipo <span class="text-danger">*</span></label>
+                            <select id="docTipo" class="form-control">
+                                <option value="">Selecione</option>
+                                <option value="CNH">CNH</option>
+                                <option value="PROCURACAO">Procuração</option>
+                                <option value="HONORARIOS">Contrato de Honorários</option>
+                                <option value="AIT">AIT</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-4">
+                            <label class="form-label">Descrição</label>
+                            <input type="text" id="docDescricao" class="form-control" placeholder="Descrição do documento">
+                        </div>
+                        <div class="form-group col-3">
+                            <label class="form-label">Arquivo <span class="text-danger">*</span></label>
+                            <label class="forcli-file" for="docArquivo">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span id="docArquivoNome">Escolher arquivo...</span>
+                            </label>
+                            <input type="file" id="docArquivo" class="forcli-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx">
+                        </div>
+                        <div class="form-group col-2 forcli-upload-btn">
+                            <button type="button" class="btn btn-accent" onclick="adicionarDocumento()"><i class="fa-solid fa-plus"></i> Adicionar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th style="width:170px">Tipo</th><th>Descrição</th><th>Arquivo</th><th style="width:110px">Situação</th><th style="width:100px;text-align:right">Ações</th></tr>
+                        </thead>
+                        <tbody id="gridDocumentos"></tbody>
+                    </table>
+                </div>
+                <input type="hidden" name="documentos_json" id="documentos_json">
+            </div>
+        </div>
+
+        <!-- AÇÕES -->
+        <div class="section-card forcli-actions">
+            <div class="section-card-footer">
+                <a href="Clientes" class="btn btn-outline"><i class="fa-solid fa-list"></i> Listar clientes</a>
+                <span class="forcli-spacer"></span>
+                <?php if ($Alterando): ?>
+                    <a href="<?= $linkExtrato ?>" class="btn btn-outline"><i class="fa-solid fa-file-invoice-dollar"></i> Extrato</a>
+                    <button type="button" class="btn btn-danger" onclick="confirmarExclusao()"><i class="fa-solid fa-trash"></i> Excluir</button>
+                    <button type="submit" name="excluir" id="btnExcluirReal" hidden></button>
+                <?php endif; ?>
+                <button type="submit" name="salvar" class="btn btn-accent"><i class="fa-solid fa-floppy-disk"></i> <?= $Alterando ? 'Atualizar' : 'Salvar' ?></button>
+            </div>
+        </div>
+
+    </form>
 </div>
 
-</body>
-</html>
-
 <script>
+    const grupos = <?= json_encode($grupos ?? [], JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+    let arquivos  = <?= json_encode($arquivos ?? [], JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+    let documentos = arquivos.slice();
+    const POST_MAX_BYTES = <?= (int)$postMaxBytes ?>;
+    const TIPOS_DOC = { CNH: 'CNH', PROCURACAO: 'Procuração', HONORARIOS: 'Contrato de Honorários', AIT: 'AIT' };
+    const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-    let grupos = <?= json_encode($grupos ?? []) ?>;
-    let tipoModal = '';
-    let arquivos = <?= json_encode($arquivos ?? []) ?>;
-    let documentos = <?= json_encode($arquivos ?? []) ?>;
-
- function limparGrupo() {
-    document.getElementById('grupo_id').value = 0;
-    document.getElementById('grupo_nome').value = '';
-}
-
- document.getElementById('modalBusca').addEventListener('input', function() {
-    carregarModal(this.value.toLowerCase());
-});
-
-document.getElementById('modalBg').addEventListener('click', function(e) {
-
-    if (e.target === this) {
-
-        if (tipoModal === 'grupo') {
-            limparGrupo();
-        }
-
-        fecharModal();
+    // ── GRUPO (AdSearch) ───────────────────────────────────
+    function limparGrupo() {
+        document.getElementById('grupo_id').value = 0;
+        document.getElementById('grupo_nome').value = '';
+    }
+    function abrirModal(tipo) {
+        if (tipo !== 'grupo') return;
+        AdSearch.open({
+            title: 'Selecionar grupo',
+            subtitle: 'Grupos de clientes cadastrados',
+            icon: 'fa-layer-group',
+            placeholder: 'Buscar grupo...',
+            items: grupos || [],
+            columns: [{ key: 'Nome', label: 'Grupo', main: true }],
+            searchKeys: ['Nome'],
+            onSelect: g => {
+                document.getElementById('grupo_id').value = g.Id;
+                document.getElementById('grupo_nome').value = g.Nome || '';
+            },
+            allowClear: true,
+            onClear: limparGrupo
+        });
     }
 
-});
-
- function carregarModal(filtro = '') {
-
-    let head = document.getElementById('modalHead');
-    let body = document.getElementById('modalBody');
-
-    head.innerHTML = '';
-    body.innerHTML = '';
-
-    filtro = (filtro || '').toLowerCase();
-
-    let html = '';
-
-    if (tipoModal === 'grupo') {
-
-        document.getElementById('modalTitulo').innerText = 'Selecionar Grupo';
-
-        head.innerHTML = '<th>Nome</th>';
-
-        (grupos || [])
-            .filter(g => (g.Nome || '').toLowerCase().includes(filtro))
-            .forEach(g => {
-
-                let nomeSeguro = (g.Nome || '').replace(/'/g, "\\'");
-
-                html += `
-                    <tr onclick="selecionarGrupo(${g.Id}, '${nomeSeguro}')">
-                        <td>${g.Nome || ''}</td>
-                    </tr>`;
-            });
+    // ── EXCLUSÃO DO CADASTRO ───────────────────────────────
+    function confirmarExclusao() {
+        AdConfirm.open({
+            title: 'Excluir cliente / fornecedor?',
+            message: 'Esta ação não pode ser desfeita. Os documentos anexados também serão excluídos.',
+            details: [['Nome', document.getElementById('Nome').value], ['Documento', document.getElementById('Documento').value]],
+            confirmText: 'Excluir',
+            variant: 'danger',
+            onConfirm: () => document.getElementById('btnExcluirReal').click()
+        });
     }
 
-    body.innerHTML = html;
-}
-
-function selecionarGrupo(id, nome) {
-    document.getElementById('grupo_id').value = id;
-    document.getElementById('grupo_nome').value = nome;
-    fecharModal();
-}
-
- function abrirModal(tipo) {
-
-    tipoModal = tipo;
-
-    document.getElementById('modalBg').style.display = 'flex';
-
-    let input = document.getElementById('modalBusca');
-
-    input.value = '';
-
-    carregarModal('');
-
-    setTimeout(() => {
-        input.focus();
-    }, 50);
-
-}
- 
-function fecharModal() {
-    document.getElementById('modalBg').style.display = 'none';
-}
-
-
- function mascararDocumento(campo) {
+    // ── MÁSCARAS ───────────────────────────────────────────
+    function mascararDocumento(campo) {
         let valor = campo.value.replace(/\D/g, '');
-
         if (valor.length <= 11) {
-            // CPF: 000.000.000-00
             valor = valor.replace(/(\d{3})(\d)/, "$1.$2");
             valor = valor.replace(/(\d{3})(\d)/, "$1.$2");
             valor = valor.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
         } else {
-            // CNPJ: 00.000.000/0000-00
             valor = valor.replace(/^(\d{2})(\d)/, "$1.$2");
             valor = valor.replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3");
             valor = valor.replace(/\.(\d{3})(\d)/, ".$1/$2");
             valor = valor.replace(/(\d{4})(\d)/, "$1-$2");
         }
-
         campo.value = valor;
     }
-
     function formatarTelefone(input) {
         let telefone = input.value.replace(/\D/g, '');
-
-        if (telefone.length > 11) {
-            telefone = telefone.slice(0, 11);
-        }
-
-        if (telefone.length > 10) {
-            // Celular
-            telefone = telefone.replace(/^(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3");
-        } else if (telefone.length > 6) {
-            // Fixo
-            telefone = telefone.replace(/^(\d{2})(\d{4})(\d{0,4})/, "($1) $2-$3");
-        } else if (telefone.length > 2) {
-            telefone = telefone.replace(/^(\d{2})(\d{0,5})/, "($1) $2");
-        } else {
-            telefone = telefone.replace(/^(\d*)/, "($1");
-        }
-
+        if (telefone.length > 11) telefone = telefone.slice(0, 11);
+        if (telefone.length > 10)      telefone = telefone.replace(/^(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3");
+        else if (telefone.length > 6)  telefone = telefone.replace(/^(\d{2})(\d{4})(\d{0,4})/, "($1) $2-$3");
+        else if (telefone.length > 2)  telefone = telefone.replace(/^(\d{2})(\d{0,5})/, "($1) $2");
+        else                           telefone = telefone.replace(/^(\d*)/, "($1");
         input.value = telefone;
     }
+    function mascararData(campo) {
+        let v = campo.value.replace(/\D/g, '');
+        if (v.length > 2) v = v.replace(/^(\d{2})(\d)/, '$1/$2');
+        if (v.length > 5) v = v.replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
+        campo.value = v;
+    }
 
-    //==============================================================
-    //FORMATAR O CEP
+    // ── CEP ────────────────────────────────────────────────
     document.getElementById('CEP').addEventListener('input', function(e) {
-        let v = e.target.value;
-        // Remove tudo que não for dígito
-        v = v.replace(/\D/g, '');
-        // Aplica a máscara: 5 dígitos + traço + 3 dígitos
-        if (v.length > 5) {
-            v = v.slice(0,5) + '-' + v.slice(5,8);
-        }
+        let v = e.target.value.replace(/\D/g, '');
+        if (v.length > 5) v = v.slice(0, 5) + '-' + v.slice(5, 8);
         e.target.value = v;
     });
-
-    // =============================
-    // CONSULTAR CEP AO SAIR DO CAMPO
-    // =============================
     document.getElementById('CEP').addEventListener('blur', function () {
-
         let cep = this.value.replace(/\D/g, '');
-
         if (cep.length !== 8) return;
-
         fetch(`?consultarCepAjax=1&cep=${cep}`)
             .then(response => response.json())
             .then(data => {
-
                 if (data.status_code === 200) {
-
-                    document.getElementById('Rua').value     = data.body.street || '';
-                    document.getElementById('Bairro').value  = data.body.neighborhood || '';
-                    document.getElementById('Cidade').value  = data.body.city || '';
-                    document.getElementById('UF').value      = data.body.state || '';
-
+                    document.getElementById('Rua').value    = data.body.street       || '';
+                    document.getElementById('Bairro').value = data.body.neighborhood || '';
+                    document.getElementById('Cidade').value = data.body.city         || '';
+                    document.getElementById('UF').value     = data.body.state        || '';
                 } else {
                     alert('CEP não encontrado.');
                 }
-
             })
-            .catch(() => {
-                alert('Erro ao consultar CEP.');
-            });
-
+            .catch(() => alert('Erro ao consultar CEP.'));
     });
 
-    document.getElementById('Documento').addEventListener('blur', consultarCNPJ);
+    // ── CNPJ ───────────────────────────────────────────────
+    document.getElementById('Documento').addEventListener('blur', () => consultarCNPJ(false));
     document.getElementById('Documento').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            consultarCNPJ(true);
-        }
+        if (e.key === 'Enter') { e.preventDefault(); consultarCNPJ(true); }
     });
-
+    function focarProximoCampo(campo) {
+        let els = Array.from(document.querySelectorAll('#formForcli input:not([type=hidden]), #formForcli select, #formForcli textarea'));
+        let idx = els.indexOf(campo);
+        if (idx >= 0 && els[idx + 1]) els[idx + 1].focus();
+    }
     function consultarCNPJ(focarProximo = false) {
         let campo = document.getElementById('Documento');
-        let cnpj = campo.value.replace(/\D/g, '');
-
-        if (cnpj.length !== 14) {
-            if (focarProximo) campo.nextElementSibling?.focus();
-            return;
-        }
-
+        let cnpj  = campo.value.replace(/\D/g, '');
+        if (cnpj.length !== 14) { if (focarProximo) focarProximoCampo(campo); return; }
         fetch(`?consultarCnpjAjax=1&cnpj=${cnpj}`)
             .then(res => res.json())
             .then(data => {
-                if (data.error) {
-                    alert('Erro ao consultar CNPJ: ' + data.error);
-                    if (focarProximo) campo.nextElementSibling?.focus();
-                    return;
-                }
-
-                const razao = document.getElementById('RazaoSocial');
-                if (!razao.value) razao.value = data.company?.name || '';
-
-                const nome = document.getElementById('Nome');
-                if (!nome.value) nome.value = data.alias || data.company?.name || '';
-
-                const email = document.getElementById('Email');
-                if (!email.value) email.value = data.emails?.[0]?.address || '';
-
-                const telefone = document.getElementById('Telefone');
-                if (!telefone.value) {
-                    let phone = data.phones?.[0];
-                    if (phone) telefone.value = (phone.area || '') + (phone.number || '');
-                }
-
-                const rua = document.getElementById('Rua');
-                if (!rua.value) rua.value = data.address?.street || '';
-
-                const numero = document.getElementById('NumeroEndereco');
-                if (!numero.value) numero.value = data.address?.number || '';
-
-                const bairro = document.getElementById('Bairro');
-                if (!bairro.value) bairro.value = data.address?.district || '';
-
-                const cidade = document.getElementById('Cidade');
-                if (!cidade.value) cidade.value = data.address?.city || '';
-
-                const uf = document.getElementById('UF');
-                if (!uf.value) uf.value = data.address?.state || '';
-
-                if (focarProximo) {
-                    setTimeout(() => {
-                        let formElements = Array.from(document.querySelectorAll('input, select, textarea'));
-                        let index = formElements.indexOf(campo);
-                        if (index >= 0 && formElements[index + 1]) {
-                            formElements[index + 1].focus();
-                        }
-                    }, 50); 
-                }
-
+                if (data.error) { alert('Erro ao consultar CNPJ: ' + data.error); if (focarProximo) focarProximoCampo(campo); return; }
+                const set = (id, val) => { const el = document.getElementById(id); if (!el.value) el.value = val || ''; };
+                set('RazaoSocial', data.company?.name);
+                set('Nome', data.alias || data.company?.name);
+                set('Email', data.emails?.[0]?.address);
+                const tel = document.getElementById('Telefone');
+                if (!tel.value) { let phone = data.phones?.[0]; if (phone) { tel.value = (phone.area || '') + (phone.number || ''); formatarTelefone(tel); } }
+                set('Rua', data.address?.street);
+                set('NumeroEndereco', data.address?.number);
+                set('Bairro', data.address?.district);
+                set('Cidade', data.address?.city);
+                set('UF', data.address?.state);
+                if (focarProximo) setTimeout(() => focarProximoCampo(campo), 50);
             })
-            .catch(err => {
-                console.error(err);
-                alert('Erro ao consultar CNPJ.');
-                if (focarProximo) campo.nextElementSibling?.focus();
-            });
+            .catch(err => { console.error(err); alert('Erro ao consultar CNPJ.'); if (focarProximo) focarProximoCampo(campo); });
     }
 
-
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            let modal = document.getElementById('modalBg');
-    
-            if (modal.style.display === 'flex') {
-                fecharModal();
-                limparGrupo();
-            }
-        }
+    // ── DATA NASCIMENTO ────────────────────────────────────
+    document.getElementById('DataNasc').addEventListener('change', function () {
+        const p = this.value.split('/');
+        if (p.length !== 3 || p[2].length !== 4) return;
+        const data = new Date(+p[2], +p[1] - 1, +p[0]);
+        const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+        if (isNaN(data) || data > hoje || data.getFullYear() < 1900) { alert('Data de nascimento inválida.'); this.value = ''; }
     });
 
+    // ── DOCUMENTOS ─────────────────────────────────────────
+    document.getElementById('docArquivo').addEventListener('change', function () {
+        const f = this.files[0];
+        document.getElementById('docArquivoNome').textContent = f ? f.name : 'Escolher arquivo...';
+        this.closest('.form-group').querySelector('.forcli-file').classList.toggle('has-file', !!f);
+    });
 
-
-
-//==================== PARTE DE DOCUMENTOS ====================
+    function tamanhoNovos() {
+        return documentos.filter(d => d.novo).reduce((s, d) => s + (d.base64 ? d.base64.length : 0), 0);
+    }
+    function fmtBytes(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 
     function adicionarDocumento() {
-
-        let tipo = document.getElementById('docTipo').value;
-        let descricao = document.getElementById('docDescricao').value;
-        let fileInput = document.getElementById('docArquivo');
-
-        if (!fileInput.files[0]) {
-            alert('Selecione um arquivo');
+        const tipo      = document.getElementById('docTipo').value;
+        const descricao = document.getElementById('docDescricao').value;
+        const fileInput = document.getElementById('docArquivo');
+        if (!tipo) { alert('Selecione o tipo do documento.'); document.getElementById('docTipo').focus(); return; }
+        if (!fileInput.files[0]) { alert('Selecione um arquivo.'); return; }
+        const file = fileInput.files[0];
+        // base64 aumenta ~37%; o POST inteiro precisa caber no post_max_size do servidor
+        const estimado = tamanhoNovos() + Math.ceil(file.size * 1.37) + 200000;
+        if (POST_MAX_BYTES > 0 && estimado > POST_MAX_BYTES) {
+            alert('Arquivo grande demais para envio (' + fmtBytes(file.size) + '). Limite total do servidor: ' + fmtBytes(POST_MAX_BYTES / 1.37) + '. Salve os documentos já adicionados antes de anexar outro, ou reduza o arquivo.');
             return;
         }
-
-        let file = fileInput.files[0];
-        let reader = new FileReader();
-
+        const reader = new FileReader();
         reader.onload = function(e) {
-
-            documentos.push({
-                tipo: tipo,
-                descricao: descricao,
-                nome: file.name,
-                base64: e.target.result,
-                novo: true   // 👈 AQUI
-            });
-
+            documentos.push({ tipo, descricao, nome: file.name, base64: e.target.result, tamanho: file.size, novo: true });
             renderDocumentos();
-
             document.getElementById('docTipo').value = '';
             document.getElementById('docDescricao').value = '';
-            document.getElementById('docArquivo').value = '';
+            fileInput.value = '';
+            fileInput.dispatchEvent(new Event('change'));
         };
-
+        reader.onerror = () => alert('Não foi possível ler o arquivo selecionado.');
         reader.readAsDataURL(file);
     }
 
+    function iconeArquivo(nome) {
+        const ext = (nome.split('.').pop() || '').toLowerCase();
+        if (ext === 'pdf') return 'fa-file-pdf';
+        if (['jpg','jpeg','png','webp','gif'].includes(ext)) return 'fa-file-image';
+        if (['doc','docx'].includes(ext)) return 'fa-file-word';
+        return 'fa-file';
+    }
+
     function renderDocumentos() {
-
-        let html = '';
-
-        documentos.forEach((d, index) => {
-
-            html += `
-                <tr>
-                    <td>${d.tipo || d.Tipo}</td>
-                    <td>${d.descricao || d.Descricao}</td>
-                    <td>${d.nome || d.NomeArquivo}</td>
-                    <td>
-                        <button type="button" onclick="removerDoc(${index})">❌</button>
-                    </td>
-                </tr>
-            `;
-        });
-
-        document.getElementById('gridDocumentos').innerHTML = html;
-    }
-
-    function removerDoc(i) {
-        let doc = documentos[i];
-        if (doc.id) {
-            arquivos = arquivos.filter(a => a.id != doc.id);
-        }
-        documentos.splice(i, 1);
-        renderDocumentos();
-    }
-
-    document.querySelector('form').addEventListener('submit', function () {
-        let documentosFinal = documentos.map(d => ({
-            id: d.id || null,
-            tipo: d.tipo || d.Tipo,
-            descricao: d.descricao || d.Descricao,
-            nome: d.nome || d.NomeArquivo,
-            base64: d.base64 || null,
-            novo: d.novo || false
-        }));
-        document.getElementById('documentos_json').value = JSON.stringify(documentosFinal);
-    });
-
-    function renderArquivos() {
-
-        let html = '';
-
-        arquivos.forEach(a => {
-
-            html += `
-                <tr>
-                    <td>${a.Tipo || ''}</td>
-                    <td>${a.Descricao || ''}</td>
-                    <td>${a.NomeArquivo || ''}</td>
-                    <td style="white-space:nowrap;"> 
-                        <button type="button" class="btn-icon" onclick="abrirArquivo(${a.id})" title="Abrir">
-                            📄
-                        </button>
-
-                        <button type="button" class="btn-icon btn-danger" onclick="excluirArquivo(${a.id})" title="Excluir">
-                            ❌
-                        </button>
-                    </td>
-                </tr>
-            `;
-        });
-
-        document.getElementById('gridDocumentos').innerHTML = html;
-    }
-
-    function abrirArquivo(id) {
-
-        fetch(`?/gerencial/abrirArquivo=1&id=${id}`)
-            .then(res => res.json())
-            .then(data => {
-
-                let arquivo = data.rows?.[0];
-
-                if (!arquivo || !arquivo.ArquivoBase64) {
-                    alert('Arquivo não encontrado');
-                    console.log(data);
-                    return;
-                }
-
-                let base64 = arquivo.ArquivoBase64;
-                let mime = 'application/pdf';
-                
-                if (base64.includes('data:')) {
-                    mime = base64.split(';')[0].replace('data:', '');
-                    base64 = base64.split(',')[1];
-                }
-
-                const byteCharacters = atob(base64);
-                const byteNumbers = new Array(byteCharacters.length);
-
-                for (let i = 0; i < byteCharacters.length; i++) {
-                    byteNumbers[i] = byteCharacters.charCodeAt(i);
-                }
-
-                const byteArray = new Uint8Array(byteNumbers);
-                const blob = new Blob([byteArray], { type: mime });
-
-                const url = URL.createObjectURL(blob);
-                window.open(url, '_blank');
-            })
-            .catch(err => {
-                console.error(err);
-                alert('Erro ao abrir arquivo');
-            });
-    }
-
-    renderArquivos();
-
-    function excluirArquivo(id) {
-
-        if (!confirm('Tem certeza que deseja excluir este arquivo?')) {
+        const tbody = document.getElementById('gridDocumentos');
+        document.getElementById('docCount').textContent = documentos.length + (documentos.length === 1 ? ' arquivo' : ' arquivos');
+        if (!documentos.length) {
+            tbody.innerHTML = `<tr><td colspan="5"><div class="forcli-empty"><i class="fa-regular fa-folder-open"></i><span>Nenhum documento anexado</span></div></td></tr>`;
             return;
         }
+        tbody.innerHTML = documentos.map((d, index) => {
+            const nome = d.nome || d.NomeArquivo || '';
+            const tipo = d.tipo || d.Tipo || '';
+            const desc = d.descricao || d.Descricao || '';
+            const salvo = !!d.id;
+            return `
+                <tr>
+                    <td><span class="badge badge-accent">${escH(TIPOS_DOC[tipo] || tipo)}</span></td>
+                    <td>${desc ? escH(desc) : '<span class="text-muted">—</span>'}</td>
+                    <td class="forcli-filename" title="${escH(nome)}"><i class="fa-solid ${iconeArquivo(nome)}"></i> ${escH(nome)}${d.tamanho ? ` <small>(${fmtBytes(d.tamanho)})</small>` : ''}</td>
+                    <td>${salvo ? '<span class="badge badge-success">Salvo</span>' : '<span class="badge badge-warning">Pendente</span>'}</td>
+                    <td style="text-align:right;white-space:nowrap">
+                        ${salvo ? `<a class="btn-row" href="${urlArquivo(d.id)}" target="_blank" rel="noopener" title="Abrir / visualizar"><i class="fa-solid fa-eye"></i></a>` : ''}
+                        <button type="button" class="btn-row danger" onclick="removerDoc(${index})" title="${salvo ? 'Excluir documento' : 'Remover'}"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+        }).join('');
+    }
 
-        fetch(`?excluirArquivo=1&id=${id}`)
+    function urlArquivo(id) {
+        return `/gerencial/Cliente?abrirArquivo=1&raw=1&id=${encodeURIComponent(id)}`;
+    }
+    // mantido por compatibilidade: abre direto em nova aba (sem fetch → sem bloqueio de pop-up)
+    function abrirArquivo(id) { window.open(urlArquivo(id), '_blank'); }
+
+    function removerDoc(i) {
+        const doc = documentos[i];
+        if (!doc) return;
+        if (!doc.id) { documentos.splice(i, 1); renderDocumentos(); return; }
+        AdConfirm.open({
+            title: 'Excluir documento?',
+            message: 'O arquivo será removido definitivamente do cadastro.',
+            details: [['Tipo', TIPOS_DOC[doc.Tipo] || doc.Tipo || ''], ['Arquivo', doc.NomeArquivo || '']],
+            confirmText: 'Excluir',
+            variant: 'danger',
+            onConfirm: () => excluirArquivo(doc.id, true)
+        });
+    }
+
+    function excluirArquivo(id, confirmado = false) {
+        if (!confirmado) {
+            const i = documentos.findIndex(d => d.id == id);
+            if (i >= 0) removerDoc(i);
+            return;
+        }
+        fetch(`/gerencial/Cliente?excluirArquivo=1&id=${encodeURIComponent(id)}`)
             .then(res => res.text())
             .then(text => {
-
-                console.log("RAW:", text);
-
                 let data;
-                try {
-                    data = JSON.parse(text);
-                } catch (e) {
-                    console.error("Resposta inválida:", text);
-                    alert("Erro no servidor (JSON inválido)");
-                    return;
-                }
-
+                try { data = JSON.parse(text); }
+                catch (e) { console.error('Resposta inválida:', text); alert('Erro no servidor ao excluir arquivo.'); return; }
                 if (data.success) {
-                    arquivos = arquivos.filter(a => a.id != id);
-                    renderArquivos();
+                    arquivos   = arquivos.filter(a => a.id != id);
+                    documentos = documentos.filter(a => a.id != id);
+                    renderDocumentos();
                 } else {
                     alert(data.error || 'Erro ao excluir arquivo');
                 }
             })
-        .catch(err => {
-            console.error(err);
-            alert('Erro ao excluir arquivo');
-        });
+            .catch(err => { console.error(err); alert('Erro ao excluir arquivo'); });
     }
 
-// ==============================================
+    document.getElementById('formForcli').addEventListener('submit', function (e) {
+        const documentosFinal = documentos.filter(d => d.novo).map(d => ({
+            tipo: d.tipo, descricao: d.descricao || '', nome: d.nome, base64: d.base64, novo: true
+        }));
+        document.getElementById('documentos_json').value = JSON.stringify(documentosFinal);
+    });
 
-// ===========VALIDA DATA E NASCIMENTO===================
-document.getElementById('DataNasc').addEventListener('change', function () {
-
-    const data = new Date(this.value);
-    const hoje = new Date();
-
-    hoje.setHours(0,0,0,0);
-
-    if (data > hoje) {
-        alert('Data de nascimento inválida.');
-        this.value = '';
-        return;
-    }
-    if (data.getFullYear() < 1900) {
-        alert('Data de nascimento inválida.');
-        this.value = '';
-    }
-
-});
-
-function mascararData(campo) {
-    let v = campo.value.replace(/\D/g, '');
-    if (v.length > 2) {
-        v = v.replace(/^(\d{2})(\d)/, '$1/$2');
-    }
-    if (v.length > 5) {
-        v = v.replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
-    }
-    campo.value = v;
-}
-
+    renderDocumentos();
 </script>
+<?php if (empty($Alterando)): ?>
+<script>
+/* Foco inicial no cadastro novo */
+window.addEventListener('load', function () {
+    setTimeout(function () { var el = document.getElementById('Documento'); if (el) { el.focus(); if (el.select) el.select(); } }, 150);
+});
+</script>
+<?php endif; ?>
+</body>
+</html>

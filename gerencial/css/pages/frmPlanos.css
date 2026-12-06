@@ -1,0 +1,67 @@
+/* Planos (admin) — tokens do design-system; sem cores fixas (laranja + dark mode) */
+.pl-layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 1100px) { .pl-layout { grid-template-columns: 1fr; } }
+.pl-form { position: sticky; top: 20px; margin-bottom: 0; }
+.pl-form.is-edit { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--ring), var(--shadow-sm); }
+.pl-valor-input { font-weight: 700; }
+.pl-form textarea { resize: vertical; min-height: 96px; }
+
+.pl-list-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
+.pl-list-header h2 { font-size: 16px; font-weight: 700; color: var(--text); margin: 0; }
+.pl-list-header p { font-size: 12.5px; color: var(--text-muted); margin: 2px 0 0; }
+
+.pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+
+.pl-card {
+    position: relative; display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg, 14px);
+    box-shadow: var(--shadow-sm); overflow: hidden;
+    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+}
+.pl-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--accent-border); }
+.pl-card.is-featured { border: 2px solid var(--accent); box-shadow: 0 10px 28px -12px var(--accent), var(--shadow-sm); }
+.pl-card.is-editing { outline: 3px solid var(--ring); outline-offset: 0; }
+.pl-card.is-off .pl-card-top, .pl-card.is-off .pl-card-body { opacity: .72; }
+.pl-card.is-off .pl-card-top { background: var(--surface-2); }
+.pl-card.is-off .pl-int, .pl-card.is-off .pl-cent, .pl-card.is-off .pl-cur { color: var(--text-muted); }
+
+.pl-ribbon {
+    position: absolute; top: 14px; right: 14px; z-index: 1;
+    background: var(--brand-grad); color: #fff; font-size: 11px; font-weight: 700;
+    padding: 4px 10px; border-radius: 999px; letter-spacing: .02em; box-shadow: var(--shadow-sm);
+}
+.pl-ribbon i { font-size: 10px; margin-right: 3px; }
+
+.pl-card-top { padding: 20px 20px 16px; background: var(--header-tint); border-bottom: 1px solid var(--border); }
+.pl-card.is-featured .pl-card-top { background: var(--accent-soft); }
+.pl-card-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-right: 96px; }
+.pl-card:not(.is-featured) .pl-card-title { padding-right: 0; }
+.pl-card-title h3 { font-size: 16px; font-weight: 750; color: var(--text); margin: 0; }
+
+.pl-price { display: flex; align-items: baseline; margin-top: 12px; color: var(--text); }
+.pl-cur { font-size: 14px; font-weight: 700; color: var(--accent-dark); margin-right: 4px; }
+.pl-int { font-size: 36px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--accent-dark); }
+.pl-cent { font-size: 16px; font-weight: 700; color: var(--accent-dark); }
+.pl-per { font-size: 13px; color: var(--text-muted); margin-left: 4px; }
+
+.pl-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--text-muted); }
+.pl-meta i { color: var(--accent); margin-right: 3px; }
+
+.pl-card-body { padding: 16px 20px; flex: 1; }
+.pl-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pl-features li { display: flex; gap: 9px; font-size: 13px; color: var(--text); line-height: 1.4; }
+.pl-features i {
+    flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; margin-top: 1px;
+    background: var(--accent-soft); color: var(--accent); font-size: 9px;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.pl-nodesc { font-size: 13px; color: var(--text-muted); font-style: italic; margin: 0; }
+
+.pl-card-footer {
+    padding: 14px 20px 18px; border-top: 1px solid var(--border); background: var(--surface-2);
+    display: flex; flex-direction: column; gap: 10px;
+}
+.pl-toggle { width: 100%; justify-content: center; }
+.pl-footer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pl-footer-row .btn { width: 100%; justify-content: center; }
+.pl-del:hover { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }

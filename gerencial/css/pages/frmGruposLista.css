@@ -1,0 +1,9 @@
+/* frmGruposLista.css — lista de Grupos (tokens do design-system.css) */
+.gl-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+.table-toolbar { background: var(--header-tint); }
+#gruposTabela tr { transition: background .15s; }
+#gruposTabela tr:hover td { background: var(--accent-soft); }
+#gruposTabela tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gl-acoes { width: 56px; text-align: right; }
+.badge-accent { background: var(--accent-soft); color: var(--accent-dark); border: 1px solid var(--accent-border); }
+@media (max-width: 700px) { .gl-kpis { grid-template-columns: 1fr; } .input-search input { width: 100% !important; } }

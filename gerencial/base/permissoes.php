@@ -36,6 +36,8 @@ $paginasSistema = [
 
     'frmForcliExtrato.php' => 'Extrato Clientes',
 
+    'frmCrm.php' => 'CRM / Disparos',
+
     'frmDocumentos.php' => 'Geração de Documentos',
 
     'frmUser.php' => 'Usuários',

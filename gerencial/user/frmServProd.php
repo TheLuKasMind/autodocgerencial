@@ -157,258 +157,277 @@ if (!empty($dados['Grupo'])) {
     }
 }
 ?>
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title><?= $Alterando ? 'Editar Produto / Serviço' : 'Cadastro de Produto / Serviço' ?> - Autodoc</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <style>
-        /* Modal de seleção de grupo */
-        .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.48);backdrop-filter:blur(4px);display:none;justify-content:center;align-items:center;z-index:9999;animation:fadeIn .15s ease;padding:16px}
-        .modal{background:#fff;width:650px;max-width:100%;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,.2);max-height:85vh;overflow:hidden;display:flex;flex-direction:column;animation:modalUp .18s ease}
-        .modal h3{margin:0 0 16px;font-size:18px;color:#1e293b;font-weight:700}
-        .modal-search{width:100%;padding:11px 13px;border-radius:10px;border:1px solid #cbd5e1;font-size:14px;outline:none;transition:border .2s,box-shadow .2s}
-        .modal-search:focus{border-color:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.13)}
-        .modal table{width:100%;border-collapse:collapse;margin-top:0;font-size:14px}
-        .modal thead{background:#fff7ed}
-        .modal th{text-align:left;padding:12px;font-weight:700;color:#9a3412}
-        .modal td{padding:11px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer}
-        .modal tbody tr{transition:background .15s}.modal tbody tr:hover{background:#fff7ed}
-        .modal button{margin-top:16px;align-self:flex-end}
-        .modal-table-wrapper{max-height:380px;overflow-y:auto;margin-top:12px;border:1px solid #e2e8f0;border-radius:10px}
-        .modal-table-wrapper thead th{position:sticky;top:0;background:#fff7ed;z-index:2}
-        @keyframes modalUp{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
-        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-
-        /* ===== DESIGN MODERNO: CADASTRO DE PRODUTOS ===== */
-        .content{width:min(1180px,calc(100% - 40px));max-width:1180px;margin:30px auto 48px;padding:0}
-        .content>form{display:flex;flex-direction:column;gap:20px}
-        .page-title{font-size:28px;line-height:1.25;font-weight:750;letter-spacing:-.7px;color:#0f172a;margin:0 0 10px}
-        .page-subtitle{font-size:14px;line-height:1.6;color:#64748b;margin:0 0 2px;padding-top:2px}
-        .content .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 4px 18px rgba(15,23,42,.045);overflow:hidden}
-        .section-heading{display:flex;align-items:center;gap:11px;margin:0 0 22px;color:#1e293b;font-size:17px;font-weight:750;letter-spacing:-.2px}
-        .section-heading:before{content:"";display:block;width:4px;height:22px;border-radius:5px;background:#f97316;flex:0 0 4px}
-        .section-description{font-size:13px;color:#64748b;margin:-13px 0 20px 15px}
-        .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 18px}
-        .form-grid>div{min-width:0}
-        .content label{display:block;margin:0 0 7px;color:#334155;font-size:13px;font-weight:650}
-        .content input:not([type="checkbox"]):not([type="file"]),.content select,.content textarea{box-sizing:border-box;width:100%;min-height:43px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-family:inherit;font-size:14px;line-height:1.4;outline:none;transition:border-color .18s,box-shadow .18s,background .18s}
-        .content textarea{min-height:100px;resize:vertical}
-        .content input:not([type="checkbox"]):not([type="file"]):focus,.content select:focus,.content textarea:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.13)}
-        .content input[readonly]{background:#f8fafc;color:#64748b;cursor:default}
-        .content input[type="checkbox"]{width:17px;height:17px;accent-color:#ea580c;cursor:pointer;margin:0;flex:0 0 auto}
-        .content .checkbox{display:flex;align-items:center;gap:9px;align-self:end;min-height:43px;padding:0 2px}
-        .content .checkbox label{margin:0;cursor:pointer;font-weight:550;color:#475569}
-        .content .actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:0 2px}
-        .content .btn,.content .btn-secondary,.content .btn-excluir{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:10px 16px;border:1px solid transparent;border-radius:10px;font-size:14px;font-weight:700;text-decoration:none;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s}
-        .content .btn{background:#f97316;color:#fff;box-shadow:0 3px 8px rgba(249,115,22,.18)}
-        .content .btn:hover{background:#ea580c;box-shadow:0 5px 12px rgba(249,115,22,.23);transform:translateY(-1px)}
-        .content .btn-secondary{background:#fff;color:#334155;border-color:#cbd5e1}
-        .content .btn-secondary:hover{background:#f8fafc;border-color:#94a3b8}
-        .content .btn-excluir{background:#fff;color:#dc2626;border-color:#fecaca}
-        .content .btn-excluir:hover{background:#fef2f2;border-color:#fca5a5}
-        .content table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
-        .content table thead th{padding:13px 15px;background:#fff7ed;color:#9a3412;text-align:left;font-size:12px;font-weight:750;white-space:nowrap;border-bottom:1px solid #fed7aa}
-        .content table thead th:first-child{border-top-left-radius:9px}.content table thead th:last-child{border-top-right-radius:9px}
-        .content table tbody td{padding:13px 15px;color:#334155;border-bottom:1px solid #f1f5f9;vertical-align:middle}
-        .content table tbody tr:hover td{background:#fffaf5}
-        .content table tbody tr:last-child td{border-bottom:0}
-        .content .alert{padding:13px 16px;border-radius:11px;border:1px solid #e2e8f0;font-size:14px}
-        .content .alert.success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
-        .content .alert.error{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
-        .metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px;padding-top:20px;border-top:1px solid #f1f5f9}
-        .metric-card{padding:15px 16px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}
-        .metric-card label{color:#64748b!important;font-size:12px!important;margin-bottom:8px!important}
-        .metric-card input{font-weight:650}
-        .history-card{margin-top:0}
-        @media(max-width:850px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric-grid{grid-template-columns:1fr 1fr}.content{width:calc(100% - 28px);margin-top:22px}.content .card{padding:20px}}
-        @media(max-width:560px){.content{width:calc(100% - 22px);margin:16px auto 30px}.page-title{font-size:23px}.content .card{padding:16px;border-radius:13px}.form-grid,.metric-grid{grid-template-columns:1fr;gap:16px}.content .actions{align-items:stretch;flex-direction:column}.content .actions>*{width:100%;box-sizing:border-box}.modal{padding:18px}.content table{min-width:540px}.history-table-wrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:10px}.content table thead th{padding:11px}.content table tbody td{padding:11px}}
-    </style>
-</head>
+<?php $pageTitle = $Alterando ? 'Editar Produto / Serviço' : 'Novo Produto / Serviço'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmServProd.css?v=<?= @filemtime(__DIR__ . '/../css/pages/frmServProd.css') ?: time() ?>">
 <body>
-<?php include __DIR__ . '/../base/navbarUser.php'; ?>
-<div class="content">
-    <form method="post">
-        <div>
-            <div class="page-title"><?= $Alterando ? 'Editar Produto / Serviço' : 'Cadastro de Produto / Serviço' ?></div>
-            <div class="page-subtitle"><?= $Alterando ? 'Atualize as informações, preços e metas deste cadastro.' : 'Cadastre produtos e serviços e organize custos, preços e metas em um só lugar.' ?></div>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
+<?php
+$h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$vTipo = (string)($_POST['Tipo'] ?? ($dados['Tipo'] ?? 1));
+$vUn = (string)($_POST['Unidade'] ?? ($dados['Unidade'] ?? 1));
+$metaMensalVal = (int)($dados['MetaMensal'] ?? 0);
+$pctBar = max(0, min(100, (float)$percentual));
+?>
+<div class="page-content sp-page">
+
+    <form method="post" id="formServProd">
+
+        <div class="page-header">
+            <div class="page-header-left">
+                <h1><i class="fa-solid fa-box-open" style="color:var(--accent)"></i> <?= $Alterando ? 'Editar Produto / Serviço' : 'Novo Produto / Serviço' ?></h1>
+                <p><?= $Alterando ? 'Atualize as informações, preços e metas deste cadastro.' : 'Cadastre produtos e serviços com custos, preços e metas.' ?></p>
+            </div>
+            <div class="page-header-actions">
+                <a href="Produtos" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i> Voltar</a>
+            </div>
         </div>
 
         <?php if ($msgRetorno): ?>
-            <div class="alert <?= htmlspecialchars($tipoMsg, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($msgRetorno, ENT_QUOTES, 'UTF-8') ?></div>
+            <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'error' ?>">
+                <?= $h($msgRetorno) ?>
+            </div>
         <?php endif; ?>
 
-        <div class="card">
-            <h2 class="section-heading">Dados do produto ou serviço</h2>
-            <p class="section-description">Informações principais, classificação e valores comerciais.</p>
-            <div class="form-grid">
-                <div>
-                    <label for="Nome">Nome</label>
-                    <input type="text" id="Nome" name="Nome" placeholder="Nome do produto ou serviço" value="<?= htmlspecialchars($_POST['Nome'] ?? ($dados['Nome'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                </div>
-                <div>
-                    <label for="Codigo">Código</label>
-                    <input type="text" id="Codigo" placeholder="Código interno" value="<?= htmlspecialchars($dados['Codigo'] ?? '', ENT_QUOTES, 'UTF-8') ?>" readonly>
-                </div>
-                <div>
-                    <label for="grupo_nome">Grupo</label>
-                    <input type="hidden" name="grupo" id="grupo_id" value="<?= htmlspecialchars((string)($_POST['grupo'] ?? ($dados['Grupo'] ?? '')), ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="text" id="grupo_nome" value="<?= htmlspecialchars($nomeGrupo, ENT_QUOTES, 'UTF-8') ?>" placeholder="Clique para buscar..." onclick="abrirModal('grupo')" readonly>
-                </div>
-                <div>
-                    <label for="Tipo">Tipo</label>
-                    <select name="Tipo" id="Tipo">
-                        <option value="1" <?= (string)($_POST['Tipo'] ?? ($dados['Tipo'] ?? 1)) === '1' ? 'selected' : '' ?>>Serviço</option>
-                        <option value="2" <?= (string)($_POST['Tipo'] ?? ($dados['Tipo'] ?? 1)) === '2' ? 'selected' : '' ?>>Produto</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="Unidade">Unidade</label>
-                    <select name="Unidade" id="Unidade">
-                        <option value="1" <?= (string)($_POST['Unidade'] ?? ($dados['Unidade'] ?? 1)) === '1' ? 'selected' : '' ?>>Unidade</option>
-                        <option value="2" <?= (string)($_POST['Unidade'] ?? ($dados['Unidade'] ?? 1)) === '2' ? 'selected' : '' ?>>Pacote</option>
-                        <option value="3" <?= (string)($_POST['Unidade'] ?? ($dados['Unidade'] ?? 1)) === '3' ? 'selected' : '' ?>>Hora</option>
-                        <option value="4" <?= (string)($_POST['Unidade'] ?? ($dados['Unidade'] ?? 1)) === '4' ? 'selected' : '' ?>>Mensal</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="valorCusto">Valor de custo (R$)</label>
-                    <input type="text" id="valorCusto" name="valorCusto" inputmode="decimal" placeholder="0,00" value="<?= htmlspecialchars($_POST['valorCusto'] ?? (isset($dados['ValorCusto']) ? number_format((float)$dados['ValorCusto'], 2, ',', '.') : ''), ENT_QUOTES, 'UTF-8') ?>">
-                </div>
-                <div>
-                    <label for="valorVenda">Valor de venda (R$)</label>
-                    <input type="text" id="valorVenda" name="valorVenda" inputmode="decimal" placeholder="0,00" value="<?= htmlspecialchars($_POST['valorVenda'] ?? (isset($dados['ValorVenda']) ? number_format((float)$dados['ValorVenda'], 2, ',', '.') : ''), ENT_QUOTES, 'UTF-8') ?>">
-                </div>
-                <div class="checkbox">
-                    <input type="checkbox" name="SolicitaVeiculo" id="SolicitaVeiculo" <?= (isset($_POST['SolicitaVeiculo']) || (!isset($_POST['salvar']) && !isset($_POST['excluir']) && !empty($dados['SolicitaVeiculo']))) ? 'checked' : '' ?>>
-                    <label for="SolicitaVeiculo">Solicita dados do veículo</label>
-                </div>
-                <div class="checkbox">
-                    <input type="checkbox" id="inativo" name="inativo" value="1" <?= (isset($_POST['inativo']) || (!isset($_POST['salvar']) && !isset($_POST['excluir']) && (int)($dados['Inativo'] ?? 0) === 1)) ? 'checked' : '' ?>>
-                    <label for="inativo">Produto inativo</label>
-                </div>
-                <div style="grid-column:1/-1">
-                    <label for="Descricao">Descrição</label>
-                    <textarea placeholder="Descrição detalhada" id="Descricao" name="Descricao"><?= htmlspecialchars($_POST['Descricao'] ?? ($dados['Descricao'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
+        <?php if ($Alterando): ?>
+        <div class="sp-kpis">
+            <div class="kpi-card">
+                <div class="kpi-icon red"><i class="fa-solid fa-tags"></i></div>
+                <div><div class="kpi-label">Custo atual</div><div class="kpi-value">R$ <?= number_format((float)($dados['ValorCusto'] ?? 0), 2, ',', '.') ?></div></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon green"><i class="fa-solid fa-sack-dollar"></i></div>
+                <div><div class="kpi-label">Venda atual</div><div class="kpi-value">R$ <?= number_format((float)($dados['ValorVenda'] ?? 0), 2, ',', '.') ?></div></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon orange"><i class="fa-solid fa-bullseye"></i></div>
+                <div style="flex:1;min-width:0">
+                    <div class="kpi-label">Meta do mês</div>
+                    <div class="kpi-value"><?= $h($quantidadeMes) ?> <small>/ <?= $metaMensalVal ?: '—' ?></small></div>
                 </div>
             </div>
-            <div class="metric-grid">
-                <div class="metric-card">
-                    <label for="MetaMensal">Meta mensal (quantidade)</label>
-                    <input type="number" name="MetaMensal" id="MetaMensal" min="0" placeholder="Ex.: 100" value="<?= htmlspecialchars((string)($_POST['MetaMensal'] ?? ($dados['MetaMensal'] ?? '')), ENT_QUOTES, 'UTF-8') ?>">
+        </div>
+        <?php endif; ?>
+
+        <div class="section-card">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-solid fa-circle-info"></i></div>
+                <div>
+                    <h3>Dados do produto ou serviço</h3>
+                    <p>Informações principais e classificação.</p>
                 </div>
-                <div class="metric-card">
-                    <label for="quantidadeMes">Quantidade vendida no mês</label>
-                    <input type="text" id="quantidadeMes" readonly value="<?= htmlspecialchars((string)$quantidadeMes, ENT_QUOTES, 'UTF-8') ?>">
-                </div>
-                <div class="metric-card">
-                    <label for="percentualMeta">Progresso da meta</label>
-                    <input type="text" id="percentualMeta" readonly value="<?= number_format((float)$percentual, 1, ',', '.') ?> %">
+                <?php if ($Alterando): ?>
+                    <div class="sc-actions">
+                        <span class="badge <?= (int)($dados['Inativo'] ?? 0) === 1 ? 'badge-danger' : 'badge-success' ?>"><?= (int)($dados['Inativo'] ?? 0) === 1 ? 'Inativo' : 'Ativo' ?></span>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div class="section-card-body">
+                <div class="form-grid">
+                    <div class="form-group col-9">
+                        <label class="form-label" for="Nome">Nome <span class="sp-req">*</span></label>
+                        <input class="form-control" type="text" id="Nome" name="Nome" required
+                            placeholder="Nome do produto ou serviço"
+                            value="<?= $h($_POST['Nome'] ?? ($dados['Nome'] ?? '')) ?>">
+                    </div>
+                    <div class="form-group col-3">
+                        <label class="form-label" for="Codigo">Código</label>
+                        <input class="form-control" type="text" id="Codigo" placeholder="Automático"
+                            value="<?= $h($dados['Codigo'] ?? '') ?>" readonly>
+                    </div>
+
+                    <div class="form-group col-6">
+                        <label class="form-label" for="grupo_nome">Grupo</label>
+                        <input type="hidden" name="grupo" id="grupo_id"
+                            value="<?= $h($_POST['grupo'] ?? ($dados['Grupo'] ?? '')) ?>">
+                        <div class="ad-lookup">
+                            <input type="text" id="grupo_nome" readonly placeholder="Clique para pesquisar..."
+                                value="<?= $h($nomeGrupo) ?>" onclick="abrirModal('grupo')">
+                            <button type="button" title="Limpar" onclick="limparGrupo()"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar grupo" onclick="abrirModal('grupo')"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-group col-3">
+                        <label class="form-label" for="Tipo">Tipo</label>
+                        <select class="form-control" name="Tipo" id="Tipo">
+                            <option value="1" <?= $vTipo === '1' ? 'selected' : '' ?>>Serviço</option>
+                            <option value="2" <?= $vTipo === '2' ? 'selected' : '' ?>>Produto</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-3">
+                        <label class="form-label" for="Unidade">Unidade</label>
+                        <select class="form-control" name="Unidade" id="Unidade">
+                            <option value="1" <?= $vUn === '1' ? 'selected' : '' ?>>Unidade</option>
+                            <option value="2" <?= $vUn === '2' ? 'selected' : '' ?>>Pacote</option>
+                            <option value="3" <?= $vUn === '3' ? 'selected' : '' ?>>Hora</option>
+                            <option value="4" <?= $vUn === '4' ? 'selected' : '' ?>>Mensal</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group col-12">
+                        <label class="form-label" for="Descricao">Descrição</label>
+                        <textarea class="form-control" id="Descricao" name="Descricao" rows="3"
+                            placeholder="Descrição detalhada (opcional)"><?= $h($_POST['Descricao'] ?? ($dados['Descricao'] ?? '')) ?></textarea>
+                    </div>
+
+                    <div class="col-6">
+                        <label class="sp-switch">
+                            <input type="checkbox" name="SolicitaVeiculo" id="SolicitaVeiculo"
+                                <?= (isset($_POST['SolicitaVeiculo']) || (!isset($_POST['salvar']) && !isset($_POST['excluir']) && !empty($dados['SolicitaVeiculo']))) ? 'checked' : '' ?>>
+                            <span class="sp-switch-ui"></span>
+                            <span><strong>Solicita dados do veículo</strong><small>Pede placa/renavam ao lançar este item.</small></span>
+                        </label>
+                    </div>
+                    <div class="col-6">
+                        <label class="sp-switch">
+                            <input type="checkbox" id="inativo" name="inativo" value="1"
+                                <?= (isset($_POST['inativo']) || (!isset($_POST['salvar']) && !isset($_POST['excluir']) && (int)($dados['Inativo'] ?? 0) === 1)) ? 'checked' : '' ?>>
+                            <span class="sp-switch-ui"></span>
+                            <span><strong>Inativo</strong><small>Oculta o item nos novos lançamentos.</small></span>
+                        </label>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="card history-card">
-            <h2 class="section-heading">Histórico de custos e preços</h2>
-            <p class="section-description">Consulte as alterações anteriores de custo, venda e unidade.</p>
-            <div class="history-table-wrap">
-                <table>
-                    <thead><tr><th>Data</th><th>Custo</th><th>Preço de venda</th><th>Unidade</th></tr></thead>
-                    <tbody>
-                    <?php if (!empty($dadosCusto)): ?>
-                        <?php foreach ($dadosCusto as $custo): ?>
-                            <tr>
-                                <td><?= !empty($custo['Data']) ? date('d/m/Y', strtotime($custo['Data'])) : '—' ?></td>
-                                <td>R$ <?= number_format((float)$custo['ValorCusto'], 2, ',', '.') ?></td>
-                                <td>R$ <?= number_format((float)$custo['ValorVenda'], 2, ',', '.') ?></td>
-                                <td><?= htmlspecialchars($custo['UnidadeLiteral'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:24px">Nenhum histórico de custo cadastrado.</td></tr>
-                    <?php endif; ?>
-                    </tbody>
-                </table>
+        <div class="sp-two">
+            <div class="section-card">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-dollar-sign"></i></div>
+                    <div><h3>Valores</h3><p>Custo e preço de venda praticados.</p></div>
+                </div>
+                <div class="section-card-body">
+                    <div class="form-grid">
+                        <div class="form-group col-6">
+                            <label class="form-label" for="valorCusto">Valor de custo (R$)</label>
+                            <input class="form-control sp-money" type="text" id="valorCusto" name="valorCusto"
+                                inputmode="decimal" placeholder="0,00"
+                                value="<?= $h($_POST['valorCusto'] ?? (isset($dados['ValorCusto']) ? number_format((float)$dados['ValorCusto'], 2, ',', '.') : '')) ?>">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label" for="valorVenda">Valor de venda (R$)</label>
+                            <input class="form-control sp-money" type="text" id="valorVenda" name="valorVenda"
+                                inputmode="decimal" placeholder="0,00"
+                                value="<?= $h($_POST['valorVenda'] ?? (isset($dados['ValorVenda']) ? number_format((float)$dados['ValorVenda'], 2, ',', '.') : '')) ?>">
+                        </div>
+                        <div class="col-12">
+                            <div class="sp-margin" id="spMargem">Margem: —</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="section-card-header">
+                    <div class="sc-icon"><i class="fa-solid fa-bullseye"></i></div>
+                    <div><h3>Meta mensal</h3><p>Acompanhe a meta de vendas do mês.</p></div>
+                </div>
+                <div class="section-card-body">
+                    <div class="form-grid">
+                        <div class="form-group col-6">
+                            <label class="form-label" for="MetaMensal">Meta (quantidade)</label>
+                            <input class="form-control" type="number" name="MetaMensal" id="MetaMensal"
+                                min="0" placeholder="Ex.: 100"
+                                value="<?= $h($_POST['MetaMensal'] ?? ($dados['MetaMensal'] ?? '')) ?>">
+                        </div>
+                        <div class="form-group col-6">
+                            <label class="form-label" for="quantidadeMes">Vendido no mês</label>
+                            <input class="form-control" type="text" id="quantidadeMes" readonly value="<?= $h($quantidadeMes) ?>">
+                        </div>
+                        <div class="col-12">
+                            <div class="sp-progress-label">
+                                <span>Progresso</span>
+                                <strong id="percentualMeta"><?= number_format((float)$percentual, 1, ',', '.') ?> %</strong>
+                            </div>
+                            <div class="sp-progress"><div style="width:<?= number_format($pctBar, 1, '.', '') ?>%"></div></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <div class="actions">
-            <a href="Produtos" class="btn-secondary">← Listar produtos</a>
+        <?php if ($Alterando): ?>
+        <div class="section-card">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div><h3>Histórico de custos e preços</h3><p>Alterações anteriores de custo, venda e unidade.</p></div>
+                <div class="sc-actions"><span class="badge"><?= count($dadosCusto ?: []) ?> registro(s)</span></div>
+            </div>
+            <div class="section-card-body sp-nopad">
+                <?php if (!empty($dadosCusto)): ?>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead><tr><th>Data</th><th class="text-right">Custo</th><th class="text-right">Preço de venda</th><th>Unidade</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($dadosCusto as $custo): ?>
+                                    <tr>
+                                        <td><?= !empty($custo['Data']) ? date('d/m/Y', strtotime($custo['Data'])) : '—' ?></td>
+                                        <td class="text-right">R$ <?= number_format((float)$custo['ValorCusto'], 2, ',', '.') ?></td>
+                                        <td class="text-right">R$ <?= number_format((float)$custo['ValorVenda'], 2, ',', '.') ?></td>
+                                        <td><span class="badge"><?= $h($custo['UnidadeLiteral'] ?? '') ?></span></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <div class="sp-empty"><i class="fa-regular fa-folder-open"></i> Nenhum histórico de custo cadastrado.</div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <div class="sp-actionbar">
+            <a href="Produtos" class="btn btn-outline"><i class="fa-solid fa-xmark"></i> Cancelar</a>
             <?php if ($Alterando): ?>
-                <button type="submit" name="excluir" class="btn-excluir" onclick="return confirm('Tem certeza que deseja excluir este Produto / Serviço? Essa ação não pode ser desfeita.')">🗑 Excluir</button>
+                <button type="button" class="btn btn-danger" onclick="confirmarExclusao()"><i class="fa-solid fa-trash"></i> Excluir</button>
             <?php endif; ?>
-            <button type="submit" name="salvar" class="btn">💾 Salvar</button>
+            <button type="submit" name="salvar" class="btn btn-accent"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
         </div>
+        <?php if ($Alterando): ?>
+            <button type="submit" name="excluir" id="btnExcluirReal" hidden formnovalidate></button>
+        <?php endif; ?>
     </form>
-
-    <div class="modal-bg" id="modalBg">
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
-            <h3 id="modalTitulo">Selecionar grupo</h3>
-            <input type="text" id="modalBusca" class="modal-search" placeholder="Digite para buscar..." autocomplete="off">
-            <div class="modal-table-wrapper">
-                <table><thead><tr id="modalHead"></tr></thead><tbody id="modalBody"></tbody></table>
-            </div>
-            <button type="button" class="btn" onclick="fecharModal()">Fechar</button>
-        </div>
-    </div>
 </div>
+
 <script>
     const grupos = <?= json_encode($grupos ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-    let tipoModal = '';
-
-    document.getElementById('modalBusca').addEventListener('input', function () {
-        carregarModal(this.value.toLowerCase());
-    });
 
     function limparGrupo() {
         document.getElementById('grupo_id').value = '0';
         document.getElementById('grupo_nome').value = '';
     }
 
-    document.getElementById('modalBg').addEventListener('click', function (e) {
-        if (e.target === this) fecharModal();
-    });
-
-    function carregarModal(filtro = '') {
-        const head = document.getElementById('modalHead');
-        const body = document.getElementById('modalBody');
-        head.innerHTML = '';
-        body.innerHTML = '';
-        filtro = (filtro || '').toLowerCase();
-        if (tipoModal === 'grupo') {
-            document.getElementById('modalTitulo').innerText = 'Selecionar grupo';
-            head.innerHTML = '<th>Nome</th>';
-            (grupos || []).filter(g => (g.Nome || '').toLowerCase().includes(filtro)).forEach(g => {
-                const tr = document.createElement('tr');
-                const td = document.createElement('td');
-                td.textContent = g.Nome || '';
-                tr.appendChild(td);
-                tr.addEventListener('click', () => selecionarGrupo(g.Id, g.Nome || ''));
-                body.appendChild(tr);
-            });
-        }
-    }
-
     function selecionarGrupo(id, nome) {
         document.getElementById('grupo_id').value = id;
         document.getElementById('grupo_nome').value = nome;
-        fecharModal();
     }
 
     function abrirModal(tipo) {
-        tipoModal = tipo;
-        document.getElementById('modalBg').style.display = 'flex';
-        const input = document.getElementById('modalBusca');
-        input.value = '';
-        carregarModal('');
-        setTimeout(() => input.focus(), 50);
+        if (tipo !== 'grupo') return;
+        AdSearch.open({
+            title: 'Selecionar grupo',
+            subtitle: 'Grupos de produtos e serviços',
+            icon: 'fa-layer-group',
+            placeholder: 'Digite o nome do grupo...',
+            items: grupos || [],
+            columns: [{ key: 'Nome', label: 'Grupo', main: true }],
+            searchKeys: ['Nome'],
+            avatar: false,
+            allowClear: true,
+            onClear: limparGrupo,
+            onSelect: g => selecionarGrupo(g.Id, g.Nome || '')
+        });
     }
 
-    function fecharModal() {
-        document.getElementById('modalBg').style.display = 'none';
+    function confirmarExclusao() {
+        AdConfirm.open({
+            title: 'Excluir produto / serviço?',
+            message: 'Essa ação não pode ser desfeita.',
+            details: [['Nome', document.getElementById('Nome').value || '—'], ['Código', document.getElementById('Codigo').value || '—']],
+            confirmText: 'Excluir',
+            variant: 'danger',
+            onConfirm: () => document.getElementById('btnExcluirReal').click()
+        });
     }
 
     function formatarMoeda(campo) {
@@ -416,13 +435,27 @@ if (!empty($dados['Grupo'])) {
         valor = (Number(valor) / 100).toFixed(2).replace('.', ',');
         campo.value = valor.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
-
-    document.getElementById('valorVenda')?.addEventListener('input', function () { formatarMoeda(this); });
-    document.getElementById('valorCusto')?.addEventListener('input', function () { formatarMoeda(this); });
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && document.getElementById('modalBg').style.display === 'flex') fecharModal();
-    });
+    function num(v) { return parseFloat((v || '0').replace(/\./g, '').replace(',', '.')) || 0; }
+    function atualizarMargem() {
+        const c = num(document.getElementById('valorCusto').value), v = num(document.getElementById('valorVenda').value);
+        const el = document.getElementById('spMargem');
+        if (!v) { el.textContent = 'Margem: —'; el.className = 'sp-margin'; return; }
+        const m = v - c, p = (m / v) * 100;
+        el.innerHTML = '<i class="fa-solid fa-chart-line"></i> Margem: <strong>R$ ' + m.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '</strong> (' + p.toLocaleString('pt-BR', {maximumFractionDigits: 1}) + '%)';
+        el.className = 'sp-margin ' + (m >= 0 ? 'pos' : 'neg');
+    }
+    ['valorVenda', 'valorCusto'].forEach(id => document.getElementById(id)?.addEventListener('input', function () { formatarMoeda(this); atualizarMargem(); }));
+    atualizarMargem();
 </script>
+
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
+<?php if (empty($Alterando)): ?>
+<script>
+/* Foco inicial no cadastro novo */
+window.addEventListener('load', function () {
+    setTimeout(function () { var el = document.getElementById('Nome'); if (el) { el.focus(); if (el.select) el.select(); } }, 150);
+});
+</script>
+<?php endif; ?>
 </body>
 </html>

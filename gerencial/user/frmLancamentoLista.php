@@ -280,1358 +280,503 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
 }
 
 ?>
-<!DOCTYPE html>
-<html>
-
-<head>
-    <meta charset="UTF-8">
-    <title>Lista de Pedidos</title>
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="stylesheet" href="/gerencial/css/home.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<?php $pageTitle = 'Pedidos e Vendas'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
 <style>
-  
-
-    .status-processo{
-        font-weight: 700;
-        text-align: center;
-        border-radius: 999px;
-        padding: 8px 12px;
-        font-size: 12px;
-        min-width: 130px;
-        display: inline-block;
-        letter-spacing: .3px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    }
-
-    .processo-andamento{
-        background: #fef3c7;
-        color: #92400e;
-        border: 1px solid #f59e0b;
-        animation: pulseStatus 1.8s infinite;
-    }
-
-    .processo-concluido{
-        background: #dcfce7;
-        color: #166534;
-        border: 1px solid #22c55e;
-    }
-
-    @keyframes pulseStatus{
-        0%{
-            box-shadow: 0 0 0 0 rgba(245,158,11,.5);
-        }
-        70%{
-            box-shadow: 0 0 0 8px rgba(245,158,11,0);
-        }
-        100%{
-            box-shadow: 0 0 0 0 rgba(245,158,11,0);
-        }
-    }
-
-    .lista-clientes {
-        max-height: 300px;
-        overflow-y: auto;
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        margin-top: 10px;
-    }
-
-    .cliente-item {
-        padding: 10px;
-        cursor: pointer;
-        border-bottom: 1px solid #f1f1f1;
-    }
-
-    .cliente-item:hover {
-        background: #fff7ed;
-    }
-    
-
-    
-    @keyframes modalFade{
-        from{
-            opacity:0;
-            transform:scale(.96);
-        }
-        to{
-            opacity:1;
-            transform:scale(1);
-        }
-    }
-    
-     
-        .totais-card{
-            width: 320px;
-            text-align: right;
-            font-size: 16px;
-        }
-        
-        .totais-card div{
-            margin: 6px 0;
-        }
-
-
-        .totais-container{
-            display:flex;
-            justify-content:flex-end;
-            gap:15px;
-            margin-top:20px;
-            flex-wrap:wrap;
-        }
-        
-        .totais-card{
-            background:#fff;
-            border:1px solid #f97316;
-            border-radius:10px;
-            padding:15px 20px;
-            min-width:180px;
-            box-shadow:0 4px 12px rgba(0,0,0,0.05);
-            text-align:right;
-            transition:.2s;
-        }
-        
-        .totais-card:hover{
-            transform:translateY(-2px);
-            box-shadow:0 8px 18px rgba(0,0,0,0.08);
-        }
-        
-        .totais-label{
-            display:block;
-            font-size:13px;
-            color:#777;
-            margin-bottom:5px;
-        }
-        
-        .totais-valor{
-            font-size:20px;
-            font-weight:700;
-            color:#f97316;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 15px;
-            align-items: end;
-        }
-        
-        /* TABLET */
-        @media (max-width: 1024px) {
-            .form-grid {
-                grid-template-columns: repeat(3, 1fr);
-            }
-        }
-        
-        /* MOBILE */
-        @media (max-width: 600px) {
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-
-        /* ===== MODAL PADRÃO DO SISTEMA ===== */
-        
-        .modal-bg {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.45);
-            backdrop-filter: blur(3px);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            animation: fadeIn 0.15s ease;
-        }
-        
-        .modal {
-            background: #ffffff;
-            width: 650px;
-            max-width: 95%;
-            border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 12px 35px rgba(0,0,0,0.18);
-            max-height: 80vh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            animation: modalUp 0.18s ease;
-        }
-        
-        .modal h3 {
-            margin: 0 0 12px 0;
-            font-size: 18px;
-            color: #333;
-        }
-        
-        .modal-search {
-            width: 100%;
-            padding: 10px 12px;
-            border-radius: 8px;
-            border: 1px solid #dcdcdc;
-            font-size: 14px;
-            outline: none;
-            transition: border 0.2s, box-shadow 0.2s;
-        }
-        
-        .modal-search:focus {
-            border-color: #ea580c;
-            box-shadow: 0 0 0 2px rgba(234,88,12,0.15);
-        }
-        
-        .modal table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 12px;
-            font-size: 14px;
-        }
-        
-        .modal thead {
-            background: #fff7ed;
-        }
-        
-        .modal th {
-            text-align: left;
-            padding: 10px;
-            font-weight: 600;
-            color: #9a3412;
-        }
-        
-        .modal td {
-            padding: 9px 10px;
-            border-bottom: 1px solid #eee;
-            cursor: pointer;
-        }
-        
-        .modal tbody {
-            overflow-y: auto;
-        }
-        
-        .modal tbody tr {
-            transition: background 0.15s;
-        }
-        
-        .modal tbody tr:hover {
-            background: #fff7ed;
-        }
-        
-        
-        .modal button {
-            margin-top: 15px;
-            align-self: flex-end;
-        }
-        
-        
-        @keyframes modalUp {
-            from {
-                transform: translateY(15px);
-                opacity: 0;
-            }
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-    
-    
-    
-        .modal-table-wrapper{
-            max-height: 380px;
-            overflow-y: auto;
-            margin-top: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-        
-        .modal-table-wrapper thead th{
-            position: sticky;
-            top: 0;
-            background: #fff7ed;
-            z-index: 2;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar{
-            width: 8px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-track{
-            background: #f1f1f1;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb{
-            background: #d6d6d6;
-            border-radius: 10px;
-        }
-        
-        .modal-table-wrapper::-webkit-scrollbar-thumb:hover{
-            background: #bdbdbd;
-        }
-
-        .modal-table-wrapper {
-            height: 320px; 
-            max-height: 320px;
-            overflow-y: auto;
-            margin-top: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-
-        /*.status-pago{*/
-        /*    background: #dcfce7;*/
-        /*    color: #166534;*/
-        /*    font-weight: 700;*/
-        /*    border-radius: 6px;*/
-        /*    text-align: center;*/
-        /*}*/
-        .status-pago{
-            background: #dcfce7;
-            color: #166534;
-            font-weight: 700;
-            border-radius: 6px;
-            text-align: center;
-        }
-        
-        .status-aberto{
-            background: #fef9c3;
-            color: #854d0e;
-            font-weight: 700;
-            border-radius: 6px;
-            text-align: center;
-        }
-
-    
-
-        /* ==========================================================
-           AUTODOC — CAMADA VISUAL MODERNA
-           Mantém as rotas, filtros, consultas e ações existentes.
-           ========================================================== */
-        :root {
-            --pd-orange: #f97316;
-            --pd-orange-dark: #ea580c;
-            --pd-orange-soft: #fff7ed;
-            --pd-text: #1f2937;
-            --pd-muted: #6b7280;
-            --pd-border: #e5e7eb;
-            --pd-bg: #f8fafc;
-            --pd-green: #15803d;
-            --pd-red: #b91c1c;
-        }
-
-        body {
-            background: var(--pd-bg);
-            color: var(--pd-text);
-            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }
-
-        .content {
-            width: min(100% - 48px, 1440px);
-            max-width: 1440px;
-            margin: 0 auto;
-            padding: 28px 0 42px;
-            box-sizing: border-box;
-        }
-
-        .page-heading {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 7px;
-            margin: 0 0 24px;
-            min-width: 0;
-        }
-
-        .page-title {
-            display: block;
-            position: static;
-            margin: 0;
-            padding: 0;
-            color: #111827;
-            font-size: clamp(24px, 3vw, 30px);
-            font-weight: 750;
-            letter-spacing: -.7px;
-            line-height: 1.25;
-            overflow-wrap: anywhere;
-        }
-
-        .page-description {
-            display: block;
-            position: static;
-            margin: 0;
-            padding: 0;
-            max-width: 100%;
-            color: var(--pd-muted);
-            font-size: 14px;
-            font-weight: 400;
-            line-height: 1.55;
-            overflow-wrap: anywhere;
-        }
-
-        .card {
-            margin: 0 0 20px;
-            padding: 20px;
-            border: 1px solid var(--pd-border);
-            border-radius: 13px;
-            background: #fff;
-            box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
-            box-sizing: border-box;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 18px 16px;
-            align-items: end;
-        }
-
-        .form-grid > div {
-            min-width: 0;
-        }
-
-        .form-grid label {
-            display: block;
-            margin: 0 0 7px;
-            color: #374151;
-            font-size: 12px;
-            font-weight: 650;
-        }
-
-        .form-grid input:not([type="hidden"]),
-        .form-grid select,
-        input[type="text"],
-        input[type="date"],
-        select {
-            width: 100%;
-            min-height: 41px;
-            box-sizing: border-box;
-            padding: 9px 11px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            outline: none;
-            background: #fff;
-            color: var(--pd-text);
-            font: inherit;
-            font-size: 13px;
-            transition: border-color .18s ease, box-shadow .18s ease;
-        }
-
-        .form-grid input:focus,
-        .form-grid select:focus,
-        input[type="text"]:focus,
-        input[type="date"]:focus,
-        select:focus {
-            border-color: var(--pd-orange);
-            box-shadow: 0 0 0 3px rgba(249, 115, 22, .13);
-        }
-
-        .actions {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 9px;
-            padding-top: 17px;
-            border-top: 1px solid #f1f5f9;
-        }
-
-        .btn,
-        .btn-secondary,
-        .actions a,
-        .actions button {
-            display: inline-flex;
-            min-height: 39px;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            box-sizing: border-box;
-            padding: 9px 15px;
-            border: 1px solid var(--pd-orange);
-            border-radius: 8px;
-            background: var(--pd-orange);
-            color: #fff !important;
-            font-family: inherit;
-            font-size: 13px;
-            font-weight: 650;
-            text-decoration: none;
-            cursor: pointer;
-            box-shadow: 0 2px 4px rgba(234, 88, 12, .10);
-            transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
-        }
-
-        .btn:hover,
-        .actions a:hover,
-        .actions button:hover {
-            border-color: var(--pd-orange-dark);
-            background: var(--pd-orange-dark);
-            box-shadow: 0 4px 10px rgba(234, 88, 12, .16);
-            transform: translateY(-1px);
-        }
-
-        .btn-secondary {
-            border-color: #e5e7eb;
-            background: #fff;
-            color: #374151 !important;
-            box-shadow: none;
-        }
-
-        .btn-secondary:hover {
-            border-color: #fdba74;
-            background: #fff7ed;
-            color: #374151 !important;
-            transform: translateY(-1px);
-        }
-
-        .content > form > div[style*="margin-bottom"] {
-            margin: 0 0 12px !important;
-        }
-
-        .content > form > div[style*="margin-bottom"] .btn {
-            background: #15803d;
-            border-color: #15803d;
-        }
-
-        .content > form > div[style*="margin-bottom"] .btn:hover {
-            background: #166534;
-            border-color: #166534;
-        }
-
-        .content .card:has(table) {
-            padding: 0;
-            overflow-x: auto;
-        }
-
-        .content table {
-            width: 100%;
-            min-width: 1050px;
-            border-collapse: separate;
-            border-spacing: 0;
-            text-align: left;
-            font-size: 13px;
-        }
-
-        .content table thead th {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--pd-border);
-            background: #f9fafb;
-            color: #6b7280;
-            font-size: 10px;
-            font-weight: 750;
-            letter-spacing: .055em;
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-
-        .content table tbody td {
-            padding: 13px 14px;
-            border-bottom: 1px solid #f1f5f9;
-            color: #374151;
-            font-size: 12px;
-            line-height: 1.45;
-            vertical-align: middle;
-        }
-
-        .content table tbody tr {
-            background: #fff;
-            transition: background .15s ease;
-        }
-
-        .content table tbody tr[onclick] {
-            cursor: pointer;
-        }
-
-        .content table tbody tr[onclick]:hover {
-            background: #fffaf5;
-        }
-
-        .content table tbody tr:last-child td {
-            border-bottom: 0;
-        }
-
-        .content table input[type="checkbox"] {
-            width: 16px;
-            height: 16px;
-            accent-color: var(--pd-orange);
-            cursor: pointer;
-        }
-
-        .status-processo {
-            min-width: 0;
-            padding: 5px 9px;
-            border-radius: 999px;
-            box-shadow: none;
-            font-size: 11px;
-            font-weight: 650;
-            letter-spacing: 0;
-            white-space: nowrap;
-        }
-
-        .processo-andamento {
-            border: 1px solid #fde68a;
-            background: #fffbeb;
-            color: #92400e;
-            animation: none;
-        }
-
-        .processo-concluido {
-            border: 1px solid #bbf7d0;
-            background: #f0fdf4;
-            color: #166534;
-        }
-
-        .status-pago,
-        .status-aberto {
-            padding: 7px 9px;
-            border-radius: 7px;
-            font-size: 11px;
-            white-space: nowrap;
-        }
-
-        .status-pago {
-            background: #f0fdf4;
-            color: #166534;
-        }
-
-        .status-aberto {
-            background: #fffbeb;
-            color: #92400e;
-        }
-
-        .totais-container {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(180px, 1fr));
-            gap: 14px;
-            margin-top: 18px;
-        }
-
-        .totais-card {
-            width: auto;
-            min-width: 0;
-            padding: 18px 20px;
-            border: 1px solid var(--pd-border);
-            border-radius: 12px;
-            background: #fff;
-            text-align: left;
-            box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
-            transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
-        }
-
-        .totais-card:hover {
-            border-color: #fed7aa;
-            box-shadow: 0 6px 16px rgba(15, 23, 42, .06);
-            transform: translateY(-1px);
-        }
-
-        .totais-label {
-            margin-bottom: 8px;
-            color: var(--pd-muted);
-            font-size: 12px;
-            font-weight: 550;
-        }
-
-        .totais-valor {
-            color: #111827;
-            font-size: clamp(20px, 2vw, 24px);
-            font-weight: 750;
-            letter-spacing: -.4px;
-            overflow-wrap: anywhere;
-        }
-
-        .modal-bg {
-            background: rgba(15, 23, 42, .48);
-            backdrop-filter: blur(4px);
-        }
-
-        .modal {
-            width: min(680px, calc(100% - 28px));
-            max-width: 680px;
-            padding: 22px;
-            border: 1px solid rgba(229, 231, 235, .9);
-            border-radius: 14px;
-            box-shadow: 0 20px 60px rgba(15, 23, 42, .22);
-        }
-
-        .modal h3 {
-            color: #111827;
-            font-size: 19px;
-            font-weight: 750;
-            letter-spacing: -.3px;
-        }
-
-        .modal-search {
-            min-height: 42px;
-            box-sizing: border-box;
-            border-color: #d1d5db;
-            border-radius: 8px;
-        }
-
-        .modal-table-wrapper {
-            border-color: var(--pd-border);
-            border-radius: 9px;
-        }
-
-        .modal table {
-            min-width: 0;
-            font-size: 13px;
-        }
-
-        .modal th {
-            background: #f9fafb;
-            color: #6b7280;
-            font-size: 10px;
-            letter-spacing: .05em;
-            text-transform: uppercase;
-        }
-
-        .modal td {
-            color: #374151;
-        }
-
-        .modal tbody tr:hover {
-            background: var(--pd-orange-soft);
-        }
-
-        .alert {
-            margin: 0 0 18px;
-            padding: 12px 15px;
-            border: 1px solid transparent;
-            border-radius: 9px;
-            font-size: 13px;
-        }
-
-        .alert.success {
-            border-color: #bbf7d0;
-            background: #f0fdf4;
-            color: #166534;
-        }
-
-        .alert.error {
-            border-color: #fecaca;
-            background: #fef2f2;
-            color: #991b1b;
-        }
-
-        @media (max-width: 1100px) {
-            .form-grid {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-            }
-            .content table {
-                min-width: 1050px;
-            }
-        }
-
-        @media (max-width: 700px) {
-            .content {
-                width: calc(100% - 24px);
-                padding: 20px 0 30px;
-            }
-            .page-heading {
-                gap: 6px;
-                margin-bottom: 20px;
-            }
-            .page-title {
-                font-size: clamp(23px, 6vw, 28px);
-                letter-spacing: -.45px;
-            }
-            .page-description {
-                font-size: 14px;
-                line-height: 1.6;
-            }
-            .card {
-                padding: 15px;
-                border-radius: 11px;
-            }
-            .form-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 14px 11px;
-            }
-            .actions {
-                align-items: stretch;
-            }
-            .actions .btn,
-            .actions a,
-            .actions button {
-                flex: 1 1 auto;
-            }
-            .totais-container {
-                grid-template-columns: 1fr;
-                gap: 10px;
-            }
-            .totais-card {
-                padding: 15px 17px;
-            }
-            .modal {
-                padding: 17px;
-            }
-        }
-
-        @media (max-width: 600px) {
-            .form-grid {
-                grid-template-columns: minmax(0, 1fr);
-            }
-            .content .card:has(table) {
-                max-width: 100%;
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
-            }
-            .content table {
-                min-width: 900px;
-            }
-            .totais-container {
-                display: flex;
-                flex-direction: column;
-                align-items: stretch;
-            }
-            .totais-card {
-                width: 100%;
-                min-width: 0;
-                box-sizing: border-box;
-                text-align: left;
-            }
-            .actions .btn,
-            .actions a,
-            .actions button {
-                width: 100%;
-                box-sizing: border-box;
-                justify-content: center;
-            }
-        }
-
-        @media (max-width: 420px) {
-            .form-grid {
-                grid-template-columns: minmax(0, 1fr);
-            }
-            .content {
-                width: calc(100% - 20px);
-            }
-            .card {
-                padding: 13px;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: .01ms !important;
-                transition-duration: .01ms !important;
-            }
-        }
-
-    </style>
-</head>
-
-<body>
-
-    <?php include __DIR__ . '/../base/navbarUser.php'; ?>
-
-    <div class="content">
-
-        <header class="page-heading">
-            <h1 class="page-title">Lista de Pedidos</h1>
-            <p class="page-description">Consulte, filtre e acompanhe os pedidos da sua empresa.</p>
-        </header>
-        <?php
-
-            $msgRetorno = "";
-            $tipoMsg = "";
-            if (isset($_SESSION['mensagem_sucesso'])) {
-                $msgRetorno = $_SESSION['mensagem_sucesso'];
-                $tipoMsg = "success";
-                unset($_SESSION['mensagem_sucesso']);
-            }
-            if (isset($_SESSION['mensagem_erro'])) {
-                $tipoMsg = "error";
-                $msgRetorno = $_SESSION['mensagem_erro'];
-                unset($_SESSION['mensagem_erro']);
-            }
-
-            if ($msgRetorno): ?>
-            <div class="alert <?= $tipoMsg ?>">
-                <?= htmlspecialchars($msgRetorno) ?>
+/* ── Pedidos & Vendas — estilos específicos ──────────────────── */
+
+/* Filtro colapsável */
+.filtros-pedidos { margin-bottom: 24px; }
+.filter-bar.fb-pedidos { grid-template-columns: repeat(12, minmax(0,1fr)); background: transparent; border: 0; padding: 0; margin: 0; box-shadow: none; }
+.fb-pedidos > .form-group { grid-column: span 2; }
+.fb-pedidos > .form-group.fb-wide { grid-column: span 3; }
+.fb-pedidos .form-label { display:flex; align-items:center; min-height:18px; }
+.fb-pedidos .form-label i { color: var(--accent); margin-right: 4px; font-size: 11px; }
+.filter-bar.fb-pedidos .filter-actions { grid-column: span 4; justify-content: flex-end; }
+@media (max-width: 1100px) { .fb-pedidos > .form-group { grid-column: span 4; } .fb-pedidos > .form-group.fb-wide { grid-column: span 6; } .filter-bar.fb-pedidos .filter-actions { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .fb-pedidos > .form-group, .fb-pedidos > .form-group.fb-wide, .filter-bar.fb-pedidos .filter-actions { grid-column: 1 / -1; } }
+.filtro-box { border-radius: var(--radius-md); border: 1px solid var(--border); overflow: hidden; margin-bottom: 24px; }
+.filtro-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 20px; background: var(--surface); cursor: pointer;
+    user-select: none; gap: 12px;
+}
+.filtro-header:hover { background: var(--surface-2); }
+.filtro-title { font-size: 14px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 10px; }
+.filtro-tags  { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.filtro-body  { padding: 20px; border-top: 1px solid var(--border); background: var(--surface); }
+.filtro-row   { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.filtro-row + .filtro-row { margin-top: 14px; }
+.filtro-actions { display: flex; gap: 10px; justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--border); margin-top: 16px; flex-wrap: wrap; }
+
+/* Tabela de pedidos */
+.td-cliente   { font-weight: 700; min-width: 140px; }
+.td-pagador   { color: var(--text-muted); font-size: 12px; }
+.td-veiculo   { font-size: 12px; color: var(--text-muted); }
+.td-valor     { font-weight: 700; text-align: right; white-space: nowrap; }
+.td-lucro     { text-align: right; font-size: 12px; white-space: nowrap; }
+.td-itens     { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+.td-obs       { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+
+/* Badge processo pulsando */
+@keyframes pulse-process { 0%,100%{ box-shadow: 0 0 0 0 rgba(217,119,6,.4); } 60%{ box-shadow: 0 0 0 6px rgba(217,119,6,0); } }
+.badge-processo-ativo { animation: pulse-process 2s infinite; }
+
+/* Barra flutuante de seleção */
+.selecao-bar {
+    position: sticky; bottom: 20px; z-index: 100;
+    display: none; justify-content: space-between; align-items: center;
+    padding: 14px 20px; border-radius: var(--radius-md);
+    background: var(--primary); color: #fff;
+    box-shadow: 0 8px 32px rgba(30,64,175,.35);
+    gap: 16px; flex-wrap: wrap;
+    animation: slideUp .2s ease;
+}
+.selecao-bar.show { display: flex; }
+.selecao-info { font-size: 14px; font-weight: 600; }
+.selecao-valor { font-size: 18px; font-weight: 800; }
+
+/* Modal de busca — reaproveitado em toda tela */
+.search-modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 9000;
+    background: rgba(15,23,42,.55); backdrop-filter: blur(6px);
+    align-items: flex-start; justify-content: center; padding: 60px 20px 20px;
+}
+.search-modal-backdrop.open { display: flex; }
+.search-modal-box {
+    width: 100%; max-width: 580px; background: var(--surface);
+    border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
+    overflow: hidden; animation: slideUp .2s ease;
+}
+.search-modal-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 20px 20px 0; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+}
+.search-modal-icon {
+    width: 42px; height: 42px; border-radius: var(--radius);
+    background: var(--accent-soft); color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+}
+.search-modal-title { font-size: 16px; font-weight: 700; color: var(--text); }
+.search-modal-sub   { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.search-modal-input-wrap {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+}
+.search-modal-input-wrap i { color: var(--text-subtle); font-size: 15px; }
+.search-modal-input {
+    flex: 1; border: none; outline: none; background: transparent;
+    font-size: 15px; color: var(--text); font-family: inherit;
+}
+.search-modal-input::placeholder { color: var(--text-subtle); }
+.search-modal-results { max-height: 320px; overflow-y: auto; }
+.search-modal-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; cursor: pointer; border-bottom: 1px solid var(--border);
+    transition: background .12s;
+}
+.search-modal-item:last-child { border-bottom: 0; }
+.search-modal-item:hover { background: var(--accent-soft); }
+.search-modal-item:hover .smi-nome { color: var(--accent-dark); }
+.smi-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--primary-soft); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex-shrink: 0;
+}
+.smi-nome { font-size: 14px; font-weight: 600; color: var(--text); }
+.smi-doc  { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+.search-modal-empty {
+    padding: 40px 20px; text-align: center; color: var(--text-muted); font-size: 13px;
+}
+.search-modal-footer {
+    padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface-2);
+    display: flex; justify-content: flex-end; gap: 8px;
+}
+
+/* Input com botão de busca interno */
+.input-busca-cliente {
+    position: relative;
+}
+.input-busca-cliente .form-control {
+    padding-right: 76px; cursor: pointer;
+}
+.input-busca-cliente .btn-limpar-cliente {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    display: flex; gap: 4px;
+}
+
+/* Responsivo */
+@media(max-width:768px){
+    .filtro-row { grid-template-columns: 1fr 1fr; }
+    .selecao-bar { flex-direction: column; align-items: flex-start; }
+}
+@media(max-width:480px){
+    .filtro-row { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="page-content">
+
+    <!-- ── Cabeçalho ── -->
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1><i class="fa-solid fa-cart-shopping" style="color:var(--accent);"></i> Pedidos e Vendas</h1>
+            <p>Registre, consulte e acompanhe os pedidos da sua empresa.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="Pedidos/ImprimirLista?<?= http_build_query(array_filter(['dataInicial'=>$dataInicial,'dataFinal'=>$dataFinal,'status'=>$statusFiltro,'cliente'=>$clienteFiltro,'repasse'=>$repasseFiltro,'CondPgto'=>$condicaoFiltro,'pedido'=>$pedidoFiltro,'placa'=>$placaFiltro])) ?>"
+               target="_blank" class="btn btn-outline">
+                <i class="fa-solid fa-print"></i> Imprimir
+            </a>
+            <a href="Pedido" class="btn btn-accent">
+                <i class="fa-solid fa-plus"></i> Novo Pedido
+            </a>
+        </div>
+    </div>
+
+    <!-- ── Alertas ── -->
+    <?php
+    $naoVerFinanceiro = $_SESSION['usuario_config_NaoVerDadosFinanceiro'] ?? 0;
+    $msgRetorno = ""; $tipoMsg = "";
+    if (isset($_SESSION['mensagem_sucesso'])) { $msgRetorno = $_SESSION['mensagem_sucesso']; $tipoMsg = "success"; unset($_SESSION['mensagem_sucesso']); }
+    if (isset($_SESSION['mensagem_erro']))    { $tipoMsg = "danger"; $msgRetorno = $_SESSION['mensagem_erro']; unset($_SESSION['mensagem_erro']); }
+    if ($msgRetorno): ?>
+    <div class="alert alert-<?= $tipoMsg === 'success' ? 'success' : 'danger' ?> mb-4">
+        <i class="fa-solid fa-<?= $tipoMsg === 'success' ? 'circle-check' : 'circle-xmark' ?>"></i>
+        <?= htmlspecialchars($msgRetorno) ?>
+    </div>
+    <?php endif; ?>
+
+    <!-- ── Filtros (sempre visíveis) ── -->
+    <?php $filtrosAtivos = array_filter([$statusFiltro, $clienteFiltro, $repasseFiltro, $condicaoFiltro, $statusProcessoFiltro, $pedidoFiltro, $placaFiltro]); ?>
+    <div class="section-card filtros-pedidos">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-sliders"></i></div>
+            <div>
+                <h3>Filtros</h3>
+                <p>Refine a lista de pedidos por período, cliente, status e mais</p>
             </div>
-            <?php endif;
-
-            if ($tipoMsg === 'success') {
-                $_POST = [];
-            }
-        ?>
-        <!-- ================= FILTROS NA PÁGINA ================= -->
-        <div class="card">
+            <div class="sc-actions">
+                <?php if (!empty($filtrosAtivos)): ?>
+                <span class="badge badge-accent"><?= count($filtrosAtivos) ?> filtro<?= count($filtrosAtivos)>1?'s':'' ?> ativo<?= count($filtrosAtivos)>1?'s':'' ?></span>
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="section-card-body">
             <form method="GET" id="formFiltro">
-
-                <div class="form-grid">
-                    <div>
-                        <label>Data Inicial</label>
-                        <input type="date" name="dataInicial" value="<?= $dataInicial ?>">
+                <input type="hidden" name="url" value="gerencial/Pedidos">
+                <div class="filter-bar fb-pedidos">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Data Inicial</label>
+                        <input type="date" name="dataInicial" class="form-control" value="<?= $dataInicial ?>">
                     </div>
-
-                    <div>
-                        <label>Status</label>
-                        <select name="status">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Data Final</label>
+                        <input type="date" name="dataFinal" class="form-control" value="<?= $dataFinal ?>">
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Status</label>
+                        <select name="status" class="form-control">
                             <option value="">Todos</option>
                             <option value="0" <?=($statusFiltro=='0')?'selected':''?>>Em Aberto</option>
                             <option value="2" <?=($statusFiltro=='2')?'selected':''?>>Orçamento</option>
                             <option value="1" <?=($statusFiltro=='1')?'selected':''?>>Pago</option>
                             <option value="3" <?=($statusFiltro=='3')?'selected':''?>>Débito</option>
-                            <option value="4" <?=($statusFiltro=='4')?'selected':''?>>Débito pago</option>
+                            <option value="4" <?=($statusFiltro=='4')?'selected':''?>>Débito Pago</option>
                         </select>
                     </div>
-
-                    <div>
-                        <label>Condição de Pagamento</label>
-                        <select name="CondPgto" id="CondPgto">
-
+                    <div class="form-group mb-0">
+                        <label class="form-label">Cond. Pagamento</label>
+                        <select name="CondPgto" class="form-control">
                             <option value="">Todas</option>
-
-                            <option value="1" <?=($condicaoFiltro=='1')?'selected':''?>>À Vista / Dinheiro</option>
+                            <option value="1" <?=($condicaoFiltro=='1')?'selected':''?>>Dinheiro</option>
                             <option value="2" <?=($condicaoFiltro=='2')?'selected':''?>>Pix</option>
-                            <option value="3" <?=($condicaoFiltro=='3')?'selected':''?>>Cartão de Crédito</option>
-                            <option value="4" <?=($condicaoFiltro=='4')?'selected':''?>>Cartão de Débito</option>
+                            <option value="3" <?=($condicaoFiltro=='3')?'selected':''?>>Cartão Crédito</option>
+                            <option value="4" <?=($condicaoFiltro=='4')?'selected':''?>>Cartão Débito</option>
                             <option value="5" <?=($condicaoFiltro=='5')?'selected':''?>>Cheque</option>
                             <option value="6" <?=($condicaoFiltro=='6')?'selected':''?>>30 Dias</option>
                             <option value="7" <?=($condicaoFiltro=='7')?'selected':''?>>60 Dias</option>
-
                         </select>
                     </div>
-
-                    <div>
-                        <label>Cliente</label>
-                        <input type="hidden" name="cliente" id="cliente_id" value="<?= $clienteFiltro ?>">
-                        <input type="text" id="cliente_nome" value="<?php
-                            if($clienteFiltro){
-                                $c = ExSqlNET("SELECT Nome FROM forcli WHERE Id='$clienteFiltro'");
-                                echo $c[0]['Nome'] ?? '';
-                            } ?>" placeholder="Clique para buscar..." onclick="abrirModal('cliente')" readonly>
+<div class="form-group mb-0">
+                        <label class="form-label">Nº Pedido</label>
+                        <input type="text" name="pedido" class="form-control" value="<?= htmlspecialchars($pedidoFiltro??'') ?>" placeholder="Código">
                     </div>
-
-                    <div>
-                        <label>Pagador</label>
-                        <input type="hidden" name="repasse" id="repasse_id" value="<?= $repasseFiltro ?>">
-                        <input type="text" id="repasse_nome" value="<?php
-                        if($repasseFiltro){
-                            $c = ExSqlNET("SELECT Nome FROM forcli WHERE Id='$repasseFiltro'");
-                            echo $c[0]['Nome'] ?? '';
-                        } ?>" placeholder="Clique para buscar..." onclick="abrirModal('repasse')" readonly>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Placa</label>
+                        <input type="text" name="placa" class="form-control" value="<?= htmlspecialchars($placaFiltro??'') ?>" placeholder="AAA-0000">
                     </div>
-
-                    <div>
-                        <label>Data Final</label>
-                        <input type="date" name="dataFinal" value="<?= $dataFinal ?>">
-                    </div>
-
-
-                     <div>
-                        <label>Pedido</label>
-                        <input type="text" name="pedido" id="pedido"
-                            value="<?= $_GET['pedido'] ?? '' ?>"
-                            placeholder="Digite o código do pedido">
-                    </div>
-                    
-                    <div>
-                        <label>Placa</label>
-                        <input type="text" name="placa" id="placa"
-                            value="<?= $_GET['placa'] ?? '' ?>"
-                            placeholder="Placa do veículo no pedido...">
-                    </div>
-                        
-
-                    <div>
-                        <label>Andamento Processo</label>
-                        <select name="statusProcesso" id="statusProcesso">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Processo</label>
+                        <select name="statusProcesso" class="form-control">
                             <option value="0" <?=($statusProcessoFiltro=='0')?'selected':''?>>Todos</option>
                             <option value="1" <?=($statusProcessoFiltro=='1')?'selected':''?>>Em Andamento</option>
                             <option value="2" <?=($statusProcessoFiltro=='2')?'selected':''?>>Concluído</option>
                         </select>
                     </div>
-
+<div class="form-group mb-0 fb-wide">
+                        <label class="form-label"><i class="fa-solid fa-user"></i> Cliente</label>
+                        <input type="hidden" name="cliente" id="cliente_id" value="<?= $clienteFiltro ?>">
+                        <div class="ad-lookup">
+                            <input type="text" id="cliente_nome" readonly placeholder="Clique para pesquisar..." onclick="abrirModal('cliente')"
+                                value="<?php if($clienteFiltro){ $c=ExSqlNET("SELECT Nome FROM forcli WHERE Id='$clienteFiltro'"); echo htmlspecialchars($c[0]['Nome']??''); } ?>">
+                            <button type="button" title="Limpar" onclick="limparInput('cliente')"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModal('cliente')"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-group mb-0 fb-wide">
+                        <label class="form-label"><i class="fa-solid fa-hand-holding-dollar"></i> Pagador</label>
+                        <input type="hidden" name="repasse" id="repasse_id" value="<?= $repasseFiltro ?>">
+                        <div class="ad-lookup">
+                            <input type="text" id="repasse_nome" readonly placeholder="Clique para pesquisar..." onclick="abrirModal('repasse')"
+                                value="<?php if($repasseFiltro){ $c=ExSqlNET("SELECT Nome FROM forcli WHERE Id='$repasseFiltro'"); echo htmlspecialchars($c[0]['Nome']??''); } ?>">
+                            <button type="button" title="Limpar" onclick="limparInput('repasse')"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModal('repasse')"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                    </div>
+                    <div class="filter-actions">
+                        <a href="Pedidos?limparFiltros=1" class="btn btn-outline"><i class="fa-solid fa-rotate"></i> Limpar</a>
+                        <button type="submit" class="btn btn-accent"><i class="fa-solid fa-magnifying-glass"></i> Consultar</button>
+                    </div>
                 </div>
-
-                <div class="actions" style="margin-top:20px;">
-                    <a href="Pedido" class="btn btn">Novo Pedido</a>
-                    <button type="submit" class="btn btn-secondary">Consultar</button>
-                    <button type="button" class="btn btn-secondary" onclick="imprimirLista()">
-                        🖨 Imprimir
-                    </button>
-
-                </div>
-
             </form>
         </div>
+    </div><!-- /filtros -->
 
-        <form method="POST">
-
-            <div style="margin-bottom:15px;">
-                <button type="submit" 
-                        name="marcar_pago" 
-                        class="btn"
-                        onclick="return confirm('Deseja realmente marcar os pedidos selecionados como pagos?')">
-                    ✔ Marcar selecionados como Pago
-                </button>
+    <!-- ── Tabela de pedidos ── -->
+    <form method="POST" id="formPedidos">
+    <div class="table-wrapper">
+        <div class="table-toolbar">
+            <div>
+                <div class="toolbar-title">
+                    <?= count($listaPedidos) ?> pedido<?= count($listaPedidos)!=1?'s':'' ?> encontrado<?= count($listaPedidos)!=1?'s':'' ?>
+                </div>
             </div>
-                    
+            <div style="display:flex;gap:8px;align-items:center;">
+                <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;color:var(--text-muted);">
+                    <input type="checkbox" id="checkTodos" onchange="marcarTodos(this)"
+                           style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;">
+                    Selecionar todos
+                </label>
+            </div>
+        </div>
 
-            <!-- ================= TABELA ================= -->
-            <div class="card">
-                <table>
-                    <thead>
-                        <tr>
-                            <!-- <th>ID</th> -->
-                           <th>
-                                <input type="checkbox" onclick="marcarTodos(this)">
-                            </th>
-                            <th>Código</th>
-                            <th>Data</th>
-                            <th>Cliente</th>
-                            <th>Pagador</th>
-                            <th>Itens</th>
-                            <!--<th>Cond.Pgto</th>-->
-                            <th>Obs</th>
-                            <th>Veículo</th>
-                            <!--<th>Status</th>-->
-                            <th style="text-align:center;">Processo</th>
-                            <th style="text-align:center;">Status</th>
-                            <th>Valor</th>
-                             <th>Lucro</th>
-                        </tr>
-                    </thead>
-                    
-                    <tbody>
-    
-                        <?php if(count($listaPedidos)>0): ?>
-                        <?php foreach($listaPedidos as $row): ?>
-    
-                        <tr onclick="window.location.href='/gerencial/Pedido?id=<?= $row['id'] ?>'">
-    
-                            <td>
-                                <!--<input type="checkbox" name="pedidos[]" value="<?= $row['id'] ?>" onclick="event.stopPropagation()">-->
-                                    <input 
-                                        type="checkbox"
-                                        name="pedidos[]"
-                                        value="<?= $row['id'] ?>"
-                                        onclick="event.stopPropagation(); calcularTotalSelecionados();">
-                            </td>
-                             <td><?= $row['Codigo'] ?></td>
-                            <td><?= date('d/m/Y', strtotime($row['Data'])) ?></td>
-                            <td><?= $row['ClienteNome'] ?></td>
-                            <td><?= $row['ClienteRepasseNome'] ?></td>
-                            <td><?= $row['Itens'] ?></td>
-                            <td><?= $row['Obs'] ?></td>
-                            <!--<td><?= $row['CondPgtoLiteral'] ?></td>-->
-                            <td><?= $row['Veiculo'] ?></td>
-                            <!--<td><?= $row['StatusLiteral'] ?></td>-->
-                            <!--<td class="<?= in_array($row['Status'], [1,4]) ? 'status-pago' : '' ?>">-->
-                            <!--    <?= $row['StatusLiteral'] ?>-->
-                            <!--</td>-->
-                            <td style="text-align:center;">
-                                <?php if ($row['StatusProcesso'] == 1): ?>
-                                    <span class="status-processo processo-andamento">
-                                        ⏳ Em Andamento
-                                    </span>
-                                <?php elseif ($row['StatusProcesso'] == 2): ?>
-                                    <span class="status-processo processo-concluido">
-                                        ✔ Concluído
-                                    </span>
-                                <?php else: ?>
-                                    <span></span>
-                                <?php endif; ?>
-                            </td>
-                            <td class="<?=
-                                in_array($row['Status'], [1,4]) 
-                                    ? 'status-pago' 
-                                    : (in_array($row['Status'], [0,3]) ? 'status-aberto' : '')
-                            ?>">
-                                <?= $row['StatusLiteral'] ?>
-                            </td>
-                            <td>R$ <?= number_format($row['Valor'],2,',','.') ?></td>
-                            <td>R$ <?= number_format($row['Lucro'] ?? 0, 2, ',', '.') ?></td>
-    
-                        </tr>
-    
-                        <?php endforeach; ?>
-                        <?php else: ?>
-    
-                        <tr>
-                            <td colspan="8">Nenhum pedido encontrado.</td>
-                        </tr>
-    
+        <div class="table-scroll">
+            <table class="data-table" id="tabelaPedidos">
+                <thead>
+                    <tr>
+                        <th style="width:40px;"></th>
+                        <th style="width:60px;">#</th>
+                        <th style="width:90px;">Data</th>
+                        <th>Cliente</th>
+                        <th>Pagador</th>
+                        <th>Itens</th>
+                        <th style="width:130px;">Veículo / Placa</th>
+                        <th style="text-align:center;width:100px;">Processo</th>
+                        <th style="text-align:center;width:100px;">Status</th>
+                        <th style="text-align:right;width:110px;">Valor</th>
+                        <?php if (!$naoVerFinanceiro): ?>
+                        <th style="text-align:right;width:90px;">Lucro</th>
                         <?php endif; ?>
-    
-                    </tbody>
-                    
-                </table>
-          </form>
+                        <th style="width:50px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!empty($listaPedidos)): ?>
+                    <?php foreach ($listaPedidos as $row): ?>
+                    <?php
+                        $statusClass = match((int)$row['Status']) {
+                            1       => 'badge-success',
+                            2       => 'badge-primary',
+                            4       => 'badge-muted',
+                            default => 'badge-warning',
+                        };
+                    ?>
+                    <tr onclick="window.location.href='Pedido?id=<?= $row['id'] ?>'" style="cursor:pointer;">
+                        <td onclick="event.stopPropagation()">
+                            <input type="checkbox" name="pedidos[]" value="<?= $row['id'] ?>"
+                                   onclick="event.stopPropagation(); atualizarSelecao();"
+                                   style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;">
+                        </td>
+                        <td style="font-size:12px;color:var(--text-muted);font-weight:600;"><?= $row['Codigo'] ?></td>
+                        <td style="font-size:12px;white-space:nowrap;"><?= date('d/m/Y', strtotime($row['Data'])) ?></td>
+                        <td>
+                            <div class="td-cliente"><?= htmlspecialchars($row['ClienteNome']??'') ?></div>
+                            <?php if (!empty($row['ClienteRepasseNome']) && $row['ClienteRepasseNome'] !== $row['ClienteNome']): ?>
+                            <div class="td-pagador">↳ <?= htmlspecialchars($row['ClienteRepasseNome']) ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td class="td-pagador"><?= htmlspecialchars($row['ClienteRepasseNome']??'') ?></td>
+                        <td class="td-itens" title="<?= htmlspecialchars($row['Itens']??'') ?>">
+                            <?= htmlspecialchars($row['Itens']??'') ?>
+                        </td>
+                        <td class="td-veiculo">
+                            <?php if (!empty($row['PlacaVeiculo'])): ?>
+                            <span style="font-family:monospace;font-weight:700;color:var(--text);letter-spacing:.5px;">
+                                <?= htmlspecialchars($row['PlacaVeiculo']) ?>
+                            </span><br>
+                            <?php endif; ?>
+                            <span style="font-size:11px;"><?= htmlspecialchars($row['Veiculo']??'') ?></span>
+                        </td>
+                        <td style="text-align:center;">
+                            <?php if ($row['StatusProcesso'] == 1): ?>
+                            <span class="badge badge-warning badge-processo-ativo">
+                                <i class="fa-solid fa-spinner fa-spin" style="font-size:9px;"></i> Andamento
+                            </span>
+                            <?php elseif ($row['StatusProcesso'] == 2): ?>
+                            <span class="badge badge-success">
+                                <i class="fa-solid fa-check"></i> Concluído
+                            </span>
+                            <?php endif; ?>
+                        </td>
+                        <td style="text-align:center;">
+                            <span class="badge <?= $statusClass ?>"><?= htmlspecialchars($row['StatusLiteral']) ?></span>
+                        </td>
+                        <td class="td-valor">R$&nbsp;<?= number_format($row['Valor'],2,',','.') ?></td>
+                        <?php if (!$naoVerFinanceiro): ?>
+                        <td class="td-lucro" style="color:<?= ($row['Lucro']??0)>0?'var(--success)':'var(--text-muted)' ?>">
+                            R$&nbsp;<?= number_format($row['Lucro']??0,2,',','.') ?>
+                        </td>
+                        <?php endif; ?>
+                        <td onclick="event.stopPropagation()">
+                            <a href="Pedido?id=<?= $row['id'] ?>" class="btn btn-sm btn-ghost btn-icon" title="Abrir">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <tr>
+                        <td colspan="<?= $naoVerFinanceiro ? 10 : 11 ?>">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-cart-shopping"></i>
+                                <h3>Nenhum pedido encontrado</h3>
+                                <p>Ajuste os filtros ou <a href="Pedido" style="color:var(--accent);">crie um novo pedido</a>.</p>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
         </div>
 
-        <div class="totais-container">
-        
-            <div class="totais-card">
-                <span class="totais-label">Total de Registros</span>
-                <span class="totais-valor"><?= count($listaPedidos) ?></span>
-            </div>
-        
-            <div class="totais-card">
-                <span class="totais-label">Total Geral</span>
-                <span class="totais-valor">
-                    R$ <?= number_format($totalGeral,2,',','.') ?>
-                </span>
-            </div>
-        
-            <div class="totais-card">
-                <span class="totais-label">Total Selecionados</span>
-                <span class="totais-valor">
-                    R$ <span id="totalSelecionados">0,00</span>
-                </span>
-            </div>
-        
+        <!-- Rodapé total -->
+        <?php if (!empty($listaPedidos) && !$naoVerFinanceiro): ?>
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:24px;padding:14px 20px;border-top:2px solid var(--border);background:var(--surface-2);">
+            <span style="font-size:13px;color:var(--text-muted);">Total do período:</span>
+            <span style="font-size:18px;font-weight:800;color:var(--accent);">
+                R$&nbsp;<?= number_format($totalGeral,2,',','.') ?>
+            </span>
         </div>
+        <?php endif; ?>
 
+    </div><!-- /table-wrapper -->
+
+    <!-- ── Barra flutuante de seleção ── -->
+    <div class="selecao-bar" id="selecaoBar">
+        <div>
+            <div class="selecao-info"><i class="fa-solid fa-check-square"></i> <span id="numSelecionados">0</span> pedido(s) selecionado(s)</div>
+            <div style="font-size:12px;opacity:.8;margin-top:2px;">Total: R$&nbsp;<span id="totalSelecionados">0,00</span></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,.4);" onclick="document.getElementById('checkTodos').checked=false;marcarTodos({checked:false});">
+                <i class="fa-solid fa-xmark"></i> Desmarcar
+            </button>
+            <button type="submit" name="marcar_pago" class="btn btn-success"
+                    onclick="return confirm('Marcar ' + document.getElementById('numSelecionados').textContent + ' pedido(s) como pago(s)?')">
+                <i class="fa-solid fa-check-double"></i> Marcar como Pago
+            </button>
+        </div>
     </div>
 
-    <!-- MODAL PADRÃO -->
-    <div class="modal-bg" id="modalBg">
-        <div class="modal">
-            <h3 id="modalTitulo"></h3>
-            <input type="text" id="modalBusca" class="modal-search" placeholder="Digite para buscar...">
+    </form><!-- /formPedidos -->
 
-            <div class="modal-table-wrapper">
-                <table>
-                    <thead>
-                        <tr id="modalHead"></tr>
-                    </thead>
-                    <tbody id="modalBody"></tbody>
-                </table>
-            </div>
+</div><!-- /page-content -->
 
-            <button class="btn" onclick="fecharModal()">Fechar</button>
-        </div>
-    </div>
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 
-    <script>
-    let tipoSelecionando = '';
-    let clientes = <?= json_encode($clientes ?? []) ?>;
-    
-    // function carregarModal(filtro = '') {
-    //     let head = document.getElementById('modalHead');
-    //     let body = document.getElementById('modalBody');
+<script>
+var tipoModal = '';
 
-    //     head.innerHTML = '';
-    //     body.innerHTML = '';
+/* ── Pesquisa de cliente / pagador (AdSearch) ── */
+function abrirModal(tipo) {
+    tipoModal = tipo;
+    AdSearch.open({
+        title: tipo === 'cliente' ? 'Selecionar Cliente' : 'Selecionar Pagador',
+        subtitle: 'Digite para filtrar pelo nome ou documento',
+        icon: tipo === 'cliente' ? 'fa-user' : 'fa-hand-holding-dollar',
+        placeholder: 'Buscar por nome ou documento...',
+        source: function (termo) {
+            return fetch('Pedidos?buscar_clientes=1&q=' + encodeURIComponent(termo || ''))
+                .then(function (r) { return r.json(); })
+                .then(function (d) { return Array.isArray(d) ? d : []; });
+        },
+        columns: [
+            { key: 'Nome', label: 'Nome', main: true },
+            { key: 'Documento', label: 'CPF/CNPJ', width: '170px' }
+        ],
+        onSelect: function (c) { selecionarCliente(c.id != null ? c.id : c.Id, c.Nome || ''); },
+        allowClear: true,
+        onClear: function () { limparInput(tipo); }
+    });
+}
 
-    //     filtro = filtro.toLowerCase();
-    //     let html = '';
+function fecharModal() { if (window.AdSearch) AdSearch.close(); }
 
-    //     if (tipoModal === 'cliente') {
-    //         tipoSelecionando = 'cliente';
-    //         document.getElementById('modalTitulo').innerText = 'Selecionar Cliente';
-    //         head.innerHTML = '<th>Nome</th><th>Documento</th>';
-
-    //         (clientes || [])
-    //             .filter(c => (c.Nome || '').toLowerCase().includes(filtro))
-    //             .forEach(c => {
-    //                 let nomeSeguro = (c.Nome || '').replace(/'/g, "\'");
-    //                 html += `
-    //                     <tr onclick="selecionarCliente(${c.id}, '${nomeSeguro}')">
-    //                         <td>${c.Nome}</td>
-    //                         <td>${c.Documento || ''}</td>
-    //                     </tr>`;
-    //             });
-    //     }
-
-    //     if (tipoModal === 'repasse') {
-    //         tipoSelecionando = 'repasse';
-    //         document.getElementById('modalTitulo').innerText = 'Selecionar Pagador';
-    //         head.innerHTML = '<th>Nome</th><th>Documento</th>';
-
-    //         (clientes || [])
-    //             .filter(c => (c.Nome || '').toLowerCase().includes(filtro))
-    //             .forEach(c => {
-    //                 let nomeSeguro = (c.Nome || '').replace(/'/g, "\'");
-    //                 html += `
-    //                     <tr onclick="selecionarCliente(${c.id}, '${nomeSeguro}')">
-    //                         <td>${c.Nome}</td>
-    //                         <td>${c.Documento || ''}</td>
-    //                     </tr>`;
-    //             });
-    //     }
-
-    //     body.innerHTML = html;
-    // }
-
-    function carregarModal(filtro = '') {
-        let head = document.getElementById('modalHead');
-        let body = document.getElementById('modalBody');
-
-        head.innerHTML = '';
-        body.innerHTML = '<tr><td colspan="2" style="text-align:center; color:#777;">A carregar...</td></tr>';
-
-        if (tipoModal === 'cliente') {
-            tipoSelecionando = 'cliente';
-            document.getElementById('modalTitulo').innerText = 'Selecionar Cliente';
-        } else if (tipoModal === 'repasse') {
-            tipoSelecionando = 'repasse';
-            document.getElementById('modalTitulo').innerText = 'Selecionar Pagador';
-        }
-
-        head.innerHTML = '<th>Nome</th><th>Documento</th>';
-
-        fetch(`Pedidos?buscar_clientes=1&q=${encodeURIComponent(filtro)}`)
-            .then(response => response.json())
-            .then(clientes => {
-                let html = '';
-                
-                if (!clientes || clientes.length === 0) {
-                    body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:#777;">Nenhum registo encontrado</td></tr>`;
-                    return;
-                }
-
-                clientes.forEach(c => {
-                    let nome = c.Nome || '';
-                    let documento = c.Documento || '';
-                    let nomeSeguro = nome.replace(/'/g, "\\'");
-                    
-                    html += `
-                        <tr onclick="selecionarCliente(${c.id}, '${nomeSeguro}')">
-                            <td>${nome}</td>
-                            <td>${documento}</td>
-                        </tr>`;
-                });
-
-                body.innerHTML = html;
-            })
-            .catch(error => {
-                console.error('Erro ao buscar clientes:', error);
-                body.innerHTML = `<tr><td colspan="2" style="text-align:center; color:red;">Erro ao carregar dados</td></tr>`;
-            });
+function selecionarCliente(id, nome) {
+    if (tipoModal === 'cliente') {
+        document.getElementById('cliente_id').value = id;
+        document.getElementById('cliente_nome').value = nome;
+    } else {
+        document.getElementById('repasse_id').value = id;
+        document.getElementById('repasse_nome').value = nome;
     }
+}
 
-    function abrirModal(tipo) {
-        tipoModal = tipo;
-        document.getElementById('modalBg').style.display = 'flex';
-        document.getElementById('modalBusca').value = '';
-        carregarModal('');
-        setTimeout(() => {
-            document.getElementById('modalBusca').focus();
-        }, 50);
+function limparInput(tipo) {
+    if (tipo === 'cliente') {
+        document.getElementById('cliente_id').value = 0;
+        document.getElementById('cliente_nome').value = '';
+    } else {
+        document.getElementById('repasse_id').value = 0;
+        document.getElementById('repasse_nome').value = '';
     }
+}
 
-    function fecharModal() {
-        document.getElementById('modalBg').style.display = 'none';
-    }
+/* ── Seleção ── */
+function marcarTodos(src) {
+    document.querySelectorAll('input[name="pedidos[]"]').forEach(function(c){ c.checked = src.checked; });
+    atualizarSelecao();
+}
 
-    function cancelarModal() {
-        if(tipoSelecionando === 'cliente'){
-            limparInput('cliente');
-        } else if(tipoSelecionando === 'repasse'){
-            limparInput('repasse');
-        }
-
-        fecharModal();
-    }
-
-    function selecionarCliente(id, nome) {
-        if (tipoSelecionando === 'cliente') {
-            document.getElementById("cliente_id").value = id;
-            document.getElementById("cliente_nome").value = nome;
-        } else {
-            document.getElementById("repasse_id").value = id;
-            document.getElementById("repasse_nome").value = nome;
-        }
-        fecharModal();
-    }
-
-    function limparInput(tipo) {
-        if(tipo === 'cliente'){
-            document.getElementById('cliente_id').value = 0;
-            document.getElementById('cliente_nome').value = '';
-        }else if(tipo === 'repasse'){
-            document.getElementById('repasse_id').value = 0;
-            document.getElementById('repasse_nome').value = '';
-        }
-    }
-
-    function abrirLancamento(id) {
-        window.location.href = 'Pedido?id=' + id;
-    }
-
-    function imprimirLista() {
-        const form = document.getElementById("formFiltro");
-
-        const formData = new FormData(form);
-
-        const url = new URLSearchParams(formData).toString();
-
-        window.open("Pedidos/ImprimirLista?" + url, "_blank");
-    }
-
-    function marcarTodos(source) {
-    
-        let checkboxes = document.querySelectorAll('input[name="pedidos[]"]');
-    
-        checkboxes.forEach(c => {
-            c.checked = source.checked;
-        });
-    
-        calcularTotalSelecionados();
-    }
-    
-    //FECHANDO QUALQUER MODAL
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            cancelarModal();
+function atualizarSelecao() {
+    var checked = document.querySelectorAll('input[name="pedidos[]"]:checked');
+    var total   = 0;
+    checked.forEach(function(cb){
+        var cells = cb.closest('tr').querySelectorAll('td');
+        // valor está na 10ª td (índice 9 = depois de: check,#,data,cliente,pagador,itens,veiculo,processo,status,valor)
+        var valCell = cells[9];
+        if (valCell) {
+            var v = valCell.innerText.replace('R$','').replace(/\./g,'').replace(',','.').trim();
+            var n = parseFloat(v);
+            if (!isNaN(n)) total += n;
         }
     });
-    
-    function calcularTotalSelecionados() {
-    
-        let total = 0;
-    
-        document.querySelectorAll('input[name="pedidos[]"]:checked')
-        .forEach(cb => {
-    
-            let valor = cb.closest("tr")
-                          .querySelectorAll("td")[10]
-                          .innerText
-                          .replace("R$", "")
-                          .replace(".", "")
-                          .replace(",", ".");
-    
-            total += parseFloat(valor);
-    
-        });
-    
-        document.getElementById("totalSelecionados").innerText =
-            total.toLocaleString('pt-BR', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
-    
-    }
-    
+    var n = checked.length;
+    document.getElementById('numSelecionados').textContent = n;
+    document.getElementById('totalSelecionados').textContent = total.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+    var bar = document.getElementById('selecaoBar');
+    bar.classList.toggle('show', n > 0);
+    var checkTodos = document.getElementById('checkTodos');
+    var total_cbs = document.querySelectorAll('input[name="pedidos[]"]').length;
+    checkTodos.indeterminate = n > 0 && n < total_cbs;
+    checkTodos.checked = n > 0 && n === total_cbs;
+}
 
-        document.addEventListener('DOMContentLoaded', function() {
-            document.getElementById('modalBusca').addEventListener('input', function() {
-                carregarModal(this.value);
-            });
-
-            document.getElementById('modalBg').addEventListener('click', function(e) {
-                if (e.target === this) cancelarModal();
-            });
-
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') cancelarModal();
-
-                
-            });
-        });
-
-    </script>
-
+</script>
 </body>
-
 </html>

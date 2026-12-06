@@ -1,0 +1,20 @@
+/* frmPatrimonio.css — complementa /gerencial/css/design-system.css (claro/escuro via variáveis) */
+.pat-page .kpi-value { font-size: 20px; }
+.pat-valor { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.pat-data { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pat-page .btn-row { white-space: nowrap; }
+.pat-total td {
+    background: var(--accent-soft); color: var(--accent-dark);
+    font-weight: 700; border-top: 2px solid var(--accent-border);
+    text-transform: uppercase; font-size: 13px; letter-spacing: .03em;
+}
+.pat-total td:nth-child(2) { font-size: 16px; text-transform: none; }
+.pat-busca { position: relative; min-width: 240px; }
+.pat-busca i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 13px; }
+.pat-busca .form-control { padding-left: 32px; height: 36px; }
+@media (max-width: 768px) { .pat-busca { min-width: 0; width: 100%; } }
+
+/* Botão de linha com rótulo (ícone + texto, sem cortar) */
+.pat-page .btn-row { width: auto; padding: 0 12px; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; font-family: inherit; }
+.pat-page .btn-row.danger { color: var(--danger); border-color: var(--danger-border, var(--border)); }
+.pat-page .data-table thead th { text-align: left; }

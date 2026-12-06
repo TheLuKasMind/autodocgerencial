@@ -257,1057 +257,380 @@ foreach ($empresas as &$empresa) {
 
 
 ?>
-
-<!DOCTYPE html>
-<html lang="pt-br">
-
-<head>
-    <meta charset="UTF-8">
-    <title>Gestão de Empresas</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-<style>
-
-    .nome-empresa-modal{
-        margin-top:-10px;
-        margin-bottom:20px;
-
-        font-size:24px;
-        font-weight:700;
-
-        color:var(--primary);
-
-        border-bottom:1px solid #eee;
-        padding-bottom:15px;
-    }
-
-    .metrica-item{
-
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-
-        padding:15px;
-
-        border-bottom:1px solid #eee;
-
-    }
-
-    .metrica-item strong{
-
-        font-size:16px;
-
-    }
-
-    .metrica-item span{
-
-        font-size:20px;
-        font-weight:bold;
-        color:var(--primary);
-
-    }
-
-:root{
-    --primary:#f97316;
-    --primary-dark:#ea580c;
-
-    --success:#22c55e;
-    --danger:#ef4444;
-    --warning:#f59e0b;
-
-    --bg:#f8fafc;
-    --card:#ffffff;
-
-    --text:#0f172a;
-    --muted:#64748b;
-
-    --border:#e2e8f0;
-
-    --shadow:
-        0 10px 30px rgba(15,23,42,.06);
-
-    --radius:16px;
+<?php
+$totalEmpresas = count($empresas);
+$hg = function ($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); };
+$fmtData = function ($d) { return (!empty($d) && strtotime($d)) ? date('d/m/Y', strtotime($d)) : '—'; };
+$listaBusca = [];
+foreach ($empresas as $e) {
+    $listaBusca[] = [
+        'id' => (int)$e['id'], 'Nome' => (string)($e['Nome'] ?? ''), 'Documento' => (string)($e['Documento'] ?? ''),
+        'Email' => (string)($e['Email'] ?? ''), 'Status' => (string)($e['Status'] ?? ''), 'Plano' => (string)($e['NomePlano'] ?? ''),
+    ];
 }
-
-body{
-    background:var(--bg);
-}
-
-/* ===== CONTENT ===== */
-
-.content{
-    padding:30px;
-}
-
-.page-title{
-    font-size:32px;
-    font-weight:800;
-    color:var(--text);
-    margin-bottom:4px;
-}
-
-.subtitle{
-    color:var(--muted);
-    margin-bottom:28px;
-    font-size:15px;
-}
-
-/* ===== FILTROS ===== */
-
-.filtros{
-    display:flex;
-    flex-wrap:wrap;
-    gap:14px;
-
-    background:var(--card);
-
-    padding:18px;
-    border-radius:var(--radius);
-
-    box-shadow:var(--shadow);
-
-    margin-bottom:25px;
-    align-items:flex-end;
-}
-
-.filtros input,
-.filtros select{
-    min-width:220px;
-
-    height:46px;
-
-    padding:0 14px;
-
-    border:1px solid var(--border);
-    border-radius:12px;
-
-    background:#fff;
-
-    font-size:14px;
-    color:var(--text);
-
-    transition:.2s;
-}
-
-.filtros input:focus,
-.filtros select:focus{
-    outline:none;
-
-    border-color:var(--primary);
-
-    box-shadow:
-        0 0 0 4px rgba(249,115,22,.12);
-}
-
-/* ===== CARDS ===== */
-
-.cards{
-    display:grid;
-
-    grid-template-columns:
-        repeat(auto-fit,minmax(220px,1fr));
-
-    gap:18px;
-
-    margin-bottom:28px;
-}
-
-.card-metric{
-    position:relative;
-
-    overflow:hidden;
-
-    background:var(--card);
-
-    padding:24px;
-
-    border-radius:var(--radius);
-
-    box-shadow:var(--shadow);
-
-    border:1px solid rgba(226,232,240,.7);
-
-    transition:.25s;
-}
-
-.card-metric:hover{
-    transform:translateY(-3px);
-}
-
-.card-metric::before{
-    content:'';
-
-    position:absolute;
-
-    top:0;
-    left:0;
-
-    width:100%;
-    height:4px;
-
-    background:
-        linear-gradient(
-            90deg,
-            var(--primary),
-            var(--primary-dark)
-        );
-}
-
-.metric-title{
-    color:var(--muted);
-    font-size:13px;
-    margin-bottom:10px;
-}
-
-.metric-value{
-    font-size:34px;
-    font-weight:800;
-    color:var(--text);
-}
-
-/* ===== CARD ===== */
-
-.card{
-    background:var(--card);
-
-    border-radius:var(--radius);
-
-    padding:24px;
-
-    box-shadow:var(--shadow);
-
-    border:1px solid rgba(226,232,240,.7);
-
-    margin-bottom:24px;
-}
-
-/* ===== TABELA ===== */
-
-.table-modern{
-    width:100%;
-    border-collapse:separate;
-    border-spacing:0;
-}
-
-.table-modern thead th{
-    background:#fff7ed;
-
-    color:var(--primary-dark);
-
-    font-size:13px;
-    font-weight:700;
-
-    padding:16px 14px;
-
-    text-align:left;
-
-    border-bottom:1px solid #fed7aa;
-}
-
-.table-modern thead th:first-child{
-    border-top-left-radius:12px;
-}
-
-.table-modern thead th:last-child{
-    border-top-right-radius:12px;
-}
-
-.table-modern tbody td{
-    padding:16px 14px;
-
-    border-bottom:1px solid #f1f5f9;
-
-    vertical-align:middle;
-
-    color:#334155;
-}
-
-.table-modern tbody tr{
-    transition:.18s;
-}
-
-.table-modern tbody tr:hover{
-    background:#fffaf5;
-}
-
-.table-modern small{
-    color:var(--muted);
-    font-size:12px;
-}
-
-/* ===== BADGES ===== */
-
-.badge{
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-
-    padding:6px 12px;
-
-    border-radius:999px;
-
-    font-size:11px;
-    font-weight:700;
-
-    letter-spacing:.3px;
-}
-
-.badge-ativa{
-    background:#dcfce7;
-    color:#166534;
-}
-
-.badge-pendente{
-    background:#fef3c7;
-    color:#92400e;
-}
-
-.badge-inativa{
-    background:#fee2e2;
-    color:#991b1b;
-}
-
-.badge-vencido{
-    background:#e2e8f0;
-    color:#334155;
-}
-
-/* ===== BOTÕES ===== */
-
-.btn{
-    display:inline-flex;
-
-    align-items:center;
-    justify-content:center;
-    gap:8px;
-
-    height:42px;
-
-    padding:0 16px;
-
-    border:none;
-    border-radius:12px;
-
-    font-size:13px;
-    font-weight:700;
-
-    cursor:pointer;
-
-    transition:.22s;
-
-    text-decoration:none;
-}
-
-.btn:hover{
-    transform:translateY(-1px);
-}
-
-.btn-aprovar{
-    background:
-        linear-gradient(
-            135deg,
-            #22c55e,
-            #16a34a
-        );
-
-    color:white;
-
-    box-shadow:
-        0 8px 18px rgba(34,197,94,.22);
-}
-
-.btn-gerenciar{
-    background:
-        linear-gradient(
-            135deg,
-            var(--primary),
-            var(--primary-dark)
-        );
-
-    color:white;
-
-    box-shadow:
-        0 8px 18px rgba(249,115,22,.24);
-}
-
-.btn-aprovar:hover,
-.btn-gerenciar:hover{
-    filter:brightness(1.03);
-}
-
-/* ===== MOBILE CARD ===== */
-
-.mobile-card{
-    display:none;
-
-    background:var(--card);
-
-    padding:18px;
-
-    border-radius:16px;
-
-    margin-bottom:16px;
-
-    box-shadow:var(--shadow);
-
-    border:1px solid rgba(226,232,240,.7);
-}
-
-.mobile-card strong{
-    font-size:16px;
-    color:var(--text);
-}
-
-.mobile-row{
-    margin-top:7px;
-
-    font-size:13px;
-    color:#475569;
-}
-
-/* ===== MODAL ===== */
-
-.modal{
-    display:none;
-
-    position:fixed;
-
-    inset:0;
-
-    background:rgba(15,23,42,.45);
-
-    backdrop-filter:blur(3px);
-
-    z-index:999;
-
-    align-items:center;
-    justify-content:center;
-
-    padding:20px;
-}
-
-.modal-box{
-    width:100%;
-    max-width:460px;
-
-    background:white;
-
-    border-radius:20px;
-
-    padding:28px;
-
-    box-shadow:
-        0 20px 50px rgba(0,0,0,.18);
-
-    animation:fadeUp .2s ease;
-}
-
-.modal-box h3{
-    margin-top:0;
-    margin-bottom:22px;
-
-    font-size:22px;
-    color:var(--text);
-}
-
-.modal-box label{
-    display:block;
-
-    margin-bottom:6px;
-    margin-top:14px;
-
-    font-size:13px;
-    font-weight:700;
-
-    color:#475569;
-}
-
-.modal-box input,
-.modal-box select{
-    width:100%;
-    height:46px;
-
-    padding:0 14px;
-
-    border:1px solid var(--border);
-    border-radius:12px;
-
-    font-size:14px;
-
-    transition:.2s;
-}
-
-.modal-box input:focus,
-.modal-box select:focus{
-    outline:none;
-
-    border-color:var(--primary);
-
-    box-shadow:
-        0 0 0 4px rgba(249,115,22,.12);
-}
-
-.modal-actions{
-    display:flex;
-    gap:12px;
-
-    margin-top:24px;
-}
-
-/* ===== ANIMAÇÃO ===== */
-
-@keyframes fadeUp{
-
-    from{
-        opacity:0;
-        transform:translateY(10px);
-    }
-
-    to{
-        opacity:1;
-        transform:translateY(0);
-    }
-}
-
-/* ===== RESPONSIVO ===== */
-
-@media(max-width:900px){
-
-    .table-desktop{
-        display:none;
-    }
-
-    .mobile-card{
-        display:block;
-    }
-
-    .btn{
-        width:100%;
-    }
-}
-
-@media(max-width:768px){
-
-    .content{
-        padding:18px;
-    }
-
-    .filtros{
-        flex-direction:column;
-        align-items:stretch;
-    }
-
-    .filtros input,
-    .filtros select,
-    .filtros .btn{
-        width:100%;
-        min-width:unset;
-    }
-
-    .cards{
-        grid-template-columns:1fr;
-    }
-
-    .modal-actions{
-        flex-direction:column;
-    }
-}
-
-.btn-operando{
-    background:#dcfce7;
-    color:#166534;
-    cursor:default;
-    box-shadow:none;
-    opacity:.9;
-}
-
-.btn-operando:hover{
-    transform:none;
-}
-</style>
-</head>
-
+$pageTitle = 'Painel Gerencial'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+<link rel="stylesheet" href="/gerencial/css/pages/frmGerencial.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmGerencial.css') ?: time() ?>">
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-    <?php include __DIR__ . '/../base/navbarUser.php'; ?>
+<div class="page-content ger-page">
 
-    <div class="content">
-
-        <div class="page-title">Gestão de Empresas</div>
-        <div class="subtitle">Controle de clientes cadastrados</div>
-
-        <?php
-            if (isset($_SESSION['mensagem_sucesso'])) {
-                echo '<div class="alert success">'.$_SESSION['mensagem_sucesso'].'</div>';
-                unset($_SESSION['mensagem_sucesso']);
-            }
-        ?>
-
-        <!-- FILTROS -->
-
-        <form class="filtros" method="get">
-
-            <input type="text" name="busca" placeholder="Nome, Documento ou Email"
-                value="<?= htmlspecialchars($busca) ?>">
-
-            <select name="status">
-                <option value="">Status</option>
-                <option value="ATIVA">ATIVA</option>
-                <option value="PENDENTE">PENDENTE</option>
-                <option value="INATIVA">INATIVA</option>
-            </select>
-
-            <select name="plano">
-                <option  id="Plano" value="">Plano</option>
-
-                <?php foreach ($planosLista as $pl): ?>
-
-                    <option value="<?= $pl['id'] ?>"
-                    <?= $planoFiltro == $pl['id'] ? 'selected' : '' ?>>
-
-                        <?= $pl['Nome'] ?>
-
-                    </option>
-
-                <?php endforeach; ?>
-
-            </select>
-
-            <button class="btn btn-gerenciar">Pesquisar</button>
-
-        </form>
-
-        <!-- MÉTRICAS -->
-
-        <div class="cards">
-
-            <div class="card-metric">
-                <div class="metric-title">Empresas Ativas</div>
-                <div class="metric-value"><?= $totalAtivas ?></div>
-            </div>
-
-            <div class="card-metric">
-                <div class="metric-title">Pendentes</div>
-                <div class="metric-value"><?= $totalPendentes ?></div>
-            </div>
-
-            <div class="card-metric">
-                <div class="metric-title">Planos Vencidos</div>
-                <div class="metric-value"><?= $totalVencidas ?></div>
-            </div>
-
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1>Painel Gerencial</h1>
+            <p>Controle das empresas clientes, planos, validade e aprovações do AutoDoc.</p>
         </div>
+        <div class="page-header-actions">
+            <button type="button" class="btn btn-outline" onclick="localizarEmpresa()">
+                <i class="fa-solid fa-magnifying-glass"></i> Localizar empresa
+            </button>
+            <a href="Planos" class="btn btn-accent"><i class="fa-solid fa-layer-group"></i> Planos</a>
+        </div>
+    </div>
 
-        <div class="card">
-            <h3 style="color: #475569;">Configurações do Sistema</h3>
-            <form method="post">
-                <input type="hidden" name="acao" value="salvar_asaas">
-                <label>API Key Asaas</label>
-                <input
-                    type="password"
-                    name="AsaasApiKey"
-                    value="<?= htmlspecialchars($asaasApiKey) ?>"
-                    placeholder="$aact_..."
-                    autocomplete="off"
-                >
-                <div class="modal-actions">
-                    <button type="submit" class="btn btn-gerenciar">
-                        💾 Salvar API Key
-                    </button>
+    <?php if (isset($_SESSION['mensagem_sucesso'])): ?>
+        <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <?= $hg($_SESSION['mensagem_sucesso']) ?></div>
+        <?php unset($_SESSION['mensagem_sucesso']); ?>
+    <?php endif; ?>
+
+    <!-- KPIs -->
+    <div class="ger-kpis">
+        <div class="kpi-card">
+            <div class="kpi-icon orange"><i class="fa-solid fa-building"></i></div>
+            <div><div class="kpi-label">Empresas</div><div class="kpi-value"><?= $totalEmpresas ?></div><div class="kpi-sub">no filtro atual</div></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon green"><i class="fa-solid fa-circle-check"></i></div>
+            <div><div class="kpi-label">Ativas</div><div class="kpi-value"><?= $totalAtivas ?></div><div class="kpi-sub">operando normalmente</div></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon orange"><i class="fa-solid fa-hourglass-half"></i></div>
+            <div><div class="kpi-label">Pendentes</div><div class="kpi-value"><?= $totalPendentes ?></div><div class="kpi-sub">aguardando aprovação</div></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon red"><i class="fa-solid fa-calendar-xmark"></i></div>
+            <div><div class="kpi-label">Planos vencidos</div><div class="kpi-value"><?= $totalVencidas ?></div><div class="kpi-sub">validade expirada</div></div>
+        </div>
+    </div>
+
+    <!-- FILTROS -->
+    <form method="get" class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-filter"></i></div>
+            <div><h3>Filtrar empresas</h3><p>Busque por nome, documento ou e-mail e refine por status e plano.</p></div>
+            <?php if ($busca || $statusFiltro || $planoFiltro): ?>
+                <div class="sc-actions"><a href="Gerencial" class="btn btn-outline btn-sm"><i class="fa-solid fa-xmark"></i> Limpar filtros</a></div>
+            <?php endif; ?>
+        </div>
+        <div class="section-card-body">
+            <div class="form-grid">
+                <div class="form-group col-6">
+                    <label class="form-label" for="fBusca">Buscar empresa</label>
+                    <input type="text" class="form-control" id="fBusca" name="busca" placeholder="Nome, documento ou e-mail" value="<?= $hg($busca) ?>">
                 </div>
-            </form>
+                <div class="form-group col-2">
+                    <label class="form-label" for="fStatus">Status</label>
+                    <select class="form-control" id="fStatus" name="status">
+                        <option value="">Todos</option>
+                        <option value="ATIVA"    <?= $statusFiltro == 'ATIVA'    ? 'selected' : '' ?>>Ativa</option>
+                        <option value="PENDENTE" <?= $statusFiltro == 'PENDENTE' ? 'selected' : '' ?>>Pendente</option>
+                        <option value="INATIVA"  <?= $statusFiltro == 'INATIVA'  ? 'selected' : '' ?>>Inativa</option>
+                    </select>
+                </div>
+                <div class="form-group col-2">
+                    <label class="form-label" for="fPlano">Plano</label>
+                    <select class="form-control" id="fPlano" name="plano">
+                        <option value="">Todos os planos</option>
+                        <?php foreach ($planosLista as $pl): ?>
+                            <option value="<?= $hg($pl['id']) ?>" <?= $planoFiltro == $pl['id'] ? 'selected' : '' ?>><?= $hg($pl['Nome']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group col-2 ger-filter-btn">
+                    <button class="btn btn-accent w-full" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Pesquisar</button>
+                </div>
+            </div>
         </div>
+    </form>
 
-        <!-- TABELA DESKTOP -->
-
-        <div class="card">
-
-            <table class="table-modern table-desktop">
-
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Empresa</th>
-                        <th>Plano</th>
-                        <th>Status</th>
-                        <th>Validade</th>
-                        <th>Usuários</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <?php foreach ($empresas as $emp):
-
-                    $statusClass = 'badge-pendente';
-                    if ($emp['Status'] == 'ATIVA') $statusClass = 'badge-ativa';
-                    if ($emp['Status'] == 'INATIVA') $statusClass = 'badge-inativa';
-
+    <!-- EMPRESAS -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-city"></i></div>
+            <div><h3>Empresas cadastradas</h3><p><?= $totalEmpresas ?> <?= $totalEmpresas === 1 ? 'empresa encontrada' : 'empresas encontradas' ?></p></div>
+        </div>
+        <?php if (!$empresas): ?>
+            <div class="empty-state"><i class="fa-solid fa-building-circle-xmark"></i><h3>Nenhuma empresa encontrada</h3><p>Ajuste os filtros para ver outros resultados.</p></div>
+        <?php else: ?>
+        <div class="table-scroll">
+        <table class="data-table ger-table">
+            <thead>
+                <tr>
+                    <th>Empresa</th>
+                    <th>Plano</th>
+                    <th>Status</th>
+                    <th>Validade</th>
+                    <th class="text-center">Usuários</th>
+                    <th class="text-right">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($empresas as $emp):
+                    $statusClass = 'badge-warning';
+                    if ($emp['Status'] == 'ATIVA')   $statusClass = 'badge-success';
+                    if ($emp['Status'] == 'INATIVA') $statusClass = 'badge-muted';
                     $vencido = (!empty($emp['ValidadePlano']) && strtotime($emp['ValidadePlano']) < time());
-                    ?>
-
-                    <tr>
-
-                        <td><?= $emp['id'] ?></td>
-
-                        <td>
-                            <strong><?= $emp['Nome'] ?></strong><br>
-                            <small><?= $emp['Documento'] ?></small><br>
-                            <small><?= $emp['Email'] ?></small><br>
-                            <small><?= $emp['Telefone'] ?></small><br>
-                            <small>
-                                <?= htmlspecialchars($emp['Cidade'] ?? '') ?>
-                                <?= !empty($emp['UF']) ? ' - ' . htmlspecialchars($emp['UF']) : '' ?>
-                            </small><br>
-                        </td>
-
-                        <td><?= $emp['NomePlano'] ?></td>
-
-                        <td>
-                            <span class="badge <?= $statusClass ?>">
-                                <?= $emp['Status'] ?>
-                            </span>
-                        </td>
-
-                        <td>
-                            <?= $emp['ValidadePlano'] ?>
-                            <?php if ($vencido): ?>
-                            <span class="badge badge-vencido">Vencido</span>
-                            <?php endif; ?>
-                        </td>
-
-                        <td><?= $emp['TotalUsuarios'] ?></td>
-
-                        <td>
-
-                            <!-- <form method="post" style="display:inline">
-                                <input type="hidden" name="id" value="<?= $emp['id'] ?>">
-                                <input type="hidden" name="email" value="<?= $emp['Email'] ?>">
-                                <input type="hidden" name="acao" value="aprovar">
-                                <button class="btn btn-aprovar">✔ Aprovar</button>
-                            </form> -->
-
+                    $inicial = mb_strtoupper(mb_substr(trim((string)$emp['Nome']) ?: '?', 0, 1, 'UTF-8'), 'UTF-8');
+                ?>
+                <tr id="emp-<?= (int)$emp['id'] ?>">
+                    <td>
+                        <div class="ger-emp">
+                            <div class="ger-avatar"><?= $hg($inicial) ?></div>
+                            <div class="ger-emp-info">
+                                <strong><?= $hg($emp['Nome']) ?> <span class="ger-id">#<?= (int)$emp['id'] ?></span></strong>
+                                <div class="ger-emp-meta">
+                                    <?php if (!empty($emp['Documento'])): ?><span><i class="fa-regular fa-id-card"></i> <?= $hg($emp['Documento']) ?></span><?php endif; ?>
+                                    <?php if (!empty($emp['Email'])): ?><span><i class="fa-regular fa-envelope"></i> <?= $hg($emp['Email']) ?></span><?php endif; ?>
+                                    <?php if (!empty($emp['Telefone'])): ?><span><i class="fa-solid fa-phone"></i> <?= $hg($emp['Telefone']) ?></span><?php endif; ?>
+                                    <?php if (!empty($emp['Cidade'])): ?><span><i class="fa-solid fa-location-dot"></i> <?= $hg($emp['Cidade']) ?><?= !empty($emp['UF']) ? ' - ' . $hg($emp['UF']) : '' ?></span><?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><?= !empty($emp['NomePlano']) ? '<span class="badge badge-accent">' . $hg($emp['NomePlano']) . '</span>' : '<span class="text-muted">—</span>' ?></td>
+                    <td><span class="badge <?= $statusClass ?>"><?= $hg($emp['Status']) ?></span></td>
+                    <td class="ger-nowrap">
+                        <?= $fmtData($emp['ValidadePlano']) ?>
+                        <?php if ($vencido): ?><span class="badge badge-danger">Vencido</span><?php endif; ?>
+                    </td>
+                    <td class="text-center"><?= (int)$emp['TotalUsuarios'] ?><?= !empty($emp['LimiteUsuarios']) ? ' <span class="text-muted">/ ' . (int)$emp['LimiteUsuarios'] . '</span>' : '' ?></td>
+                    <td>
+                        <div class="ger-actions">
                             <?php if ($emp['Status'] != 'ATIVA'): ?>
-
-                                <form method="post" style="display:inline">
-                                    <input type="hidden" name="id" value="<?= $emp['id'] ?>">
-                                    <input type="hidden" name="email" value="<?= $emp['Email'] ?>">
-                                    <input type="hidden" name="acao" value="aprovar">
-
-                                    <button class="btn btn-aprovar">
-                                        ✔ Aprovar
+                                <form method="post" class="ger-inline" id="formAprovar<?= (int)$emp['id'] ?>">
+                                    <input type="hidden" name="id"    value="<?= (int)$emp['id'] ?>">
+                                    <input type="hidden" name="email" value="<?= $hg($emp['Email']) ?>">
+                                    <input type="hidden" name="acao"  value="aprovar">
+                                    <button type="button" class="btn btn-success btn-sm" onclick='confirmarAprovacao(<?= (int)$emp['id'] ?>, <?= json_encode((string)$emp['Nome'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'>
+                                        <i class="fa-solid fa-check"></i> Aprovar
                                     </button>
                                 </form>
-
                             <?php else: ?>
-
-                                <button class="btn btn-operando" disabled>
-                                    ✅ Operando
-                                </button>
-
+                                <span class="ger-operando"><i class="fa-solid fa-circle"></i> Operando</span>
                             <?php endif; ?>
-
-                            <button class="btn btn-gerenciar" onclick="abrirModal(
-                                <?= $emp['id'] ?>,
-                                '<?= $emp['Plano'] ?>',
-                                '<?= $emp['Status'] ?>',
-                                '<?= $emp['ValidadePlano'] ?>',
-                                '<?= $emp['LimiteUsuarios'] ?>'
-                                )">
-                                ⚙ Gerenciar
+                            <button type="button" class="btn-row" title="Gerenciar plano e status"
+                                onclick='abrirModal(<?= (int)$emp['id'] ?>, <?= json_encode((string)$emp['Plano'], JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode((string)$emp['Status'], JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode(substr((string)$emp['ValidadePlano'], 0, 10), JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode((string)$emp['LimiteUsuarios'], JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode((string)$emp['Nome'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'>
+                                <i class="fa-solid fa-gear"></i>
                             </button>
-
-                            <button
-                                class="btn btn-gerenciar"
-                                onclick='abrirModalMetricas(
-                                    <?= json_encode($emp["metricas"]) ?>,
-                                    <?= json_encode($emp["Nome"]) ?>
-                                )'>
-                                📊 Estatísticas
+                            <button type="button" class="btn-row" title="Estatísticas"
+                                onclick='abrirModalMetricas(<?= json_encode($emp["metricas"], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>, <?= json_encode((string)$emp["Nome"], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'>
+                                <i class="fa-solid fa-chart-column"></i>
                             </button>
-
-                            <button
-                                type="button"
-                                class="btn btn-excluir"
-                                onclick="confirmarExclusaoEmpresa(<?= $emp['id'] ?>)">
-                                🗑
+                            <button type="button" class="btn-row danger" title="Excluir empresa"
+                                onclick='confirmarExclusaoEmpresa(<?= (int)$emp['id'] ?>, <?= json_encode((string)$emp['Nome'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'>
+                                <i class="fa-solid fa-trash-can"></i>
                             </button>
-
-                            <form id="formExcluirEmpresa" method="post" style="display:none;">
-                                <input type="hidden" name="id" id="idExcluirEmpresa">
-                                <input type="hidden" name="acao" value="excluir_empresa">
-                            </form>
-
-                        </td>
-
-                    </tr>
-
-                    <?php endforeach; ?>
-
-                </tbody>
-            </table>
-        </div>
-
-        <!-- MOBILE -->
-
-        <?php foreach ($empresas as $emp):
-            $statusClass = 'badge-pendente';
-            if ($emp['Status'] == 'ATIVA') $statusClass = 'badge-ativa';
-            if ($emp['Status'] == 'INATIVA') $statusClass = 'badge-inativa';
-
-            $vencido = (!empty($emp['ValidadePlano']) && strtotime($emp['ValidadePlano']) < time());
-        ?>
-
-        <div class="mobile-card">
-
-            <strong><?= $emp['Nome'] ?></strong>
-
-            <div class="mobile-row">Documento: <?= $emp['Documento'] ?></div>
-            <div class="mobile-row">Email: <?= $emp['Email'] ?></div>
-            <div class="mobile-row">Telefone: <?= $emp['Telefone'] ?></div>
-            <div class="mobile-row">Plano: <?= $emp['Plano'] ?></div>
-
-            <div class="mobile-row">
-                Status:
-                <span class="badge <?= $statusClass ?>">
-                    <?= $emp['Status'] ?>
-                </span>
-            </div>
-
-            <div class="mobile-row">
-                Validade: <?= $emp['ValidadePlano'] ?>
-                <?php if ($vencido): ?>
-                <span class="badge badge-vencido">Vencido</span>
-                <?php endif; ?>
-            </div>
-
-            <div class="mobile-row">Usuários: <?= $emp['TotalUsuarios'] ?></div>
-
-            <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
-
-                <!-- <form method="post">
-                    <input type="hidden" name="id" value="<?= $emp['id'] ?>">
-                    <input type="hidden" name="acao" value="aprovar">
-                    <button class="btn btn-aprovar">✔ Aprovar</button>
-                </form> -->
-
-                <?php if ($emp['Status'] != 'ATIVA'): ?>
-                    <form method="post">
-                        <input type="hidden" name="id" value="<?= $emp['id'] ?>">
-                        <input type="hidden" name="acao" value="aprovar">
-
-                        <button class="btn btn-aprovar">
-                            ✔ Aprovar
-                        </button>
-                    </form>
-
-                <?php else: ?>
-                    <button class="btn btn-operando" disabled>
-                        ✅ Operando
-                    </button>
-                <?php endif; ?>
-
-                <button class="btn btn-gerenciar" onclick="abrirModal(
-                    <?= $emp['id'] ?>,
-                    '<?= $emp['Plano'] ?>',
-                    '<?= $emp['Status'] ?>',
-                    '<?= $emp['ValidadePlano'] ?>',
-                    '<?= $emp['LimiteUsuarios'] ?>'
-                    )">
-                    ⚙ Gerenciar
-                </button>
-
-            </div>
-
-        </div>
-
-        <?php endforeach; ?>
-
-    </div>
-
-    <!-- MODAL -->
-
-    <div id="modal" class="modal">
-
-        <div class="modal-box">
-
-            <h3>Gerenciar Empresa</h3>
-
-            <form method="post">
-
-                <input type="hidden" name="id" id="mId">
-                <input type="hidden" name="acao" value="salvar">
-
-                <label>Plano</label>
-                <select name="Plano" id="mPlano">
-
-                <?php foreach ($planosLista as $pl): ?>
-
-                    <option value="<?= $pl['id'] ?>">
-                        <?= $pl['Nome'] ?>
-                    </option>
-
+                        </div>
+                    </td>
+                </tr>
                 <?php endforeach; ?>
+            </tbody>
+        </table>
+        </div>
+        <?php endif; ?>
+    </div>
 
-                </select>
+    <!-- FORM EXCLUSÃO (fora da tabela) -->
+    <form id="formExcluirEmpresa" method="post" style="display:none;">
+        <input type="hidden" name="id"   id="idExcluirEmpresa">
+        <input type="hidden" name="acao" value="excluir_empresa">
+    </form>
 
-                <label>Status</label>
-                <select name="Status" id="mStatus">
-                    <option value="ATIVA">ATIVA</option>
-                    <option value="PENDENTE">PENDENTE</option>
-                    <option value="INATIVA">INATIVA</option>
-                </select>
-
-                <label>Validade</label>
-                <input type="date" name="ValidadePlano" id="mValidade">
-
-                <label>Limite Usuários</label>
-                <input type="number" name="LimiteUsuarios" id="mLimiteUsuarios">
-
-                <br><br>
-
-                <div class="modal-actions">
-                    <button class="btn btn-gerenciar">Salvar</button>
-                    <button type="button" class="btn" onclick="fecharModal()">Fechar</button>
+    <!-- CONFIG ASAAS -->
+    <form method="post" class="section-card">
+        <input type="hidden" name="acao" value="salvar_asaas">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-key"></i></div>
+            <div><h3>Integração de pagamentos (Asaas)</h3><p>Chave de API usada para gerar cobranças PIX dos planos.</p></div>
+            <div class="sc-actions">
+                <?= $asaasApiKey !== '' ? '<span class="badge badge-success"><i class="fa-solid fa-plug-circle-check"></i> Configurada</span>' : '<span class="badge badge-warning">Não configurada</span>' ?>
+            </div>
+        </div>
+        <div class="section-card-body">
+            <div class="form-group mb-0">
+                <label class="form-label" for="AsaasApiKey">API Key Asaas</label>
+                <div class="ger-key">
+                    <input type="password" class="form-control" id="AsaasApiKey" name="AsaasApiKey"
+                        value="<?= $hg($asaasApiKey) ?>" placeholder="$aact_..." autocomplete="off">
+                    <button type="button" class="btn btn-outline" onclick="toggleKey(this)" title="Mostrar/ocultar"><i class="fa-regular fa-eye"></i></button>
                 </div>
+            </div>
+        </div>
+        <div class="section-card-footer">
+            <button type="submit" class="btn btn-accent"><i class="fa-solid fa-floppy-disk"></i> Salvar API Key</button>
+        </div>
+    </form>
 
-            </form>
+</div><!-- .page-content -->
 
+<!-- MODAL GERENCIAR -->
+<div id="modal" class="modal-backdrop">
+    <div class="modal-box">
+        <button type="button" class="modal-close" onclick="fecharModal()" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-header">
+            <div class="modal-icon"><i class="fa-solid fa-sliders"></i></div>
+            <div><div class="modal-title">Gerenciar empresa</div><div class="modal-subtitle" id="mNomeEmpresa"></div></div>
+        </div>
+        <form method="post">
+            <input type="hidden" name="id"   id="mId">
+            <input type="hidden" name="acao" value="salvar">
+            <div class="form-grid">
+                <div class="form-group col-6">
+                    <label class="form-label" for="mPlano">Plano</label>
+                    <select class="form-control" name="Plano" id="mPlano">
+                        <?php foreach ($planosLista as $pl): ?>
+                            <option value="<?= $hg($pl['id']) ?>"><?= $hg($pl['Nome']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group col-6">
+                    <label class="form-label" for="mStatus">Status</label>
+                    <select class="form-control" name="Status" id="mStatus">
+                        <option value="ATIVA">ATIVA</option>
+                        <option value="PENDENTE">PENDENTE</option>
+                        <option value="INATIVA">INATIVA</option>
+                    </select>
+                </div>
+                <div class="form-group col-6">
+                    <label class="form-label" for="mValidade">Validade do plano</label>
+                    <input type="date" class="form-control" name="ValidadePlano" id="mValidade">
+                </div>
+                <div class="form-group col-6">
+                    <label class="form-label" for="mLimiteUsuarios">Limite de usuários</label>
+                    <input type="number" min="0" class="form-control" name="LimiteUsuarios" id="mLimiteUsuarios">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="fecharModal()">Cancelar</button>
+                <button class="btn btn-accent" type="submit"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL MÉTRICAS -->
+<div id="modalMetricas" class="modal-backdrop">
+    <div class="modal-box modal-lg">
+        <button type="button" class="modal-close" onclick="fecharModalMetricas()" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-header">
+            <div class="modal-icon"><i class="fa-solid fa-chart-column"></i></div>
+            <div><div class="modal-title">Estatísticas da empresa</div><div class="modal-subtitle" id="nomeEmpresaModal"></div></div>
+        </div>
+        <div id="metricasContainer" class="ger-metricas"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="fecharModalMetricas()">Fechar</button>
         </div>
     </div>
-
-    
-    <div id="modalMetricas" class="modal">
-
-        <div class="modal-box">
-
-            <h3>Informações da Empresa</h3>
-
-            <div id="nomeEmpresaModal" class="nome-empresa-modal"></div>
-
-            <div id="metricasContainer"></div>
-
-            <br>
-
-            <button
-            type="button"
-            class="btn"
-            onclick="fecharModalMetricas()">
-
-                Fechar
-
-            </button>
-
-        </div>
-
-    </div>
+</div>
 
 <script>
-    function abrirModal(id, plano, status, validade, limiteUsuarios) {
+    const EMPRESAS_BUSCA = <?= json_encode($listaBusca, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
+    const ICONES_METRICA = {
+        'Produtos': 'fa-box', 'Clientes': 'fa-users', 'Pedidos': 'fa-file-invoice', 'Multas': 'fa-triangle-exclamation',
+        'Arquivos': 'fa-folder-open', 'Cadastros de Despesas': 'fa-tags', 'Lançamentos de Conta Corrente': 'fa-building-columns',
+        'Usuários Ativos': 'fa-user-check'
+    };
 
-        document.getElementById('modal').style.display = 'flex';
-
-        mId.value = id;
-        mPlano.value = plano;
-        mStatus.value = status;
-        mValidade.value = validade;
-        mLimiteUsuarios.value = limiteUsuarios;
-
+    function abrirModal(id, plano, status, validade, limiteUsuarios, nome) {
+        document.getElementById('mId').value = id;
+        document.getElementById('mPlano').value = plano;
+        document.getElementById('mStatus').value = status;
+        document.getElementById('mValidade').value = validade;
+        document.getElementById('mLimiteUsuarios').value = limiteUsuarios;
+        document.getElementById('mNomeEmpresa').textContent = nome || '';
+        AdModal.open('modal');
     }
+    function fecharModal() { AdModal.close('modal'); }
 
-    function fecharModal() {
-        document.getElementById('modal').style.display = 'none';
-    }
-    
-    
-    //FECHANDO MODAL NO ESC
-    document.addEventListener('keydown', function(e){
-
-        if (e.key !== 'Escape') return;
-
-        if (document.getElementById('modal').style.display === 'flex'){
-            fecharModal();
-        }
-
-        if (document.getElementById('modalMetricas').style.display === 'flex'){
-            fecharModalMetricas();
-        }
-
-    });
-    
-    // FECHAR CLICANDO FORA DO MODAL
-    document.getElementById('modal').addEventListener('click', function(e) {
-
-        if (e.target === this) {
-            fecharModal();
-        }
-
-    });
-
-    document.getElementById('modalMetricas').addEventListener('click', function(e) {
-
-        if (e.target === this) {
-            fecharModalMetricas();
-        }
-
-    });
-
-
-    function abrirModalMetricas(metricas, nomeEmpresa){
-
-        document.getElementById('nomeEmpresaModal').innerText = nomeEmpresa;
-
+    function abrirModalMetricas(metricas, nomeEmpresa) {
+        document.getElementById('nomeEmpresaModal').textContent = nomeEmpresa;
         let html = '';
-
-        metricas.forEach(function(item){
-
-            html += `
-                <div class="metrica-item">
-                    <strong>${item.titulo}</strong>
-                    <span>${item.valor}</span>
-                </div>
-            `;
-
+        metricas.forEach(function (item) {
+            const ic = ICONES_METRICA[item.titulo] || 'fa-chart-simple';
+            html += '<div class="ger-metrica"><div class="ger-metrica-ic"><i class="fa-solid ' + ic + '"></i></div>' +
+                    '<div><span>' + AdSearch.esc(item.titulo) + '</span><strong>' + AdSearch.esc(Number(item.valor).toLocaleString('pt-BR')) + '</strong></div></div>';
         });
-
         document.getElementById('metricasContainer').innerHTML = html;
-        document.getElementById('modalMetricas').style.display = 'flex';
+        AdModal.open('modalMetricas');
+    }
+    function fecharModalMetricas() { AdModal.close('modalMetricas'); }
 
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        fecharModal(); fecharModalMetricas();
+    });
+    ['modal', 'modalMetricas'].forEach(function (id) {
+        document.getElementById(id).addEventListener('mousedown', function (e) { if (e.target === this) AdModal.close(id); });
+    });
+
+    function confirmarAprovacao(id, nome) {
+        AdConfirm.open({
+            title: 'Aprovar empresa?', variant: 'accent', icon: 'fa-building-circle-check',
+            message: 'A empresa será ativada por 30 dias, os usuários liberados e um e-mail de aprovação será enviado.',
+            details: [['Empresa', nome]], confirmText: 'Aprovar',
+            onConfirm: function () { document.getElementById('formAprovar' + id).submit(); }
+        });
     }
 
-
-    function fecharModalMetricas(){
-
-        document.getElementById('modalMetricas').style.display = 'none';
-
+    function confirmarExclusaoEmpresa(id, nome) {
+        AdConfirm.open({
+            title: 'Excluir empresa?',
+            message: 'Todos os dados desta empresa serão removidos do sistema.',
+            details: [['Empresa', nome || ('#' + id)]], confirmText: 'Continuar',
+            onConfirm: function () {
+                setTimeout(function () {
+                    AdConfirm.open({
+                        title: 'Tem certeza absoluta?', icon: 'fa-skull-crossbones',
+                        message: 'ESSA AÇÃO NÃO PODE SER DESFEITA. A empresa e todos os seus dados serão excluídos permanentemente.',
+                        confirmText: 'Excluir definitivamente',
+                        onConfirm: function () {
+                            document.getElementById('idExcluirEmpresa').value = id;
+                            document.getElementById('formExcluirEmpresa').submit();
+                        }
+                    });
+                }, 60);
+            }
+        });
     }
 
-    function confirmarExclusaoEmpresa(id){
-
-        if (!confirm(
-            "ATENÇÃO!\n\n" +
-            "Todos os dados desta empresa serão removidos do sistema.\n\n" +
-            "Deseja continuar?"
-        )){
-            return;
-        }
-
-        if (!confirm(
-            "ESSA AÇÃO NÃO PODE SER DESFEITA.\n\n" +
-            "Tem CERTEZA ABSOLUTA que deseja excluir permanentemente esta empresa?"
-        )){
-            return;
-        }
-
-        document.getElementById('idExcluirEmpresa').value = id;
-        document.getElementById('formExcluirEmpresa').submit();
-
+    function localizarEmpresa() {
+        AdSearch.open({
+            title: 'Localizar empresa', icon: 'fa-building', placeholder: 'Nome, documento ou e-mail...',
+            items: EMPRESAS_BUSCA,
+            columns: [
+                { key: 'Nome', label: 'Empresa', main: true },
+                { key: 'Documento', label: 'Documento', width: '160px' },
+                { key: 'Plano', label: 'Plano', width: '130px' },
+                { key: 'Status', label: 'Status', width: '100px' }
+            ],
+            searchKeys: ['Nome', 'Documento', 'Email'],
+            onSelect: function (item) {
+                const tr = document.getElementById('emp-' + item.id);
+                if (!tr) return;
+                tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                tr.classList.remove('ger-flash'); void tr.offsetWidth; tr.classList.add('ger-flash');
+            }
+        });
     }
 
+    function toggleKey(btn) {
+        const inp = document.getElementById('AsaasApiKey');
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.querySelector('i').className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+    }
 </script>
 
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
 </body>
-
 </html>

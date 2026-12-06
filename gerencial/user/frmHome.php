@@ -292,1134 +292,407 @@ if (!empty($empresa['ValidadePlano'])) {
 }
 
 ?>
-
-<!DOCTYPE html>
-<html lang="pt-br">
-
-<head>
-    <meta charset="UTF-8">
-    <title>Autodoc Gerencial</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="/gerencial/img/favicon.png">
-    <link rel="stylesheet" href="/gerencial/css/base.css?v=15">
-    <style>
-
-    .modal-aviso {
-        margin-top: 15px;
-        font-size: 14px;
-        color: #666;
-        text-align: center;
-        line-height: 1.4;
-    }
-
-    .btn-pagar-plano{
-        margin-top:15px;
-        width:100%;
-        padding:14px 20px;
-        background:#86efac;
-        color:#14532d;
-        border:none;
-        border-radius:12px;
-        font-size:16px;
-        font-weight:700;
-        cursor:pointer;
-        box-shadow:0 4px 12px rgba(0,0,0,.15);
-        transition:.2s;
-
-        animation: pulsePlano 1.5s infinite;
-    }
-
-    @keyframes pulsePlano{
-        0%{
-            transform:scale(1);
-            box-shadow:0 0 0 0 rgba(34,197,94,.7);
-        }
-
-        50%{
-            transform:scale(1.04);
-            box-shadow:0 0 0 15px rgba(34,197,94,0);
-        }
-
-        100%{
-            transform:scale(1);
-            box-shadow:0 0 0 0 rgba(34,197,94,0);
-        }
-    }
-
-    .btn-pagar-plano:hover{
-        background:#4ade80;
-        transform:translateY(-2px);
-    }
-
-    .btn-pagar-plano{
-        position:relative;
-        overflow:hidden;
-        animation:pulsePlano 1.5s infinite;
-    }
-
-    .btn-pagar-plano::before{
-        content:"";
-        position:absolute;
-        top:0;
-        left:-80%;
-        width:50%;
-        height:100%;
-        background:linear-gradient(
-            90deg,
-            transparent,
-            rgba(255,255,255,.8),
-            transparent
-        );
-        transform:skewX(-25deg);
-        animation:brilhoPlano 2.5s infinite;
-    }
-
-    @keyframes brilhoPlano{
-        0%{
-            left:-80%;
-        }
-        100%{
-            left:150%;
-        }
-    }
-
-    .valor-plano{
-        margin-top:20px;
-        text-align:center;
-        font-size:42px;
-        font-weight:900;
-        color:#f97316;
-        letter-spacing:-1px;
-    }
-
-    #imgQrCode{
-        width:250px;
-        display:block;
-        margin:25px auto;
-        padding:15px;
-        background:white;
-        border-radius:20px;
-        box-shadow:0 10px 25px rgba(0,0,0,.08);
-    }
-
-    .contador-box{
-        margin-top:10px;
-        text-align:center;
-        padding:15px;
-        border-radius:16px;
-        background:#fff7ed;
-        border:1px solid #fed7aa;
-    }
-
-    .contador-box div{
-        font-size:13px;
-        color:#78716c;
-        font-weight:600;
-    }
-
-    #contadorPix{
-        display:block;
-        margin-top:5px;
-        font-size:32px;
-        font-weight:800;
-        color:#ea580c;
-    }
-
-    .modal-recuperar {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, .55);
-        backdrop-filter: blur(6px);
-        z-index: 9999;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        animation: fadeIn .25s ease;
-    }
-
-    .modal-box {
-        width: 100%;
-        max-width: 420px;
-        background: white;
-        border-radius: 28px;
-        padding: 35px;
-        position: relative;
-        box-shadow:
-            0 30px 60px rgba(0, 0, 0, .20),
-            0 10px 25px rgba(0, 0, 0, .08);
-        animation: modalUp .25s ease;
-    }
-
-    .modal-close {
-        position: absolute;
-        top: 16px;
-        right: 16px;
-        width: 38px;
-        height: 38px;
-        border: none;
-        border-radius: 12px;
-        background: #f8fafc;
-        color: #64748b;
-        font-size: 18px;
-        cursor: pointer;
-        transition: .2s ease;
-    }
-
-    .modal-close:hover {
-        background: #fff7ed;
-        color: #ea580c;
-        transform: rotate(90deg);
-    }
-
-    .modal-icon {
-        width: 78px;
-        height: 78px;
-        border-radius: 22px;
-        background: linear-gradient(135deg, #fff7ed, #ffedd5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 34px;
-        margin: 0 auto 22px auto;
-        box-shadow:
-            inset 0 0 0 1px #fed7aa;
-    }
-
-    .modal-box h3 {
-        margin: 0;
-        text-align: center;
-        font-size: 28px;
-        font-weight: 800;
-        color: #111827;
-    }
-
-    .modal-text {
-        margin-top: 14px;
-        text-align: center;
-        color: #64748b;
-        line-height: 1.6;
-        font-size: 15px;
-    }
-
-    .modal-input-group {
-        margin-top: 28px;
-    }
-
-    .modal-input-group input {
-        width: 100%;
-        height: 60px;
-        border-radius: 18px;
-        border: 2px solid #e2e8f0;
-        padding: 0 18px;
-        font-size: 15px;
-        font-weight: 600;
-        outline: none;
-        transition: .25s ease;
-        background: #fff;
-    }
-
-    .modal-input-group input:focus {
-        border-color: #f97316;
-        box-shadow:
-            0 0 0 5px rgba(249, 115, 22, .12);
-    }
-
-    .btn-pagar-plano{
-        margin-top:15px;
-        width:100%;
-        padding:14px 20px;
-
-        background:#86efac;
-        color:#14532d;
-
-        border:none;
-        border-radius:12px;
-
-        font-size:16px;
-        font-weight:700;
-
-        cursor:pointer;
-        box-shadow:0 4px 12px rgba(0,0,0,.15);
-
-        transition:.2s;
-    }
-
-    .btn-pagar-plano:hover{
-        background:#4ade80;
-        transform:translateY(-2px);
-    }
-
-    .admin-switch-form{
-
-        display:flex;
-        gap:10px;
-        flex:1;
-        flex-wrap:wrap;
-
-    }
-
-    .admin-switch-card{
-
-        margin-top:18px;
-
-        display:flex;
-        align-items:center;
-        gap:10px;
-        flex-wrap:wrap;
-
-        padding:12px 16px;
-
-        background:#f8fafc;
-
-        border:1px solid var(--border);
-        border-radius:12px;
-
-    }
-
-    .admin-switch-card label{
-
-        margin:0;
-
-        font-size:13px;
-        font-weight:600;
-
-        color:var(--muted);
-
-        white-space:nowrap;
-
-    }
-
-    .admin-switch-card select{
-
-        flex:1;
-
-        min-width:260px;
-        height:42px;
-
-        padding:0 12px;
-
-        border:1px solid var(--border);
-        border-radius:10px;
-
-        background:white;
-
-    }
-
-    .admin-switch-card .btn{
-
-        height:42px;
-        padding:0 18px;
-
-    }
-
-    @media(max-width:768px){
-
-        .admin-switch-card{
-            flex-direction:column;
-            align-items:stretch;
-        }
-
-    }
-
-        .topo-empresa{
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-            gap:20px;
-            flex-wrap:wrap;
-        }
-
-        .usuario-logado{
-            display:flex;
-            align-items:center;
-            gap:15px;
-
-            background:rgba(255,255,255,0.12);
-            border:1px solid rgba(255,255,255,0.15);
-
-            padding:12px 16px;
-            border-radius:14px;
-
-            backdrop-filter:blur(4px);
-        }
-
-        .avatar-user{
-            width:50px;
-            height:50px;
-            border-radius:50%;
-
-            background:rgba(255,255,255,0.2);
-
-            display:flex;
-            align-items:center;
-            justify-content:center;
-
-            font-size:20px;
-            font-weight:700;
-            color:#fff;
-
-            border:2px solid rgba(255,255,255,0.3);
-        }
-
-        .dados-user{
-            display:flex;
-            flex-direction:column;
-        }
-
-        .label-user{
-            font-size:11px;
-            opacity:.8;
-            margin-bottom:2px;
-        }
-
-        .dados-user strong{
-            font-size:15px;
-            color:#fff;
-        }
-
-        .dados-user small{
-            font-size:12px;
-            color:#ffedd5;
-        }
-
-        .usuario-logado{
-            margin-top:20px;
-            display:flex;
-            align-items:center;
-            gap:15px;
-
-            background:rgba(255,255,255,0.12);
-            border:1px solid rgba(255,255,255,0.15);
-
-            padding:15px;
-            border-radius:14px;
-
-            width:fit-content;
-            backdrop-filter:blur(4px);
-        }
-
-        .avatar-user{
-            width:52px;
-            height:52px;
-            border-radius:50%;
-
-            background:rgba(255,255,255,0.2);
-
-            display:flex;
-            align-items:center;
-            justify-content:center;
-
-            font-size:22px;
-            font-weight:700;
-            color:#fff;
-
-            border:2px solid rgba(255,255,255,0.3);
-        }
-
-        .dados-user{
-            display:flex;
-            flex-direction:column;
-        }
-
-        .label-user{
-            font-size:12px;
-            opacity:.8;
-            margin-bottom:2px;
-        }
-
-        .dados-user strong{
-            font-size:16px;
-            color:#fff;
-        }
-
-        .dados-user small{
-            font-size:13px;
-            color:#ffedd5;
-            margin-top:2px;
-        }
-
-        body {
-            background: #f1f5f9;
-        }
-
-        .content {
-            padding: 30px;
-        }
-
-        .empresa-box {
-            background: linear-gradient(135deg, #f97316, #ea580c);
-            color: white;
-            border-radius: 16px;
-            padding: 30px;
-            margin-bottom: 30px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-        }
-
-        .empresa-nome {
-            font-size: 30px;
-            font-weight: 700;
-        }
-
-        .empresa-info {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 15px;
-            margin-top: 20px;
-        }
-
-        .empresa-item {
-            background: rgba(255, 255, 255, 0.15);
-            padding: 15px;
-            border-radius: 10px;
-        }
-
-        .badge-plano {
-            display: inline-block;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 13px;
-            font-weight: 600;
-            margin-top: 5px;
-        }
-
-        .plano-ativo {
-            background: #22c55e;
-        }
-
-        .plano-vencido {
-            background: #ef4444;
-        }
-
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-
-        .card {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            border-left: 6px solid #f97316;
-            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05);
-        }
-
-        .card h3 {
-            color: #64748b;
-            font-size: 14px;
-        }
-
-        .card .value {
-            font-size: 26px;
-            font-weight: 700;
-            color: #334155;
-        }
-
-        .metas-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 25px;
-        }
-
-        .meta-box {
-            background: white;
-            padding: 25px;
-            border-radius: 14px;
-            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05);
-            border-top: 5px solid #f97316;
-        }
-
-        .meta-box.diaria {
-            border-top: 5px solid #22c55e;
-        }
-
-        .meta-titulo {
-            font-size: 18px;
-            font-weight: 700;
-            margin-bottom: 10px;
-            color: #334155;
-        }
-
-        .meta-destaque {
-            font-size: 32px;
-            font-weight: 800;
-            margin-bottom: 8px;
-        }
-
-        .meta-valores {
-            font-size: 14px;
-            color: #64748b;
-            margin-bottom: 10px;
-        }
-
-        .progress {
-            width: 100%;
-            height: 16px;
-            background: #e2e8f0;
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .progress-bar {
-            height: 100%;
-            background: linear-gradient(90deg, #f97316, #ea580c);
-        }
-
-        .meta-box.diaria .progress-bar {
-            background: linear-gradient(90deg, #22c55e, #16a34a);
-        }
-
-        .falta {
-            margin-top: 10px;
-            font-size: 13px;
-            font-weight: 600;
-        }
-
-        .ok {
-            color: #16a34a;
-        }
-
-        .warn {
-            color: #ef4444;
-        }
-        
-        .duplo-linha {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px solid #e2e8f0;
-        }
-        
-        .duplo-linha span {
-            color: #64748b;
-            font-size: 14px;
-        }
-        
-        .duplo-linha strong {
-            font-size: 22px;
-            color: #334155;
-        }
-
-
-        .lembrete-box{
-            background:white;
-            border-radius:14px;
-            padding:20px;
-            box-shadow:0 6px 14px rgba(0,0,0,0.05);
-            margin-top:30px;
-            margin-bottom:25px;
-        }
-
-        .lembrete-item{
-            border:1px solid #e2e8f0;
-            border-left:5px solid #f97316;
-            border-radius:12px;
-
-            padding:15px;
-            margin-top:12px;
-
-            display:flex;
-            justify-content:space-between;
-            gap:15px;
-
-            background:#fff;
-        }
-
-        .lembrete-titulo{
-            font-size:16px;
-            font-weight:700;
-            color:#334155;
-            margin-bottom:6px;
-        }
-
-        .lembrete-descricao{
-            font-size:14px;
-            color:#64748b;
-            white-space:pre-line;
-        }
-
-        .lembrete-data{
-            margin-top:8px;
-            font-size:12px;
-            color:#94a3b8;
-        }
-
-        .btn-concluir{
-            min-width:42px;
-            height:42px;
-
-            border-radius:50%;
-            border:none;
-
-            background:#22c55e;
-            color:white;
-
-            font-size:20px;
-            cursor:pointer;
-
-            display:flex;
-            align-items:center;
-            justify-content:center;
-
-            text-decoration:none;
-
-            transition:.2s;
-        }
-
-        .btn-concluir:hover{
-            transform:scale(1.06);
-            background:#16a34a;
-        }
-
-    </style>
-</head>
-
+<?php $pageTitle = 'Início'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
 <body>
+<?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-    <?php require_once  __DIR__ .'/../base/navbarUser.php';?>
-    <div class="content">
+<div class="page-content">
 
-        <!-- EMPRESA -->
-        <div class="empresa-box">
-
-            <div class="topo-empresa">
-                <div class="empresa-nome">
+    <!-- ── Banner da empresa ── -->
+    <div class="empresa-banner">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+            <div>
+                <div class="empresa-banner-title">
                     <?= htmlspecialchars($empresa['Nome'] ?? 'Empresa') ?>
                 </div>
-
-                <div class="usuario-logado">
-                    <div class="avatar-user">
-                        <?= strtoupper(substr($_SESSION['usuario_nome'] ?? 'U', 0, 1)) ?>
-                    </div>
-                    <div class="dados-user">
-                        <strong>
-                            <?= htmlspecialchars($_SESSION['usuario_nome'] ?? '-') ?>
-                        </strong>
-                        <small>
-                            <?= htmlspecialchars($_SESSION['usuario_cargo'] ?? 'Sem cargo') ?>
-                        </small>
-
-                    </div>
+                <div class="empresa-banner-sub">
+                    Bem-vindo, <?= htmlspecialchars($_SESSION['usuario_nome'] ?? '') ?> &bull;
+                    <?= htmlspecialchars($_SESSION['usuario_cargo'] ?? 'Usuário') ?>
                 </div>
             </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <?php if ($diasRestantesPlano <= 3): ?>
+                <span class="badge badge-danger" style="font-size:12px;">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    Plano vence em <?= $diasRestantesPlano ?> dia(s)
+                </span>
+                <?php elseif (!$planoVencido): ?>
+                <span class="badge badge-success">
+                    <i class="fa-solid fa-circle-check"></i> Plano Ativo
+                </span>
+                <?php else: ?>
+                <span class="badge badge-danger">Plano Vencido</span>
+                <?php endif; ?>
 
-            <div class="empresa-info">
-
-                <div class="empresa-item">
-                    Documento<br>
-                    <strong><?= htmlspecialchars($empresa['Documento'] ?? '-') ?></strong>
-                </div>
-
-                <div class="empresa-item">
-                    Plano<br>
-                    <strong><?= htmlspecialchars($empresa['Plano'] ?? '-') ?></strong>
-                </div>
-
-                <!-- <div class="empresa-item">
-                    Validade<br>
-                    <strong><?= formatarData($empresa['ValidadePlano'] ?? null) ?></strong>
-
-                    <div class="badge-plano <?= $planoVencido ? 'plano-vencido' : 'plano-ativo' ?>">
-                        <?= $planoVencido ? 'Plano Vencido' : 'Plano Ativo' ?>
-                    </div>
-                </div> -->
-                <input type="hidden" name="id_Asaas" id="id_Asaas">
-                <div class="empresa-item">
-                    Validade<br>
-                    <strong><?= formatarData($empresa['ValidadePlano'] ?? null) ?></strong>
-                    <!-- <div class="badge-plano <?= $planoVencido ? 'plano-vencido' : 'plano-ativo' ?>">
-                        <?= $planoVencido ? 'Plano Vencido' : 'Plano Ativo' ?>
-                    </div> -->
-                    <?php if ($planoVencido): ?>
-                        <div class="badge-plano plano-vencido">
-                            Plano Vencido
-                        </div>
-                    <?php elseif ($diasRestantesPlano <= 3): ?>
-                        <div class="badge-plano" style="background:#f59e0b;">
-                            Plano vence em <?= $diasRestantesPlano ?> dia(s)
-                        </div>
-                    <?php else: ?>
-                        <div class="badge-plano plano-ativo">
-                            Plano Ativo
-                        </div>
-                    <?php endif; ?>
-
-                    <?php if ($diasRestantesPlano <= 3): ?>
-                        <div style="margin-top:12px;">
-                            <button class="btn-pagar-plano" onclick="pagarMensalidade()">
-                                Renovar Plano - Pagar Mensalidade
-                            </button>
-                        </div>
-                    <?php endif; ?>
+                <div class="avatar avatar-md avatar-orange" style="font-size:17px;font-weight:800;">
+                    <?= strtoupper(substr($_SESSION['usuario_nome'] ?? 'U', 0, 1)) ?>
                 </div>
             </div>
-
         </div>
 
-
-        <div class="cards">
-
-        <?php if (!$naoVerFinanceiro): ?>
-            <div class="card">
-
-                <h3>Serviços / Produtos</h3>
-
-                <div class="duplo-linha">
-                    <span>Hoje</span>
-                    <strong><?= $dadosItensHoje['Total'] ?? 0 ?></strong>
-                </div>
-
-                <div class="duplo-linha">
-                    <span>Mês</span>
-                    <strong><?= $dadosItensMes['Total'] ?? 0 ?></strong>
-                </div>
-
+        <div class="empresa-banner-info">
+            <div class="empresa-banner-item">
+                <small>Documento</small>
+                <strong><?= htmlspecialchars($empresa['Documento'] ?? '-') ?></strong>
             </div>
-
-
-            <div class="card">
-                <h3>Contas a Receber</h3>
-                <div class="value">
-                    R$ <?= number_format($totalReceber['Total'] ?? 0, 2, ',', '.') ?>
-                </div>
+            <div class="empresa-banner-item">
+                <small>Plano</small>
+                <strong><?= htmlspecialchars($empresa['Plano'] ?? '-') ?></strong>
             </div>
-
-            <div class="card">
-                <h3>Saldo do Dia</h3>
-                <div class="value">
-                    R$ <?= number_format($saldo ?? 0, 2, ',', '.') ?>
-                </div>
+            <div class="empresa-banner-item">
+                <small>Validade</small>
+                <strong><?= $empresa['ValidadePlano'] ? date('d/m/Y', strtotime($empresa['ValidadePlano'])) : '-' ?></strong>
             </div>
+            <?php if ($diasRestantesPlano <= 3): ?>
+            <div class="empresa-banner-item" style="border-color:rgba(255,255,255,.5);">
+                <small>Renovar plano</small>
+                <button class="btn btn-sm" onclick="pagarMensalidade()"
+                        style="background:#fff;color:var(--accent-dark);border:none;margin-top:4px;animation:pulse 1.5s infinite;">
+                    <i class="fa-solid fa-qrcode"></i> Pagar via PIX
+                </button>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
 
+    <?php if (!$naoVerFinanceiro): ?>
+
+    <!-- ── KPI Cards ── -->
+    <div class="grid-auto mb-6">
+
+        <div class="kpi-card">
+            <div class="kpi-icon orange"><i class="fa-solid fa-box-open"></i></div>
+            <div>
+                <div class="kpi-label">Serviços hoje</div>
+                <div class="kpi-value"><?= $dadosItensHoje['Total'] ?? 0 ?></div>
+                <div class="kpi-sub"><?= $dadosItensMes['Total'] ?? 0 ?> no mês</div>
+            </div>
         </div>
 
-        <div class="metas-grid">
+        <div class="kpi-card">
+            <div class="kpi-icon red"><i class="fa-solid fa-clock-rotate-left"></i></div>
+            <div>
+                <div class="kpi-label">Contas a Receber</div>
+                <div class="kpi-value" style="font-size:20px;">
+                    R$&nbsp;<?= number_format($totalReceber['Total'] ?? 0, 2, ',', '.') ?>
+                </div>
+                <div class="kpi-sub">Total em aberto</div>
+            </div>
+        </div>
 
-            <!-- MENSAL -->
-            <div class="meta-box">
+        <div class="kpi-card">
+            <div class="kpi-icon <?= ($saldo ?? 0) >= 0 ? 'green' : 'red' ?>">
+                <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+            <div>
+                <div class="kpi-label">Saldo do Dia</div>
+                <div class="kpi-value <?= ($saldo ?? 0) >= 0 ? 'text-success' : 'text-danger' ?>"
+                     style="font-size:20px;">
+                    R$&nbsp;<?= number_format($saldo ?? 0, 2, ',', '.') ?>
+                </div>
+                <div class="kpi-sub"><?= date('d/m/Y') ?></div>
+            </div>
+        </div>
 
-                <div class="meta-titulo">Meta Mensal</div>
+        <div class="kpi-card">
+            <div class="kpi-icon blue"><i class="fa-solid fa-chart-pie"></i></div>
+            <div>
+                <div class="kpi-label">Faturamento do Mês</div>
+                <div class="kpi-value" style="font-size:20px;">
+                    R$&nbsp;<?= number_format($faturamentoMes ?? 0, 2, ',', '.') ?>
+                </div>
+                <div class="kpi-sub"><?= number_format($percMensal, 0) ?>% da meta mensal</div>
+            </div>
+        </div>
 
-                <div class="meta-destaque">
+    </div>
+
+    <!-- ── Metas ── -->
+    <div class="grid-auto-lg mb-6">
+
+        <!-- Meta Mensal -->
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title"><i class="fa-solid fa-trophy text-accent"></i> Meta Mensal</div>
+                    <div class="card-subtitle">
+                        R$&nbsp;<?= number_format($faturamentoMes, 2, ',', '.') ?>
+                        de R$&nbsp;<?= number_format($metaMensal, 2, ',', '.') ?>
+                    </div>
+                </div>
+                <div style="font-size:32px;font-weight:800;color:var(--accent);">
                     <?= number_format($percMensal, 0) ?>%
                 </div>
-
-                <div class="meta-valores">
-                    R$ <?= number_format($faturamentoMes, 2, ',', '.') ?>
-                    de
-                    R$ <?= number_format($metaMensal, 2, ',', '.') ?>
-                </div>
-
-                <div class="progress">
-                    <div class="progress-bar" style="width: <?= $percMensal ?>%"></div>
-                </div>
-
             </div>
+            <div class="progress">
+                <div class="progress-bar" style="width:<?= $percMensal ?>%"></div>
+            </div>
+            <?php if ($faltaMensal > 0): ?>
+            <div style="margin-top:10px;font-size:13px;color:var(--text-muted);">
+                Faltam <strong style="color:var(--danger);">R$&nbsp;<?= number_format($faltaMensal, 2, ',', '.') ?></strong>
+            </div>
+            <?php else: ?>
+            <div style="margin-top:10px;font-size:13px;font-weight:600;color:var(--success);">
+                <i class="fa-solid fa-circle-check"></i> Meta mensal atingida!
+            </div>
+            <?php endif; ?>
+        </div>
 
-
-            <!-- DIÁRIA -->
-            <div class="meta-box diaria">
-
-                <div class="meta-titulo">Meta Diária</div>
-
-                <div class="meta-destaque">
+        <!-- Meta Diária -->
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title"><i class="fa-solid fa-sun text-success"></i> Meta Diária</div>
+                    <div class="card-subtitle">
+                        R$&nbsp;<?= number_format($faturamentoDia, 2, ',', '.') ?>
+                        de R$&nbsp;<?= number_format($metaDiaria, 2, ',', '.') ?>
+                    </div>
+                </div>
+                <div style="font-size:32px;font-weight:800;color:var(--success);">
                     <?= number_format($percDiaria, 0) ?>%
                 </div>
-
-                <div class="meta-valores">
-                    R$ <?= number_format($faturamentoDia, 2, ',', '.') ?>
-                    de
-                    R$ <?= number_format($metaDiaria, 2, ',', '.') ?>
-                </div>
-
-                <div class="progress">
-                    <div class="progress-bar" style="width: <?= $percDiaria ?>%"></div>
-                </div>
-
             </div>
-            
-        <?php endif; ?>
+            <div class="progress">
+                <div class="progress-bar green" style="width:<?= $percDiaria ?>%"></div>
+            </div>
+            <?php if ($faltaDiaria > 0): ?>
+            <div style="margin-top:10px;font-size:13px;color:var(--text-muted);">
+                Faltam <strong style="color:var(--danger);">R$&nbsp;<?= number_format($faltaDiaria, 2, ',', '.') ?></strong>
+            </div>
+            <?php else: ?>
+            <div style="margin-top:10px;font-size:13px;font-weight:600;color:var(--success);">
+                <i class="fa-solid fa-circle-check"></i> Meta diária atingida!
+            </div>
+            <?php endif; ?>
         </div>
 
-        <?php if(count($lembretes) > 0): ?>
+    </div>
 
-        <div class="lembrete-box">
-            <div class="meta-titulo">📌 Lembretes</div>
+    <?php endif; ?>
 
-            <?php foreach($lembretes as $lem): ?>
-                <div class="lembrete-item">
-                    <div style="flex:1;">
-                        <div class="lembrete-titulo">
-                            <?= htmlspecialchars($lem['Titulo']) ?>
-                        </div>
-                        <?php if(!empty($lem['Descricao'])): ?>
-                            <div class="lembrete-descricao">
-                                <?= htmlspecialchars($lem['Descricao']) ?>
-                            </div>
-                        <?php endif; ?>
-                        <div class="lembrete-data">
-                            Data:<?= date('d/m/Y', strtotime($lem['DataLembrete'])) ?>
-                        </div>
+    <!-- ── Lembretes ── -->
+    <?php if (count($lembretes) > 0): ?>
+    <div class="card mb-6">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-thumbtack text-accent"></i> Lembretes pendentes</div>
+            <span class="badge badge-accent"><?= count($lembretes) ?></span>
+        </div>
+        <?php foreach ($lembretes as $lem): ?>
+        <div class="reminder-item">
+            <div style="flex:1;">
+                <div class="reminder-title"><?= htmlspecialchars($lem['Titulo']) ?></div>
+                <?php if (!empty($lem['Descricao'])): ?>
+                <div class="reminder-desc"><?= htmlspecialchars($lem['Descricao']) ?></div>
+                <?php endif; ?>
+                <div class="reminder-date">
+                    <i class="fa-regular fa-calendar"></i>
+                    <?= date('d/m/Y', strtotime($lem['DataLembrete'])) ?>
+                </div>
+            </div>
+            <a href="?concluirLembrete=<?= $lem['id'] ?>"
+               onclick="return confirm('Concluir este lembrete?')"
+               class="btn btn-success btn-sm btn-icon" title="Concluir">
+                <i class="fa-solid fa-check"></i>
+            </a>
+        </div>
+        <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
+    <!-- ── Trocar empresa (AdminGeral) ── -->
+    <?php if ($_SESSION['AdminGeral'] == 1): ?>
+    <div class="card mb-6">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-building"></i> Empresa de acesso (Admin)</div>
+        </div>
+        <form method="post" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <input type="hidden" name="acao" value="trocarEmpresa">
+            <select name="idEmpresa" class="form-control" style="max-width:320px;">
+                <option value=""></option>
+                <?php foreach ($listaEmpresas as $e): ?>
+                <option value="<?= $e['id'] ?>"
+                    <?= $_SESSION['idEmpresa'] == $e['id'] ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($e['Nome']) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-right-to-bracket"></i> Acessar
+            </button>
+        </form>
+    </div>
+    <?php endif; ?>
+
+    <!-- ── Painel de novidades ── -->
+    <?php $anoNovo = (int)date('n') >= 11 ? (int)date('Y') + 1 : (int)date('Y'); ?>
+    <div class="section-card novidades-card" id="painelNovidades">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-gift"></i></div>
+            <div>
+                <h3>Novidades do AutoDoc</h3>
+                <p>O que mudou no sistema nesta atualização</p>
+            </div>
+            <div class="sc-actions">
+                <span class="badge badge-accent"><i class="fa-solid fa-star"></i> Novo</span>
+            </div>
+        </div>
+        <div class="section-card-body">
+            <div class="novidades-grid">
+                <div class="novidade">
+                    <div class="novidade-ico"><i class="fa-solid fa-palette"></i></div>
+                    <div>
+                        <h4>Visual totalmente renovado</h4>
+                        <p>Todas as telas foram redesenhadas: mais organizadas, com pesquisas padronizadas em lista, confirmações mais claras e modo noturno.</p>
                     </div>
-                    <a href="?concluirLembrete=<?= $lem['id'] ?>" class="btn-concluir" onclick="return confirm('Concluir lembrete?')" title="Concluir lembrete">✔</a>
                 </div>
-            <?php endforeach; ?>
-        </div>
-
-        <?php endif; ?>
-
-        <?php if ($_SESSION['AdminGeral'] == 1): ?>
-
-        <div class="admin-switch-card">
-
-            <label>Empresa de acesso:</label>
-
-            <form method="post" class="admin-switch-form">
-
-                <input type="hidden" name="acao" value="trocarEmpresa">
-
-                <select name="idEmpresa">
-
-                    <option value=""></option>
-
-                    <?php foreach ($listaEmpresas as $empresaUsar): ?>
-
-                        <option
-                            value="<?= $empresaUsar['id'] ?>"
-                            <?= $_SESSION['idEmpresa'] == $empresaUsar['id'] ? 'selected' : '' ?>
-                        >
-                            <?= $empresaUsar['Nome'] ?>
-                        </option>
-
-                    <?php endforeach; ?>
-
-                </select>
-
-                <button type="submit" class="btn btn-gerenciar">
-                    Acessar
-                </button>
-
-            </form>
-
-        </div>
-
-        <?php endif; ?>
-
-    </div>
-
-    <div id="modalPix" class="modal-recuperar">
-        <div class="modal-box">
-            <h3>Pagamento via PIX</h3>
-
-            <p class="modal-text">
-                Escaneie o QR Code para concluir sua assinatura.
-            </p>
-
-            <div class="valor-plano" id="valorPlanoPix">
-                R$ 0,00
+                <div class="novidade">
+                    <div class="novidade-ico"><i class="fa-solid fa-bullhorn"></i></div>
+                    <div>
+                        <h4>CRM: mensagens por WhatsApp e e-mail</h4>
+                        <p>Envie mensagens em lote para seus clientes usando modelos prontos, com histórico de quem recebeu, falhas e horário de cada envio.</p>
+                        <div class="novidade-destaques">
+                            <span class="nd nd-mail"><i class="fa-solid fa-envelope-circle-check"></i> <span>Envios por e-mail <b>100% gratuitos</b>, sem limite</span></span>
+                            <span class="nd nd-wa"><i class="fa-solid fa-shield-halved"></i> <span>WhatsApp pela <b>API oficial da Meta</b>: mensagens oficiais, sem risco de banimento por ferramenta não oficial e longe do spam</span></span>
+                        </div>
+                        <?php if (!function_exists('podeAcessar') || podeAcessar('frmCrm.php')): ?><a href="/gerencial/CRM" class="novidade-link">Conhecer o CRM <i class="fa-solid fa-arrow-right"></i></a><?php endif; ?>
+                    </div>
+                </div>
             </div>
-
-            <img id="imgQrCode">
-
-            <p class="modal-aviso">
-                Após efetuar o pagamento, aguarde alguns instantes enquanto confirmamos a transação. Não feche esta janela até que a confirmação seja realizada.
-            </p>
-
-            <div class="contador-box">
-                <div>⏳ Tempo restante</div>
-                <span id="contadorPix">02:00</span>
+            <div class="novidades-festas">
+                <div class="festas-ico"><i class="fa-solid fa-champagne-glasses"></i></div>
+                <div>
+                    <h4>Boas festas e um feliz <?= $anoNovo ?>!</h4>
+                    <p>Obrigado por confiar no AutoDoc Gerencial durante este ano. Desejamos a você e à sua equipe um final de ano de muita paz e um <?= $anoNovo ?> repleto de conquistas, bons negócios e muitos processos concluídos. Seguimos juntos!</p>
+                    <span class="festas-ass">— Equipe AutoDoc</span>
+                </div>
             </div>
         </div>
     </div>
 
-    <script>
-        let intervaloPagamento = null;
-        let contadorPagamento = null;
-        let segundosPagamento = 120;
-        let idCobrancaPix = null;
-        let liberarSistema = 1;
+</div><!-- /page-content -->
 
-        function atualizarContador(){
-            let minutos = Math.floor(segundosPagamento / 60);
-            let segundos = segundosPagamento % 60;
-            minutos = String(minutos).padStart(2,'0');
-            segundos = String(segundos).padStart(2,'0');
-            document.getElementById("contadorPix").innerHTML =
-                minutos + ":" + segundos;
-        }
+<style>
+.novidades-card{margin-top:4px;}
+.novidades-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.novidade{display:flex;gap:14px;padding:16px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);}
+.novidade-ico{width:42px;height:42px;flex-shrink:0;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:17px;}
+.novidade h4,.novidades-festas h4{font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;}
+.novidade p{font-size:13px;color:var(--text-muted);line-height:1.55;}
+.novidade-link{display:inline-flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--accent-dark);}
+.novidade-link:hover{text-decoration:underline;}
+.novidade-destaques{display:flex;flex-direction:column;gap:6px;margin-top:10px;}
+.novidade-destaques .nd{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;padding:7px 10px;border-radius:10px;color:var(--text);}
+.novidade-destaques .nd i{margin-top:2px;}
+.novidade-destaques .nd-mail{background:var(--accent-soft);border:1px solid var(--accent-border);}
+.novidade-destaques .nd-mail i,.novidade-destaques .nd-mail b{color:var(--accent-dark);}
+.novidade-destaques .nd-wa{background:var(--success-soft);border:1px solid var(--success-border);}
+.novidade-destaques .nd-wa i,.novidade-destaques .nd-wa b{color:var(--success);}
+.novidades-festas{display:flex;gap:16px;align-items:flex-start;margin-top:14px;padding:18px 20px;border-radius:var(--radius-md);color:#fff;
+    background:linear-gradient(135deg,#f97316 0%,#ea580c 55%,#9a3412 100%);position:relative;overflow:hidden;}
+.novidades-festas::after{content:'';position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08);}
+.novidades-festas h4{color:#fff;font-size:16px;}
+.novidades-festas p{font-size:13.5px;line-height:1.6;opacity:.95;position:relative;z-index:1;}
+.festas-ico{width:46px;height:46px;flex-shrink:0;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:20px;}
+.festas-ass{display:block;margin-top:8px;font-size:12px;font-weight:700;opacity:.9;}
+@media(max-width:800px){.novidades-grid{grid-template-columns:1fr;}}
+</style>
 
-        function iniciarContadorPagamento() {
-            clearInterval(contadorPagamento);
-            segundosPagamento = 120;
-            atualizarContador();
-            contadorPagamento = setInterval(function () {
-                segundosPagamento--;
-                atualizarContador();
-                if (segundosPagamento <= 0) {
-                    clearInterval(contadorPagamento);
-                    // alert("ID Asaas recebido: " + idClienteAsaas);
-                    alert("Tempo do pagamento expirou.");
-                    fecharModalPix();
-                    document.getElementById("modalPix").style.display = "none";
+<?php require_once __DIR__ . '/../base/footer.php'; ?>
+
+<!-- ── Modal PIX ── -->
+<div id="modalPix" class="modal-backdrop" onclick="if(event.target===this)fecharModalPix()">
+    <div class="modal-box" style="max-width:420px;" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="fecharModalPix()">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="modal-header">
+            <div class="modal-icon" style="background:var(--accent-soft);color:var(--accent);">
+                <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <div>
+                <div class="modal-title">Pagamento via PIX</div>
+                <div class="modal-subtitle">Escaneie o QR Code para renovar</div>
+            </div>
+        </div>
+
+        <input type="hidden" name="id_Asaas" id="id_Asaas">
+
+        <div style="text-align:center;font-size:36px;font-weight:800;color:var(--accent);margin:12px 0;" id="valorPlanoPix">R$ 0,00</div>
+        <img id="imgQrCode" style="width:230px;display:block;margin:0 auto 16px;padding:12px;background:#fff;border-radius:16px;box-shadow:var(--shadow);">
+
+        <div style="text-align:center;padding:12px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid var(--accent-border);">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">⏳ Tempo restante</div>
+            <div id="contadorPix" style="font-size:28px;font-weight:800;color:var(--accent-dark);">02:00</div>
+        </div>
+
+        <p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:12px;line-height:1.5;">
+            Após o pagamento aguarde a confirmação automática.
+        </p>
+    </div>
+</div>
+
+<script>
+let intervaloPagamento = null;
+let contadorPagamento  = null;
+let segundosPagamento  = 120;
+let idCobrancaPix      = null;
+let liberarSistema     = 1;
+let empresa = <?= json_encode($empresa) ?>;
+
+function atualizarContador(){
+    let m = String(Math.floor(segundosPagamento/60)).padStart(2,'0');
+    let s = String(segundosPagamento%60).padStart(2,'0');
+    document.getElementById('contadorPix').innerHTML = m+':'+s;
+}
+function iniciarContadorPagamento(){
+    clearInterval(contadorPagamento);
+    segundosPagamento = 120;
+    atualizarContador();
+    contadorPagamento = setInterval(function(){
+        segundosPagamento--;
+        atualizarContador();
+        if(segundosPagamento<=0){ clearInterval(contadorPagamento); alert('Tempo do pagamento expirou.'); fecharModalPix(); }
+    },1000);
+}
+function gerarPagamento(){
+    let dados = new FormData();
+    for(let ch in empresa) dados.append(ch, empresa[ch]);
+    dados.append('idPlano', empresa.idPlano);
+    dados.append('totalUsuarios', empresa.LimiteUsuarios);
+    fetch('ajax/ajaxGerarPagamentoPlano.php',{method:'POST',body:dados})
+        .then(r=>r.json())
+        .then(ret=>{
+            if(!ret.sucesso){ alert('Erro ao gerar cobrança.'); return; }
+            idCobrancaPix = ret.idCobranca;
+            document.getElementById('valorPlanoPix').innerHTML = 'R$ '+ret.valor;
+            document.getElementById('imgQrCode').src = 'data:image/png;base64,'+ret.qrCode;
+            document.getElementById('id_Asaas').value = ret.id_Asaas;
+            document.getElementById('modalPix').classList.add('show');
+            iniciarConsultaPagamento();
+            iniciarContadorPagamento();
+        })
+        .catch(e=>{ alert('Erro: '+e.message.substring(0,500)); });
+}
+function pagarMensalidade(){ gerarPagamento(); }
+function iniciarConsultaPagamento(){
+    intervaloPagamento = setInterval(function(){
+        fetch('ajax/ajaxStatusPagamento.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCobrancaPix)})
+            .then(r=>r.json())
+            .then(ret=>{
+                if(ret.status==='RECEIVED'||ret.status==='CONFIRMED'){
+                    if(liberarSistema===1) fetch('ajax/ajaxStatusPagamento.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCobrancaPix)+'&liberarSistema=1'});
+                    clearInterval(intervaloPagamento); clearInterval(contadorPagamento);
+                    document.getElementById('modalPix').classList.remove('show');
+                    window.location.href='Home';
                 }
-            }, 1000);
-        }
-
-        let empresa = <?= json_encode($empresa); ?>;
-        function gerarPagamento() {
-            let dados = new FormData();
-
-            for (let chave in empresa) {
-                dados.append(chave, empresa[chave]);
-            }
-
-            let plano = empresa.idPlano;
-
-            dados.append("idPlano", plano);
-            dados.append("totalUsuarios", empresa.LimiteUsuarios);
-
-            fetch("ajax/ajaxGerarPagamentoPlano.php", {
-                method: "POST",
-                body: dados
-            })
-            .then(async (r) => {
-                const texto = await r.text();
-
-                try {
-                    return JSON.parse(texto);
-                } catch (e) {
-                    console.error("Resposta do PHP:");
-                    console.log(texto);
-
-                    throw new Error(texto);
-                }
-            })
-            .then(retorno => {
-
-                if (!retorno.sucesso) {
-                    alert("Erro ao gerar cobrança, contate o administrador.");
-                    return;
-                }
-
-                idCobrancaPix = retorno.idCobranca;
-
-                document.getElementById("valorPlanoPix").innerHTML =
-                    "R$ " + retorno.valor;
-
-                document.getElementById("imgQrCode").src =
-                    "data:image/png;base64," + retorno.qrCode;
-
-                document.getElementById("modalPix").style.display = "flex";
-
-                document.getElementById("id_Asaas").value = retorno.id_Asaas;
-
-                iniciarConsultaPagamento();
-                iniciarContadorPagamento();
-            })
-            .catch(error => {
-                console.error(error);
-
-                let msg = error.message;
-
-                if (msg.length > 1000) {
-                    msg = msg.substring(0, 1000);
-                }
-
-                alert("Erro:\n\n" + msg);
             });
-        }
-
-        function pagarMensalidade(){
-            gerarPagamento();
-        }
-
-        function atualizarContador() {
-            let minutos = Math.floor(segundosPagamento / 60);
-            let segundos = segundosPagamento % 60;
-            minutos = String(minutos).padStart(2, '0');
-            segundos = String(segundos).padStart(2, '0');
-            document.getElementById("contadorPix").innerHTML =
-                minutos + ":" + segundos;
-        }
-
-        function iniciarConsultaPagamento() {
-            intervaloPagamento = setInterval(function() {
-                fetch("ajax/ajaxStatusPagamento.php", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/x-www-form-urlencoded"
-                    },
-                    body: "id=" + encodeURIComponent(idCobrancaPix)
-                })
-                .then(r => r.json())
-                // .then(async r => {
-                //     let texto = await r.text();
-                //     console.log("Resposta PHP:", texto);
-                //     return JSON.parse(texto);
-
-                // })
-                .then(retorno => {
-                    // console.log("Status pagamento:", retorno);
-                    if(
-                        retorno.status == "RECEIVED" ||
-                        retorno.status == "CONFIRMED"
-                    ){
-                        if(liberarSistema == '1'){
-                             fetch("ajax/ajaxStatusPagamento.php", {
-                                method: "POST",
-                                headers: {
-                                    "Content-Type": "application/x-www-form-urlencoded"
-                                },
-                                body: "id=" + encodeURIComponent(idCobrancaPix)
-                                + "&liberarSistema=1"
-                            })
-                        }
-                        clearInterval(intervaloPagamento);
-                        clearInterval(contadorPagamento);
-                        document.getElementById("modalPix").style.display = "none";
-                        window.location.href = "Home";
-                        // alert("Pagamento aprovado!");
-                    }
-                })
-                .catch(erro => {
-                    console.error("Erro consulta pagamento:", erro);
-                });
-            }, 5000);
-        }
-
-        function fecharModalPix() {
-            document.getElementById("modalPix").style.display = "none";
-            clearInterval(intervaloPagamento);
-            clearInterval(contadorPagamento);
-            if(idCobrancaPix){
-                cancelarPagamento();
-            }
-        }
-
-        function cancelarPagamento(){
-            fetch("ajax/ajaxCancelarPagamento.php", {
-                method: "POST",
-                headers:{
-                    "Content-Type":"application/x-www-form-urlencoded"
-                },
-                body:"id=" + encodeURIComponent(idCobrancaPix)
-                + "&naoExcluirCliente=1"
-            });
-        }
-
-        document.getElementById("modalPix").addEventListener("click", function(event){
-            if(event.target === this){
-                document.getElementById("modalPix").style.display = "none";
-                fecharModalPix();
-            }
-        });
-
-    </script>
-
+    },5000);
+}
+function fecharModalPix(){
+    document.getElementById('modalPix').classList.remove('show');
+    clearInterval(intervaloPagamento); clearInterval(contadorPagamento);
+    if(idCobrancaPix) fetch('ajax/ajaxCancelarPagamento.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCobrancaPix)+'&naoExcluirCliente=1'});
+}
+</script>
 </body>
-
 </html>

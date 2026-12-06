@@ -1,0 +1,37 @@
+/* frmFinanceiro.css — complementa /gerencial/css/design-system.css (claro/escuro via variáveis) */
+.fin-page .kpi-value { font-size: 20px; }
+.fin-kpi-saldo.pos { border-left: 4px solid var(--success); }
+.fin-kpi-saldo.neg { border-left: 4px solid var(--danger); }
+
+/* Seletor de tipo em "pílulas" */
+.fin-tipo-group { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.fin-tipo { position: relative; cursor: pointer; margin: 0; }
+.fin-tipo input { position: absolute; opacity: 0; pointer-events: none; }
+.fin-tipo span {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-muted); font-weight: 600; font-size: 13px;
+    transition: all .15s ease;
+}
+.fin-tipo:hover span { border-color: var(--accent-border); color: var(--text); }
+.fin-tipo input:focus-visible + span { box-shadow: 0 0 0 3px var(--ring); }
+.fin-tipo.ent input:checked + span { background: var(--success-soft, rgba(22,163,74,.12)); border-color: var(--success); color: var(--success); }
+.fin-tipo.sai input:checked + span { background: var(--danger-soft, rgba(220,38,38,.12)); border-color: var(--danger); color: var(--danger); }
+.fin-tipo.aju input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); }
+
+.fin-valor { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.fin-data { font-size: 12px; white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.fin-busca { position: relative; min-width: 240px; }
+.fin-busca i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 13px; }
+.fin-busca .form-control { padding-left: 32px; height: 36px; }
+
+@media (max-width: 768px) {
+    .fin-busca { min-width: 0; width: 100%; }
+}
+
+/* Botão de linha com rótulo (ícone + texto, sem cortar) */
+.fin-page .btn-row { width: auto; padding: 0 12px; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; font-family: inherit; }
+.fin-page .btn-row.danger { color: var(--danger); border-color: var(--danger-border, var(--border)); }
+.fin-page .data-table thead th { text-align: left; }
