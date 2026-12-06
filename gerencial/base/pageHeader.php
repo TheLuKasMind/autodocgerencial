@@ -10,6 +10,12 @@ $pageTitle = isset($pageTitle) && $pageTitle
 
 /* Cache-busting: força o browser a baixar o CSS toda vez que o arquivo mudar */
 $_dsv = @filemtime(__DIR__.'/../css/design-system.css') ?: time();
+
+/* Cache-Control: precisa ser enviado ANTES de qualquer HTML */
+if (!headers_sent()) {
+    header('Cache-Control: no-cache, must-revalidate');
+    header('Pragma: no-cache');
+}
 ?>
 <!DOCTYPE html>
 <html lang="pt-br">
@@ -37,12 +43,6 @@ $_dsv = @filemtime(__DIR__.'/../css/design-system.css') ?: time();
         if (t) document.documentElement.setAttribute('data-theme', t);
     })();
     </script>
-
-    <!-- Cache-Control: força revalidação -->
-    <?php
-    header('Cache-Control: no-cache, must-revalidate');
-    header('Pragma: no-cache');
-    ?>
 
     <!-- Auto-foco no campo de busca em telas de lista -->
     <script>

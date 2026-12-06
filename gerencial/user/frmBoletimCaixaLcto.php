@@ -162,9 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar'])) {
 
 }
 
-?>
-
-<?php $pageTitle = 'Lançamento de Caixa'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
+$pageTitle = 'Lançamento de Caixa'; require_once __DIR__ . '/../base/pageHeader.php'; ?>
 <link rel="stylesheet" href="/gerencial/css/pages/frmBoletimCaixaLcto.css?v=<?= @filemtime(__DIR__.'/../css/pages/frmBoletimCaixaLcto.css') ?: time() ?>">
 <body>
 <?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
