@@ -225,6 +225,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $modoCadastro) {
     $empresaNome = trim($_POST['empresaNome'] ?? '');
     $documento   = trim($_POST['documento'] ?? '');
     $telefone    = trim($_POST['telefone'] ?? '');
+
+    // Padroniza CNPJ/CPF e telefone (mesmo formato dos cadastros existentes)
+    $docDig = preg_replace('/\D/', '', $documento);
+    if (strlen($docDig) === 11)      $documento = preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $docDig);
+    elseif (strlen($docDig) === 14)  $documento = preg_replace('/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/', '$1.$2.$3/$4-$5', $docDig);
+    $telDig = preg_replace('/\D/', '', $telefone);
+    if (strlen($telDig) === 11)      $telefone = preg_replace('/(\d{2})(\d{5})(\d{4})/', '($1) $2-$3', $telDig);
+    elseif (strlen($telDig) === 10)  $telefone = preg_replace('/(\d{2})(\d{4})(\d{4})/', '($1) $2-$3', $telDig);
     $emailEmp    = trim($_POST['emailEmpresa'] ?? '');
     $plano       = $_POST['plano'] ?? null;
 
@@ -240,8 +248,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $modoCadastro) {
     $documentoVerificar = preg_replace('/\D/', '', $_POST['documento'] ?? '');
     if (!empty($documentoVerificar)) {
 
-        $sqlVerifica = "SELECT id FROM empresa WHERE documento = ? LIMIT 1";
-        $existe = ExSqlNET($sqlVerifica, null, [$documento]);
+$sqlVerifica = "SELECT id FROM empresa WHERE REPLACE(REPLACE(REPLACE(REPLACE(documento,'.',''),'-',''),'/',''),' ','') = ? LIMIT 1";
+        $existe = ExSqlNET($sqlVerifica, null, [$documentoVerificar]);
 
         if (!empty($existe)) {
             $erro = "Já existe uma empresa cadastrada com este CNPJ/CPF.";
@@ -266,8 +274,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $modoCadastro) {
         // Verifica documento duplicado
         if (!empty($documento)) {
 
-            $sqlVerifica = "SELECT id FROM empresa WHERE documento = ? LIMIT 1";
-            $existe = ExSqlNET($sqlVerifica, null, [$documento]);
+$sqlVerifica = "SELECT id FROM empresa WHERE REPLACE(REPLACE(REPLACE(REPLACE(documento,'.',''),'-',''),'/',''),' ','') = ? LIMIT 1";
+            $existe = ExSqlNET($sqlVerifica, null, [$documentoVerificar]);
 
             if (!empty($existe)) {
                 $erro = "Já existe uma empresa cadastrada com este CNPJ/CPF.";
@@ -464,11 +472,6 @@ html,body{min-height:100vh;}
 .plano-valor{font-size:18px;font-weight:800;color:var(--accent);}
 .plano-periodo{font-size:11px;color:var(--text-muted);}
 /* QR Code modal */
-.qr-valor{font-size:34px;font-weight:900;color:var(--accent);text-align:center;margin:10px 0;}
-#imgQrCode{width:220px;display:block;margin:16px auto;padding:12px;background:#fff;border-radius:16px;box-shadow:var(--shadow);}
-.contador-pix{text-align:center;padding:10px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid var(--accent-border);margin-top:10px;}
-.contador-pix small{font-size:11px;color:var(--text-muted);}
-.contador-pix #contadorPix{display:block;font-size:28px;font-weight:800;color:var(--accent-dark);}
 /* ── Slider de prints (painel direito) ── */
 .lr-inner{width:100%;max-width:620px;position:relative;z-index:1;}
 .login-right .login-feat-title{font-size:30px;letter-spacing:-.5px;}
@@ -623,14 +626,16 @@ html,body{min-height:100vh;}
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                         <div class="form-group">
                             <label class="form-label-login">CNPJ / CPF</label>
-                            <input type="text" name="documento" class="form-control"
+                            <input type="text" name="documento" id="cadDocumento" class="form-control"
+                                   inputmode="numeric" maxlength="18" autocomplete="off"
                                    placeholder="00.000.000/0001-00"
                                    value="<?= htmlspecialchars($_POST['documento'] ?? '') ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label-login">Telefone</label>
-                            <input type="text" name="telefone" class="form-control"
-                                   placeholder="(11) 99999-9999"
+                            <input type="text" name="telefone" id="cadTelefone" class="form-control"
+                                   inputmode="tel" maxlength="15" autocomplete="tel"
+                                   placeholder="(51) 99999-9999"
                                    value="<?= htmlspecialchars($_POST['telefone'] ?? '') ?>">
                         </div>
                     </div>
@@ -649,13 +654,14 @@ html,body{min-height:100vh;}
                         <div class="form-group">
                             <label class="form-label-login">UF</label>
                             <input type="text" name="ufNome" class="form-control" maxlength="2"
-                                   placeholder="SP"
+                                   style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"
+                                   placeholder="RS"
                                    value="<?= htmlspecialchars($_POST['ufNome'] ?? '') ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label-login">Cidade</label>
                             <input type="text" name="cidadeNome" class="form-control"
-                                   placeholder="São Paulo"
+                                   placeholder="Venâncio Aires"
                                    value="<?= htmlspecialchars($_POST['cidadeNome'] ?? '') ?>">
                         </div>
                     </div>
@@ -852,24 +858,32 @@ foreach ($slides as $i => $sl): ?>
 
 <!-- ══ Modal PIX ══ -->
 <div id="modalPix" class="modal-backdrop" onclick="if(event.target===this)fecharPix()">
-    <div class="modal-box" style="max-width:420px;" onclick="event.stopPropagation()">
-        <button class="modal-close" onclick="fecharPix()"><i class="fa-solid fa-xmark"></i></button>
+    <div class="modal-box pix-box" onclick="event.stopPropagation()">
         <div class="modal-header">
-            <div class="modal-icon"><i class="fa-solid fa-qrcode"></i></div>
+            <div class="modal-icon"><i class="fa-brands fa-pix"></i></div>
             <div>
-                <div class="modal-title">Pagar via PIX</div>
-                <div class="modal-subtitle">Escaneie para ativar sua conta</div>
+                <div class="modal-title">Pagamento via PIX</div>
+                <div class="modal-subtitle">Escaneie o QR Code ou use o copia e cola para ativar sua conta</div>
             </div>
+            <button type="button" class="modal-close" onclick="fecharPix()"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="qr-valor" id="qrValor">R$ 0,00</div>
-        <img id="imgQrCode">
-        <div class="contador-pix">
-            <small>⏳ Tempo restante</small>
-            <span id="contadorPix">02:00</span>
+        <div class="modal-body">
+            <div class="pix-valor" id="qrValor">R$ 0,00</div>
+            <div class="pix-qr" id="pixQrBox"><img id="imgQrCode" alt="QR Code PIX"></div>
+            <div class="pix-copy">
+                <span>PIX copia e cola</span>
+                <code id="pixCopiaCola"></code>
+                <button type="button" class="btn btn-outline btn-sm" id="btnCopiarPix" onclick="copiarPix()"><i class="fa-regular fa-copy"></i> Copiar</button>
+            </div>
+            <div class="pix-status" id="pixStatus">
+                <i class="fa-solid fa-circle-notch fa-spin"></i> <span>Aguardando pagamento...</span>
+                <span class="pix-tempo" title="Tempo restante"><i class="fa-regular fa-clock"></i> <span id="contadorPix">10:00</span></span>
+            </div>
+            <p class="pix-nota">Após o pagamento, sua conta é ativada automaticamente.</p>
         </div>
-        <p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:12px;">
-            Após o pagamento, sua conta será ativada automaticamente.
-        </p>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="fecharPix()">Cancelar</button>
+        </div>
     </div>
 </div>
 
@@ -898,7 +912,7 @@ var planoSelecionado = null;
 var idCobrancaPix   = null;
 var intervPag       = null;
 var intervContador  = null;
-var seg             = 120;
+var seg             = 600;
 
 /* ── Tabs ── */
 function trocarAba(cadastro) {
@@ -943,7 +957,61 @@ function aceitarContrato() {
     document.getElementById('modalContrato').classList.remove('show');
 }
 
+/* ── Máscaras do cadastro: CNPJ/CPF e telefone ── */
+function mascaraDocumento(v) {
+    v = v.replace(/\D/g, '').slice(0, 14);
+    if (v.length <= 11) {
+        return v.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+    }
+    return v.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+            .replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+}
+function mascaraTelefone(v) {
+    v = v.replace(/\D/g, '').slice(0, 11);
+    if (v.length <= 2)  return v.length ? '(' + v : '';
+    if (v.length <= 6)  return '(' + v.slice(0, 2) + ') ' + v.slice(2);
+    if (v.length <= 10) return '(' + v.slice(0, 2) + ') ' + v.slice(2, 6) + '-' + v.slice(6);
+    return '(' + v.slice(0, 2) + ') ' + v.slice(2, 7) + '-' + v.slice(7);
+}
+['cadDocumento', 'cadTelefone'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var fn = id === 'cadDocumento' ? mascaraDocumento : mascaraTelefone;
+    el.addEventListener('input', function () { this.value = fn(this.value); });
+    if (el.value) el.value = fn(el.value);
+});
+
 /* ── Pagamento PIX ── */
+/* ── Modal PIX: copia e cola ── */
+function preencherPix(ret) {
+    var box = document.getElementById('pixQrBox');
+    box.innerHTML = ret.qrCode
+        ? '<img id="imgQrCode" alt="QR Code PIX" src="data:image/png;base64,' + ret.qrCode + '">'
+        : '<span style="font-size:13px;color:var(--text-muted);">QR Code indisponível — use o copia e cola</span>';
+    document.getElementById('pixCopiaCola').textContent = ret.copiaCola || '';
+    var b = document.getElementById('btnCopiarPix');
+    b.innerHTML = '<i class="fa-regular fa-copy"></i> Copiar';
+    b.disabled = !ret.copiaCola;
+    var st = document.getElementById('pixStatus');
+    st.className = 'pix-status';
+}
+function copiarPix() {
+    var txt = document.getElementById('pixCopiaCola').textContent.trim();
+    if (!txt) return;
+    var ok = function(){ document.getElementById('btnCopiarPix').innerHTML = '<i class="fa-solid fa-check"></i> Copiado'; };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(txt).then(ok);
+    } else {
+        var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t);
+        t.select(); try { document.execCommand('copy'); ok(); } catch (e) {} document.body.removeChild(t);
+    }
+}
+function pixConfirmado() {
+    var st = document.getElementById('pixStatus');
+    st.className = 'pix-status ok';
+    st.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Pagamento confirmado!</span>';
+}
+
 function iniciarPagamento() {
     var form = document.getElementById('formCadastro');
     if (!form.checkValidity()) { form.reportValidity(); return; }
@@ -961,7 +1029,7 @@ function iniciarPagamento() {
             if (!ret.sucesso) { alert('Erro ao gerar cobrança: ' + (ret.mensagem || '')); return; }
             idCobrancaPix = ret.idCobranca;
             document.getElementById('qrValor').textContent = 'R$ ' + ret.valor;
-            document.getElementById('imgQrCode').src = 'data:image/png;base64,' + ret.qrCode;
+            preencherPix(ret);
             document.getElementById('id_Asaas_cad').value = ret.id_Asaas;
             document.getElementById('modalPix').classList.add('show');
             iniciarContador();
@@ -971,7 +1039,7 @@ function iniciarPagamento() {
 }
 
 function iniciarContador() {
-    clearInterval(intervContador); seg = 120;
+    clearInterval(intervContador); seg = 600;
     intervContador = setInterval(function(){
         seg--;
         var m=String(Math.floor(seg/60)).padStart(2,'0'), s=String(seg%60).padStart(2,'0');
@@ -990,8 +1058,12 @@ function iniciarConsulta() {
         }).then(function(r){ return r.json(); }).then(function(ret){
             if (ret.status==='RECEIVED'||ret.status==='CONFIRMED') {
                 clearInterval(intervPag); clearInterval(intervContador);
-                document.getElementById('modalPix').classList.remove('show');
-                document.getElementById('btnSubmitCadastro').click();
+                pixConfirmado();
+                idCobrancaPix = null;
+                setTimeout(function(){
+                    document.getElementById('modalPix').classList.remove('show');
+                    document.getElementById('btnSubmitCadastro').click();
+                }, 1200);
             }
         });
     }, 5000);

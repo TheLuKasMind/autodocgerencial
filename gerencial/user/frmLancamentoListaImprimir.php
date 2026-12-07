@@ -4,7 +4,7 @@ ob_start();
 require_once __DIR__ . '/../base/connection.php';
 require_once  __DIR__ .'/../base/baseFuncoes.php';
 require_once  __DIR__ .'/../base/verificaPlano.php';
-require  __DIR__ .'/../base/fpdf/fpdf.php';
+require_once __DIR__ . '/../base/pdfLayout.php';
 
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
@@ -136,74 +136,26 @@ if (!$listaPedidos || count($listaPedidos) == 0) {
     die("Nenhum pedido encontrado.");
 }
 
-/* ================= EMPRESA ================= */
-
-$dadosEmpresa = ExSqlNET(
-    "SELECT Nome, Documento, Email FROM empresa WHERE id = ? ",
-    null,
-    [$idEmpresa]
-);
-
-$dadosEmpresa = $dadosEmpresa[0] ?? null;
-
 /* ================= PDF ================= */
-
-class PDF extends FPDF {
-
-    public $empresa; 
-    
-    function Header() {
-        $this->SetFillColor(249,115,22);
-        $this->Rect(0,0,210,25,'F');
-
-        $this->SetTextColor(255,255,255);
-        $this->SetFont('Arial','B',14);
-        $this->SetY(6);
-        $this->Cell(0,6,pdf($this->empresa['Nome']),0,1,'C');
-
-        $this->SetFont('Arial','',9);
-        $this->Cell(0,5,pdf('Documento: '.$this->empresa['Documento']),0,1,'C');
-        $this->Cell(0,5,pdf('Email: '.$this->empresa['Email']),0,1,'C');
-
-        $this->Ln(5);
-
-        $this->SetFont('Arial','B',14);
-        $this->Cell(0,6,pdf('RELATÓRIO DE PEDIDOS'),0,1,'C');
-
-        $this->Ln(6);
-        $this->SetTextColor(0,0,0);
-    }
-
-    function Footer() {
-        $this->SetY(-12);
-        $this->SetFont('Arial','I',8);
-        $this->SetTextColor(120,120,120);
-        $this->Cell(0,5,pdf('Página '.$this->PageNo().' | Gerado em '.date('d/m/Y H:i')),0,0,'C');
-    }
-}
-
-$pdf = new PDF();
-$pdf->empresa = $dadosEmpresa;
-
-$pdf->SetAutoPageBreak(true,15);
-$pdf->AddPage();
-$pdf->SetFont('Arial','',9);
-
-/* ================= FILTROS ================= */
-
-$pdf->SetFont('Arial','B',10);
-$pdf->SetTextColor(249,115,22);
-$pdf->Cell(0,6,pdf('Filtros Aplicados'),0,1);
-
-$pdf->SetTextColor(0,0,0);
-$pdf->SetFont('Arial','',9);
 
 $dataInicialBR = $dataInicial ? date('d/m/Y', strtotime($dataInicial)) : '---';
 $dataFinalBR   = $dataFinal ? date('d/m/Y', strtotime($dataFinal)) : '---';
 
-$pdf->Cell(0,5,pdf("Período: {$dataInicialBR} até {$dataFinalBR}"),0,1);
+$coresStatus = [1 => 'success', 2 => 'warning', 0 => 'primary', 3 => 'danger', 4 => 'info'];
 
-$pdf->Ln(5);
+$pdf = new AdPDF('P');
+$pdf->titulo    = 'Relatório de Pedidos';
+$pdf->subtitulo = "Período: {$dataInicialBR} até {$dataFinalBR}";
+$pdf->carregaEmpresa($idEmpresa);
+$pdf->AddPage();
+
+$somaPrevia = 0;
+foreach ($listaPedidos as $pp) $somaPrevia += $pp['Valor'];
+$pdf->kpis([
+    ['Pedidos', (string)count($listaPedidos), 'text'],
+    ['Período', "{$dataInicialBR} a {$dataFinalBR}", 'info'],
+    ['Total geral', adPdfMoeda($somaPrevia), 'primary'],
+]);
 
 $totalGeral = 0;
 
@@ -213,36 +165,6 @@ foreach ($listaPedidos as $pedido) {
 
     $totalGeral += $pedido['Valor'];
 
-    /* ===== CARD DO PEDIDO ===== */
-    $pdf->SetDrawColor(200,200,200);
-    $pdf->Rect(10, $pdf->GetY(), 190, 0); // linha separadora leve
-
-    $pdf->Ln(3);
-
-    /* HEADER */
-    $pdf->SetFillColor(249,115,22);
-    $pdf->SetTextColor(255,255,255);
-    $pdf->SetFont('Arial','B',10);
-
-    $pdf->Cell(120,7,pdf("Pedido #".$pedido['id']." - ".$pedido['StatusLiteral']),1,0,'L',true);
-    $pdf->Cell(70,7,pdf("R$ ".number_format($pedido['Valor'],2,',','.')),1,1,'R',true);
-
-    $pdf->SetTextColor(0,0,0);
-    $pdf->SetFont('Arial','',9);
-
-    /* INFO EM 2 COLUNAS */
-    $pdf->Cell(95,5,pdf("Cliente: ".$pedido['ClienteNome']),0,0);
-    $pdf->Cell(95,5,pdf("Data: ".date('d/m/Y', strtotime($pedido['Data']))),0,1);
-
-    $pdf->Cell(95,5,pdf("Pagamento: ".$pedido['CondPgtoLiteral']),0,0);
-    $pdf->Cell(95,5,pdf("Pagador: ".$pedido['ClienteRepasseNome']),0,1);
-
-    $pdf->Cell(0,5,pdf("Veículo: ".$pedido['Veiculo']),0,1);
-
-    $pdf->Ln(2);
-
-    /* ===== ITENS ===== */
-
     $itens = ExSqlNET("
         SELECT mi.*, sp.Nome
         FROM movimentoitem mi
@@ -250,44 +172,43 @@ foreach ($listaPedidos as $pedido) {
         WHERE mi.ControleMovimento = ".$pedido['id']
     );
 
-    $pdf->SetFillColor(240,240,240);
-    $pdf->SetFont('Arial','B',9);
+    $pdf->garanteEspaco(55);
+    $pdf->secao('Pedido #' . $pedido['id'] . '  -  ' . $pedido['StatusLiteral'], adPdfMoeda($pedido['Valor']));
+    $pdf->campos([
+        ['Cliente', $pedido['ClienteNome']],
+        ['Pagador', $pedido['ClienteRepasseNome']],
+    ], 2);
+    $pdf->Ln(-3);
+    $pdf->campos([
+        ['Data', date('d/m/Y', strtotime($pedido['Data']))],
+        ['Pagamento', $pedido['CondPgtoLiteral']],
+        ['Veículo', trim((string)$pedido['Veiculo'], " :-")],
+        ['Situação', $pedido['StatusLiteral']],
+    ], 4);
 
-    $pdf->Cell(90,6,pdf('Produto'),1,0,'L',true);
-    $pdf->Cell(20,6,pdf('Qtd'),1,0,'C',true);
-    $pdf->Cell(30,6,pdf('Valor'),1,0,'R',true);
-    $pdf->Cell(30,6,pdf('Total'),1,1,'R',true);
-
-    $pdf->SetFont('Arial','',9);
-
+    $linhas = [];
     if ($itens) {
         foreach ($itens as $item) {
-
-            $pdf->Cell(90,6,pdf($item['Nome']),1);
-            $pdf->Cell(20,6,$item['Qtd'],1,0,'C');
-            $pdf->Cell(30,6,'R$ '.number_format($item['Valor'],2,',','.'),1,0,'R');
-            $pdf->Cell(30,6,'R$ '.number_format($item['TotalItem'],2,',','.'),1,1,'R');
+            $linhas[] = [
+                (string)$item['Nome'],
+                (string)$item['Qtd'],
+                adPdfMoeda($item['Valor']),
+                adPdfMoeda($item['TotalItem']),
+            ];
         }
     }
-
-    /* TOTAL */
-    $pdf->SetFont('Arial','B',9);
-    $pdf->SetFillColor(230,230,230);
-
-    $pdf->Cell(140,7,pdf('Total Pedido'),1,0,'R',true);
-    $pdf->Cell(30,7,'R$ '.number_format($pedido['Valor'],2,',','.'),1,1,'R',true);
-
-    $pdf->Ln(6);
+    $cor = $coresStatus[(int)$pedido['Status']] ?? 'primary';
+    $pdf->tabela(
+        [['Produto', 0, 'L'], ['Qtd', 18, 'C'], ['Valor', 32, 'R'], ['Total', 34, 'R']],
+        $linhas,
+        ['Total do pedido', '', '', [adPdfMoeda($pedido['Valor']), $cor]]
+    );
+    $pdf->Ln(2);
 }
 
 /* ================= TOTAL GERAL ================= */
 
-$pdf->SetFont('Arial','B',12);
-$pdf->SetFillColor(249,115,22);
-$pdf->SetTextColor(255,255,255);
-
-$pdf->Cell(140,10,pdf('TOTAL GERAL'),1,0,'R',true);
-$pdf->Cell(30,10,'R$ '.number_format($totalGeral,2,',','.'),1,1,'R',true);
+$pdf->resumoDireita('Total geral', adPdfMoeda($totalGeral), 'primary');
 
 /* ================= OUTPUT ================= */
 

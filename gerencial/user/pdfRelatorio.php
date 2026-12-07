@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../base/connection.php';
 require_once  __DIR__ .'/../base/baseFuncoes.php';
 require_once  __DIR__ .'/../base/verificaPlano.php';
-require_once __DIR__ .'/../base/fpdf/fpdf.php';
+require_once __DIR__ . '/../base/pdfLayout.php';
 
 ob_start();
 
@@ -21,7 +21,8 @@ function dataBR($data) {
 }
 
 function texto($str) {
-    return mb_convert_encoding($str, 'ISO-8859-1', 'UTF-8');
+    // AdPDF já converte UTF-8 -> ISO internamente; mantido por compatibilidade
+    return (string)($str ?? '');
 }
 
 /* ================= VARIÁVEIS ================= */
@@ -55,56 +56,13 @@ $dadosEmpresa = $dadosEmpresa[0] ?? null;
 
 /* ================= PDF PADRÃO ================= */
 
-class PDF extends FPDF {
-    public $empresa = [];
-
-    function Header() {
-        
-        // Barra laranja topo
-        $this->SetFillColor(249,115,22);
-        $this->Rect(0,0,210,25,'F');
-
-        $this->SetTextColor(255,255,255);
-
-        // Nome da empresa
-        $this->SetFont('Arial','B',14);
-        $this->SetY(6);
-        $this->Cell(0,6,texto($this->empresa['Nome'] ?? ''),0,1,'C');
-
-        // Documento + Email
-        $this->SetFont('Arial','',9);
-        $this->Cell(0,5,texto('Documento: '.($this->empresa['Documento'] ?? '')),0,1,'C');
-        $this->Cell(0,5,texto('Email: '.($this->empresa['Email'] ?? '')),0,1,'C');
-
-        $this->Ln(3);
-
-        // Título do relatório
-        $this->SetFont('Arial','B',13);
-        $this->Cell(0,7,texto('RELATÓRIO - '.strtoupper($_POST['tipo'] ?? 'FATURAMENTO')),0,1,'C');
-
-        $this->Ln(6);
-        $this->SetTextColor(0,0,0);
-        
-    }
-
-    function Footer() {
-        $this->SetY(-12);
-        $this->SetFont('Arial','I',8);
-        $this->SetTextColor(120,120,120);
-        $this->Cell(0,5,texto('Página '.$this->PageNo().' | Gerado em '.date('d/m/Y H:i')),0,0,'C');
-        $this->SetTextColor(0,0,0);
-    }
-}
-
-$pdf = new PDF();
-$pdf->empresa = $dadosEmpresa;
-
-$pdf->SetAutoPageBreak(true,15);
-$pdf->AddPage();
-
-/* ================= PERÍODO ================= */
-
-$pdf->SetFont('Arial','',10);
+$titulosRelatorio = [
+    'faturamento'    => 'Relatório de Faturamento',
+    'metas'          => 'Relatório de Metas',
+    'lucro'          => 'Relatório de Lucro',
+    'despesas'       => 'Relatório de Despesas',
+    'servicosForcli' => 'Serviços por Cliente',
+];
 
 if ($tipoRelatorio == 'metas') {
     $mesesPt = [1=>'Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -113,8 +71,11 @@ if ($tipoRelatorio == 'metas') {
     $periodo = dataBR($dataInicial).' até '.dataBR($dataFinal);
 }
 
-$pdf->Cell(0,8,texto('Período: '.$periodo),0,1,'C');
-$pdf->Ln(5);
+$pdf = new AdPDF('P');
+$pdf->titulo    = $titulosRelatorio[$tipoRelatorio] ?? ('Relatório - ' . mb_strtoupper((string)$tipoRelatorio, 'UTF-8'));
+$pdf->subtitulo = 'Período: ' . $periodo;
+$pdf->carregaEmpresa($idEmpresa);
+$pdf->AddPage();
 
 
 /* ================= FATURAMENTO ================= */
@@ -145,9 +106,10 @@ if ($tipoRelatorio == 'faturamento') {
 
     $total = $dados[0]['total'] ?? 0;
 
-    $pdf->SetFont('Arial','B',12);
-    $pdf->SetFillColor(240,240,240);
-    $pdf->Cell(0,12,texto('Total Faturamento: R$ '.number_format($total,2,',','.')),1,1,'C',true);
+    $pdf->kpis([
+        ['Total Faturamento', 'R$ '.number_format($total,2,',','.'), 'success'],
+        ['Período', $periodo, 'text'],
+    ]);
 }
 
 
@@ -201,24 +163,19 @@ if ($tipoRelatorio == 'metas') {
         ORDER BY sp.Nome ASC
     ", null, $paramsMetas);
 
-    $pdf->SetFont('Arial','B',9);
-    $pdf->SetFillColor(249,115,22);
-    $pdf->SetTextColor(255,255,255);
-    
-    $pdf->Cell(80,8,texto('Produto'),1,0,'L',true);
-    $pdf->Cell(15,8,texto('Vendido'),1,0,'C',true);
-    $pdf->Cell(15,8,texto('Meta'),1,0,'C',true);
-    $pdf->Cell(15,8,texto('Falta'),1,0,'C',true);
-    $pdf->Cell(15,8,texto('% Meta'),1,0,'C',true);
-    
+    $colsMetas = [
+        ['Produto', 0, 'L'],
+        ['Vendido', 20, 'C'],
+        ['Meta', 20, 'C'],
+        ['Falta', 20, 'C'],
+        ['% Meta', 22, 'C'],
+    ];
     if ($mostrarValores) {
-        $pdf->Cell(30,8,texto('Faturamento'),1,0,'R',true);
+        $colsMetas[] = ['Faturamento', 32, 'R'];
     }
 
-
-    $pdf->Ln();
-    $pdf->SetTextColor(0,0,0);
-    $pdf->SetFont('Arial','',8);
+    $pdf->secao('Metas por produto', count($metas).' produto(s)');
+    $pdf->iniciaTabela($colsMetas);
 
     foreach ($metas as $m) {
 
@@ -226,20 +183,27 @@ if ($tipoRelatorio == 'metas') {
         $vendido = $m['vendido'] ?? 0;
         $fat = $m['Faturamento'] ?? 0;
         $perc = $meta > 0 ? ($vendido / $meta) * 100 : 0;
-        
-        $pdf->Cell(80,8,texto($m['Nome']),1);
-        $pdf->Cell(15,8,$vendido,1,0,'C');
-        $pdf->Cell(15,8,$meta,1,0,'C');
-        $pdf->Cell(15,8,max(0,$meta-$vendido),1,0,'C');
-        $pdf->Cell(15,8,number_format($perc,1).'%',1,0,'C');
-        
+
+        $corPerc = $meta > 0 ? ($perc >= 100 ? 'success' : ($perc >= 50 ? 'warning' : 'danger')) : 'muted';
+        $linha = [
+            $m['Nome'] ?? '',
+            (string)$vendido,
+            (string)$meta,
+            (string)max(0,$meta-$vendido),
+            [number_format($perc,1).'%', $corPerc, 'B'],
+        ];
         if ($mostrarValores) {
-            $pdf->Cell(30,8,'R$ '.number_format($fat,2,',','.'),1,0,'R');
+            $linha[] = 'R$ '.number_format($fat,2,',','.');
         }
-
-
-        $pdf->Ln();
+        $pdf->linhaTabela($linha);
     }
+    if (!$metas) {
+        $pdf->SetFont('Arial','I',9);
+        $pdf->cor('muted');
+        $pdf->Cell(0,10,adPdfTxt('Nenhum registro encontrado.'),'B',1,'C');
+        $pdf->cor('text');
+    }
+    $pdf->fechaTabela();
 }
 
 
@@ -300,71 +264,71 @@ if ($tipoRelatorio == 'metas') {
         $totalLucro += $l['lucro'] ?? 0;
     }
     
-    $pdf->SetFont('Arial','B',8);
-    $pdf->SetFillColor(249,115,22);
-    $pdf->SetTextColor(255,255,255);
-    
-    // AUMENTEI PRODUTO
-    $pdf->Cell(70,8,texto('Produto'),1,0,'L',true);
-    $pdf->Cell(15,8,texto('Qtd'),1,0,'C',true);
-    
     if ($mostrarValores) {
-        $pdf->Cell(20,8,texto('Faturamento'),1,0,'R',true);
-        $pdf->Cell(20,8,texto('Custo'),1,0,'R',true);
-        $pdf->Cell(20,8,texto('Lucro'),1,0,'R',true);
-        $pdf->Cell(15,8,texto('% Margem'),1,0,'C',true);
-        $pdf->Cell(20,8,texto('Ticket'),1,0,'R',true);
+        $margemTotal = $totalFaturamento > 0 ? ($totalLucro / $totalFaturamento) * 100 : 0;
+        $pdf->kpis([
+            ['Faturamento', 'R$ '.number_format($totalFaturamento,2,',','.'), 'primary'],
+            ['Custo', 'R$ '.number_format($totalCusto,2,',','.'), 'danger'],
+            ['Lucro', 'R$ '.number_format($totalLucro,2,',','.'), $totalLucro >= 0 ? 'success' : 'danger'],
+            ['Margem', number_format($margemTotal,1).'%', 'info'],
+        ]);
     }
-    
-    $pdf->Ln();
-    $pdf->SetTextColor(0,0,0);
-    $pdf->SetFont('Arial','',7);
-    
+
+    $colsLucro = [
+        ['Produto', 0, 'L'],
+        ['Qtd', 14, 'C'],
+    ];
+    if ($mostrarValores) {
+        $colsLucro[] = ['Faturamento', 25, 'R'];
+        $colsLucro[] = ['Custo', 25, 'R'];
+        $colsLucro[] = ['Lucro', 25, 'R'];
+        $colsLucro[] = ['% Margem', 18, 'C'];
+        $colsLucro[] = ['Ticket', 23, 'R'];
+    }
+
+    $pdf->secao('Lucro por produto', count($lucroProdutos).' produto(s)');
+    $pdf->iniciaTabela($colsLucro);
+
     foreach ($lucroProdutos as $l) {
-    
+
         $fat = $l['faturamento'] ?? 0;
         $custo = $l['custoTotal'] ?? 0;
         $lucro = $l['lucro'] ?? 0;
         $qtd = $l['quantidade'] ?? 0;
-    
+
         $margem = $fat > 0 ? ($lucro / $fat) * 100 : 0;
         $ticket = $qtd > 0 ? $fat / $qtd : 0;
-    
-        $yAntes = $pdf->GetY();
-        $xAntes = $pdf->GetX();
-    
-        $pdf->MultiCell(70,6,texto($l['Nome']),1);
-    
-        $altura = $pdf->GetY() - $yAntes;
-    
-        $pdf->SetXY($xAntes + 70, $yAntes);
-    
-        $pdf->Cell(15,$altura,$qtd,1,0,'C');
-    
+
+        $linha = [$l['Nome'] ?? '', (string)$qtd];
         if ($mostrarValores) {
-            $pdf->Cell(20,$altura,'R$ '.number_format($fat,2,',','.'),1,0,'R');
-            $pdf->Cell(20,$altura,'R$ '.number_format($custo,2,',','.'),1,0,'R');
-            $pdf->Cell(20,$altura,'R$ '.number_format($lucro,2,',','.'),1,0,'R');
-            $pdf->Cell(15,$altura,number_format($margem,1).'%',1,0,'C');
-            $pdf->Cell(20,$altura,'R$ '.number_format($ticket,2,',','.'),1,0,'R');
+            $linha[] = 'R$ '.number_format($fat,2,',','.');
+            $linha[] = 'R$ '.number_format($custo,2,',','.');
+            $linha[] = ['R$ '.number_format($lucro,2,',','.'), $lucro >= 0 ? 'success' : 'danger', 'B'];
+            $linha[] = number_format($margem,1).'%';
+            $linha[] = 'R$ '.number_format($ticket,2,',','.');
         }
-    
-        $pdf->Ln();
+        $pdf->linhaTabela($linha);
     }
-    
-    $pdf->Ln(5);
-    
-    $pdf->SetFont('Arial','B',11);
-    $pdf->SetFillColor(240,240,240);
-    
-    $pdf->Cell(0,10,texto('RESUMO GERAL'),0,1,'L');
-    
-    $pdf->SetFont('Arial','B',10);
-    $pdf->Cell(0,10,'Faturamento Total: R$ '.number_format($totalFaturamento,2,',','.'),1,1,'L',true);
-    $pdf->Cell(0,10,'Custo Total: R$ '.number_format($totalCusto,2,',','.'),1,1,'L',true);
-    $pdf->Cell(0,10,'Lucro Total: R$ '.number_format($totalLucro,2,',','.'),1,1,'L',true);
-    
-    $pdf->Ln(5);
+    if (!$lucroProdutos) {
+        $pdf->SetFont('Arial','I',9);
+        $pdf->cor('muted');
+        $pdf->Cell(0,10,adPdfTxt('Nenhum registro encontrado.'),'B',1,'C');
+        $pdf->cor('text');
+    }
+    if ($mostrarValores && $lucroProdutos) {
+        $pdf->totalTabela([
+            'Total', '',
+            'R$ '.number_format($totalFaturamento,2,',','.'),
+            'R$ '.number_format($totalCusto,2,',','.'),
+            'R$ '.number_format($totalLucro,2,',','.'),
+            '', '',
+        ]);
+    }
+    $pdf->fechaTabela();
+
+    $pdf->Ln(3);
+    $pdf->resumoDireita('Lucro Total', 'R$ '.number_format($totalLucro,2,',','.'), $totalLucro >= 0 ? 'success' : 'danger');
+    $pdf->Ln(3);
 
 }
 
@@ -420,20 +384,19 @@ if ($tipoRelatorio == 'despesas') {
         $totalDespesas += $d['totalGasto'] ?? 0;
     }
 
-    // ===== CABEÇALHO =====
-    $pdf->SetFont('Arial','B',9);
-    $pdf->SetFillColor(249,115,22);
-    $pdf->SetTextColor(255,255,255);
+    $pdf->kpis([
+        ['Total de despesas', 'R$ '.number_format($totalDespesas,2,',','.'), 'danger'],
+        ['Categorias', (string)count($despesas), 'text'],
+    ]);
 
-    $pdf->Cell(50,8,texto('Categoria'),1,0,'L',true);
-    $pdf->Cell(25,8,texto('Lançamentos'),1,0,'C',true);
-    $pdf->Cell(35,8,texto('Total Gasto'),1,0,'R',true);
-    $pdf->Cell(30,8,texto('Média'),1,0,'R',true);
-    $pdf->Cell(20,8,texto('% Total'),1,0,'C',true);
-
-    $pdf->Ln();
-    $pdf->SetTextColor(0,0,0);
-    $pdf->SetFont('Arial','',8);
+    $pdf->secao('Despesas por categoria');
+    $pdf->iniciaTabela([
+        ['Categoria', 0, 'L'],
+        ['Lançamentos', 26, 'C'],
+        ['Total Gasto', 34, 'R'],
+        ['Média', 30, 'R'],
+        ['% Total', 20, 'C'],
+    ]);
 
     // ===== DADOS =====
     foreach ($despesas as $d) {
@@ -447,30 +410,26 @@ if ($tipoRelatorio == 'despesas') {
             ? ($total / $totalDespesas) * 100 
             : 0;
 
-        $pdf->Cell(50,8,texto($d['Nome']),1);
-        $pdf->Cell(25,8,$qtd,1,0,'C');
-        $pdf->Cell(35,8,'R$ '.number_format($total,2,',','.'),1,0,'R');
-        $pdf->Cell(30,8,'R$ '.number_format($media,2,',','.'),1,0,'R');
-        $pdf->Cell(20,8,number_format($perc,1,',','.').'%',1,0,'C');
-
-        $pdf->Ln();
+        $pdf->linhaTabela([
+            $d['Nome'] ?? '',
+            (string)$qtd,
+            'R$ '.number_format($total,2,',','.'),
+            'R$ '.number_format($media,2,',','.'),
+            number_format($perc,1,',','.').'%',
+        ]);
     }
+    if (!$despesas) {
+        $pdf->SetFont('Arial','I',9);
+        $pdf->cor('muted');
+        $pdf->Cell(0,10,adPdfTxt('Nenhum registro encontrado.'),'B',1,'C');
+        $pdf->cor('text');
+    }
+    $pdf->totalTabela(['Total', '', 'R$ '.number_format($totalDespesas,2,',','.'), '', $totalDespesas > 0 ? '100%' : '']);
+    $pdf->fechaTabela();
 
     // ===== TOTAL FINAL =====
-    $pdf->Ln(5);
-
-    $pdf->SetFont('Arial','B',11);
-    $pdf->SetFillColor(240,240,240);
-
-    $pdf->Cell(
-        0,
-        12,
-        texto('TOTAL DE DESPESAS: R$ '.number_format($totalDespesas,2,',','.')),
-        1,
-        1,
-        'C',
-        true
-    );
+    $pdf->Ln(3);
+    $pdf->resumoDireita('Total de despesas', 'R$ '.number_format($totalDespesas,2,',','.'), 'danger');
 }
 
 
@@ -481,9 +440,16 @@ if ($graficoBase64) {
     $imagem = base64_decode($graficoBase64);
 
     file_put_contents('grafico.png', $imagem);
-    $pdf->Ln(5);
-      
-    $pdf->Image('grafico.png', 10, $pdf->GetY(), 180);
+    $info = @getimagesize('grafico.png');
+    if ($info) {
+        $wImg = $pdf->larguraUtil();
+        $hImg = $wImg * $info[1] / max(1, $info[0]);
+        $pdf->Ln(4);
+        $pdf->garanteEspaco($hImg + 14);
+        $pdf->secao('Gráfico');
+        $pdf->Image('grafico.png', $pdf->GetX(), $pdf->GetY(), $wImg);
+        $pdf->SetY($pdf->GetY() + $hImg + 4);
+    }
 }
 
 /* ================= SERVIÇOS POR CLIENTE ================= */
@@ -548,22 +514,16 @@ if ($tipoRelatorio == 'servicosForcli') {
     $totalLucro = 0;
     $totalServicos = 0;
 
-    // ===== CABEÇALHO =====
-    $pdf->SetFont('Arial','B',8);
-    $pdf->SetFillColor(249,115,22);
-    $pdf->SetTextColor(255,255,255);
-
-    $pdf->Cell(70,8,texto('Cliente'),1,0,'L',true);
-    $pdf->Cell(30,8,texto('Qtd Serviços'),1,0,'C',true);
-
+    $colsServ = [
+        ['Cliente', 0, 'L'],
+        ['Qtd Serviços', 28, 'C'],
+    ];
     if ($mostrarValores) {
-        $pdf->Cell(40,8,texto('Faturamento'),1,0,'R',true);
-        $pdf->Cell(40,8,texto('Lucro'),1,0,'R',true);
+        $colsServ[] = ['Faturamento', 36, 'R'];
+        $colsServ[] = ['Lucro', 36, 'R'];
     }
-
-    $pdf->Ln();
-    $pdf->SetTextColor(0,0,0);
-    $pdf->SetFont('Arial','',8);
+    $pdf->secao('Serviços por cliente', count($servicosForcli).' cliente(s)');
+    $pdf->iniciaTabela($colsServ);
 
     // ===== DADOS =====
     foreach ($servicosForcli as $s) {
@@ -577,65 +537,35 @@ if ($tipoRelatorio == 'servicosForcli') {
         $totalFaturamento += $fat;
         $totalLucro += $lucro;
 
-        $yAntes = $pdf->GetY();
-        $xAntes = $pdf->GetX();
-
-        $pdf->MultiCell(70,6,texto($cliente),1);
-
-        $altura = $pdf->GetY() - $yAntes;
-
-        $pdf->SetXY($xAntes + 70, $yAntes);
-
-        $pdf->Cell(30,$altura,number_format($qtd,0,',','.'),1,0,'C');
-
+        $linha = [$cliente !== '' ? $cliente : '(Sem cliente)', number_format($qtd,0,',','.')];
         if ($mostrarValores) {
-            $pdf->Cell(40,$altura,'R$ '.number_format($fat,2,',','.'),1,0,'R');
-            $pdf->Cell(40,$altura,'R$ '.number_format($lucro,2,',','.'),1,0,'R');
+            $linha[] = 'R$ '.number_format($fat,2,',','.');
+            $linha[] = ['R$ '.number_format($lucro,2,',','.'), $lucro >= 0 ? 'success' : 'danger', 'B'];
         }
-
-        $pdf->Ln();
+        $pdf->linhaTabela($linha);
     }
+    if (!$servicosForcli) {
+        $pdf->SetFont('Arial','I',9);
+        $pdf->cor('muted');
+        $pdf->Cell(0,10,adPdfTxt('Nenhum registro encontrado.'),'B',1,'C');
+        $pdf->cor('text');
+    }
+    $totServ = ['Total', number_format($totalServicos,0,',','.')];
+    if ($mostrarValores) {
+        $totServ[] = 'R$ '.number_format($totalFaturamento,2,',','.');
+        $totServ[] = 'R$ '.number_format($totalLucro,2,',','.');
+    }
+    $pdf->totalTabela($totServ);
+    $pdf->fechaTabela();
 
     // ===== RESUMO =====
-    $pdf->Ln(5);
-
-    $pdf->SetFont('Arial','B',11);
-    $pdf->SetFillColor(240,240,240);
-
-    $pdf->Cell(0,10,texto('RESUMO GERAL'),0,1,'L');
-
-    $pdf->SetFont('Arial','B',10);
-    $pdf->Cell(
-        0,
-        10,
-        texto('Total Serviços / Produtos: '.number_format($totalServicos,0,',','.')),
-        1,
-        1,
-        'L',
-        true
-    );
-
+    $pdf->Ln(3);
+    $resumo = [['Serviços / Produtos', number_format($totalServicos,0,',','.'), 'primary']];
     if ($mostrarValores) {
-        $pdf->Cell(
-            0,
-            10,
-            texto('Faturamento Total: R$ '.number_format($totalFaturamento,2,',','.')),
-            1,
-            1,
-            'L',
-            true
-        );
-
-        $pdf->Cell(
-            0,
-            10,
-            texto('Lucro Total: R$ '.number_format($totalLucro,2,',','.')),
-            1,
-            1,
-            'L',
-            true
-        );
+        $resumo[] = ['Faturamento Total', 'R$ '.number_format($totalFaturamento,2,',','.'), 'info'];
+        $resumo[] = ['Lucro Total', 'R$ '.number_format($totalLucro,2,',','.'), $totalLucro >= 0 ? 'success' : 'danger'];
     }
+    $pdf->kpis($resumo);
 }
 
 

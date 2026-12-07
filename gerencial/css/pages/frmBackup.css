@@ -1,163 +1,94 @@
-/* Usa variáveis do /gerencial/css/design-system.css
- * Adapta-se automaticamente ao tema claro e escuro.
- */
-
 /*
- * frmBackup.css
- * CSS específico de frmBackup.php
- * Importa e complementa /gerencial/css/design-system.css
+ * frmBackup.css — tela de Backup do Sistema
+ * Complementa /gerencial/css/design-system.css (usa só variáveis; claro/escuro).
  */
 
-.backup-wrapper{
-            max-width:700px;
-            margin:0 auto;
-        }
+.bk-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
 
-        .backup-card{
-            background: var(--surface);
-            border-radius: var(--radius-lg);
-            padding:35px;
-            box-shadow:0 10px 30px rgba(0,0,0,0.06);
-            border:1px solid #fed7aa;
-            text-align:center;
-        }
+/* Status do Google Drive */
+.bk-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    margin-bottom: 18px;
+}
+.bk-status > i { font-size: 18px; margin-top: 2px; }
+.bk-status strong { display: block; font-size: 13.5px; color: var(--text); }
+.bk-status span { display: block; font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+.bk-status.ok   { background: var(--success-soft); border-color: var(--success-border); }
+.bk-status.ok > i { color: var(--success); }
+.bk-status.erro { background: var(--danger-soft);  border-color: var(--danger-border); }
+.bk-status.erro > i { color: var(--danger); }
 
-        .backup-icon{
-            width:90px;
-            height:90px;
-            margin:0 auto 20px;
-            border-radius:50%;
-            background:linear-gradient(135deg,#f97316,#ea580c);
-            display:flex;
-            align-items:center;
-            justify-content:center;
-            font-size:42px;
-            color:#fff;
-            box-shadow:0 12px 25px rgba(249,115,22,.3);
-        }
+/* Lista do que o backup inclui */
+.bk-inclui-titulo {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+.bk-inclui {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+.bk-inclui li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+}
+.bk-inclui li:last-child { border-bottom: none; }
+.bk-inclui li:nth-child(even) { background: var(--surface-2); }
+.bk-inclui li i { width: 16px; text-align: center; color: var(--accent); }
 
-        .backup-title{
-            font-size:28px;
-            font-weight:700;
-            color:#222;
-            margin-bottom:10px;
-        }
+/* Progresso */
+.bk-loading {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+}
+.bk-loading-txt { font-size: 13px; font-weight: 600; color: var(--accent); }
+.bk-loading-bar {
+    margin-top: 10px;
+    height: 8px;
+    background: var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+}
+.bk-loading-bar > div {
+    height: 100%;
+    width: 40%;
+    background: var(--accent);
+    border-radius: 20px;
+    animation: bkLoading 1.1s ease-in-out infinite;
+}
+@keyframes bkLoading {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(260%); }
+}
 
-        .backup-desc{
-            font-size:15px;
-            color:#666;
-            line-height:1.7;
-            margin-bottom:30px;
-        }
+#btnBackup:disabled { opacity: .55; cursor: not-allowed; }
 
-        .backup-info{
-            background: var(--accent-soft);
-            border:1px solid #fdba74;
-            color:#9a3412;
-            border-radius: var(--radius-md);
-            padding:18px;
-            text-align:left;
-            margin-bottom:30px;
-        }
-
-        .backup-info ul{
-            margin:10px 0 0 20px;
-            padding:0;
-        }
-
-        .backup-info li{
-            margin-bottom:8px;
-        }
-
-        .btn-backup{
-            background:linear-gradient(135deg,#f97316,#ea580c);
-            color:#fff;
-            border:none;
-            border-radius: var(--radius-md);
-            padding:18px 28px;
-            font-size:16px;
-            font-weight:700;
-            cursor:pointer;
-            transition:.25s ease;
-            min-width:320px;
-            box-shadow:0 12px 25px rgba(249,115,22,.25);
-        }
-
-        .btn-backup:hover{
-            transform:translateY(-2px) scale(1.01);
-            box-shadow:0 18px 35px rgba(249,115,22,.35);
-        }
-
-        .btn-backup:active{
-            transform:scale(.98);
-        }
-
-        @media(max-width:700px){
-
-            .backup-card{
-                padding:25px;
-            }
-
-            .btn-backup{
-                width:100%;
-                min-width:100%;
-            }
-        }
-
-        @keyframes loadingMove {
-            0% {
-                transform: translateX(-100%);
-            }
-            100% {
-                transform: translateX(100%);
-            }
-        }
-
-        .btn-auth {
-            background: linear-gradient(135deg, #22c55e, #16a34a);
-            color: #fff;
-            border: none;
-            border-radius: var(--radius-md);
-            padding: 16px 28px;
-            font-size: 16px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all .25s ease;
-            min-width: 320px;
-
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-
-            box-shadow:
-                0 8px 20px rgba(34, 197, 94, 0.25),
-                inset 0 1px 0 rgba(255,255,255,0.2);
-        }
-
-        .btn-auth:hover {
-            transform: translateY(-3px);
-            background: linear-gradient(135deg, #16a34a, #15803d);
-            box-shadow:
-                0 15px 35px rgba(34, 197, 94, 0.35),
-                inset 0 1px 0 rgba(255,255,255,0.2);
-        }
-
-        .btn-auth:active {
-            transform: translateY(-1px);
-        }
-
-        .btn-auth:disabled {
-            opacity: .7;
-            cursor: not-allowed;
-            transform: none;
-            box-shadow: none;
-        }
-
-
-        @media(max-width:700px) {
-            .btn-auth {
-                width: 100%;
-                min-width: 100%;
-            }
-        }
+@media (max-width: 900px) {
+    .bk-grid { grid-template-columns: 1fr; }
+    .bk-page .section-card-footer .btn { flex: 1 1 100%; justify-content: center; }
+}

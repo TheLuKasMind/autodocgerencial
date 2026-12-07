@@ -2851,7 +2851,7 @@ function whatsListaTemplates($cfg)
     }
     $lista = []; $after = null; $voltas = 0;
     do {
-        $q = ['fields' => 'name,language,status,category,components', 'limit' => 100];
+        $q = ['fields' => 'name,language,status,category,components,parameter_format', 'limit' => 100];
         if ($after) $q['after'] = $after;
         $r = whatsApi($cfg, 'GET', $cfg['WhatsBusinessId'] . '/message_templates', null, $q);
         if (!$r['ok']) return $r;
@@ -2865,13 +2865,19 @@ function whatsListaTemplates($cfg)
                     foreach ($c['buttons'] ?? [] as $b) if (!empty($b['url']) && strpos($b['url'], '{{') !== false) $botoesVar = true;
                 }
             }
-            preg_match_all('/\{\{\s*(\d+)\s*\}\}/', $corpo, $m);
+            // variáveis podem ser posicionais {{1}} ou nomeadas {{nome_cliente}}
+            preg_match_all('/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/', $corpo, $m);
+            $vars    = array_values(array_unique($m[1]));
+            $nomeado = (strtoupper($t['parameter_format'] ?? '') === 'NAMED')
+                       || ($vars && !ctype_digit((string)$vars[0]));
             $lista[] = [
                 'nome'       => $t['name'],
                 'idioma'     => $t['language'] ?? 'pt_BR',
                 'categoria'  => $t['category'] ?? '',
                 'corpo'      => $corpo,
-                'qtdParams'  => $m[1] ? max(array_map('intval', $m[1])) : 0,
+                'formato'    => $nomeado ? 'NAMED' : 'POSITIONAL',
+                'nomesParams'=> $nomeado ? $vars : [],
+                'qtdParams'  => $nomeado ? count($vars) : ($vars ? max(array_map('intval', $vars)) : 0),
                 'cabecalho'  => $cab,
                 'cabTipo'    => $cabTipo,
                 'suportado'  => !in_array($cabTipo, ['IMAGE', 'VIDEO', 'DOCUMENT'], true) && strpos($cab, '{{') === false && !$botoesVar,
@@ -2899,6 +2905,24 @@ function whatsEnviaTexto($cfg, $numero, $texto)
                     : ['ok' => false, 'erro' => $r['erro'], 'codigo' => $r['codigo']];
 }
 
+/** Dados de um template aprovado (formato/variáveis), com cache por requisição */
+function whatsInfoTemplate($cfg, $template, $idioma = 'pt_BR')
+{
+    static $cache = [];
+    $k = ($cfg['WhatsBusinessId'] ?? '') . '|';
+    if (!isset($cache[$k])) {
+        $r = whatsListaTemplates($cfg);
+        $cache[$k] = $r['ok'] ? $r['templates'] : [];
+    }
+    $achou = null;
+    foreach ($cache[$k] as $t) {
+        if ($t['nome'] !== $template) continue;
+        if ($t['idioma'] === $idioma) return $t;
+        $achou = $achou ?: $t;
+    }
+    return $achou;
+}
+
 /**
  * Envia um TEMPLATE aprovado.
  * $parametros = ['João', 'ABC1D23', ...] na ordem de {{1}}, {{2}}...
@@ -2908,15 +2932,26 @@ function whatsEnviaTemplate($cfg, $numero, $template, $idioma = 'pt_BR', array $
     $num = whatsNormalizaNumero($numero);
     if ($num === '') return ['ok' => false, 'erro' => 'Número de telefone inválido', 'codigo' => 131026];
     $tpl = ['name' => $template, 'language' => ['code' => $idioma ?: 'pt_BR']];
+
+    // Ajusta os parâmetros ao formato REAL do template (evita Meta #132012 / #132000)
+    $info = whatsInfoTemplate($cfg, $template, $idioma ?: 'pt_BR');
+    $parametros = array_values($parametros);
+    if ($info) {
+        $qtd = (int)$info['qtdParams'];
+        $parametros = array_slice(array_pad($parametros, $qtd, '-'), 0, $qtd);
+    }
     if ($parametros) {
-        $tpl['components'] = [[
-            'type' => 'body',
-            'parameters' => array_map(function ($v) {
-                // a Meta não aceita quebra de linha/tab nem 4+ espaços seguidos dentro da variável
-                $v = trim(preg_replace('/\s{2,}|[\r\n\t]+/', ' ', (string)$v));
-                return ['type' => 'text', 'text' => $v !== '' ? mb_substr($v, 0, 1000) : '-'];
-            }, array_values($parametros)),
-        ]];
+        $nomes = ($info && $info['formato'] === 'NAMED') ? $info['nomesParams'] : [];
+        $lst = [];
+        foreach ($parametros as $i => $v) {
+            // a Meta não aceita quebra de linha/tab nem 4+ espaços seguidos dentro da variável
+            $v = trim(preg_replace('/\s{2,}|[
+\n\t]+/', ' ', (string)$v));
+            $p = ['type' => 'text', 'text' => $v !== '' ? mb_substr($v, 0, 1000) : '-'];
+            if (isset($nomes[$i])) $p['parameter_name'] = $nomes[$i];
+            $lst[] = $p;
+        }
+        $tpl['components'] = [['type' => 'body', 'parameters' => $lst]];
     }
     $r = whatsApi($cfg, 'POST', $cfg['WhatsPhoneNumberId'] . '/messages', [
         'messaging_product' => 'whatsapp',

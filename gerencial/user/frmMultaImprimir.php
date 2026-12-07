@@ -4,7 +4,7 @@ ob_start();
 require_once __DIR__ . '/../base/connection.php';
 require_once  __DIR__ .'/../base/baseFuncoes.php';
 require_once  __DIR__ .'/../base/verificaPlano.php';
-require_once  __DIR__ .'/../base/fpdf/fpdf.php';
+require_once __DIR__ . '/../base/pdfLayout.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -47,86 +47,13 @@ $empresa = ExSqlNET(
 
 $empresa = $empresa[0] ?? null;
 
-/* ================= UTF ================= */
-
-function cv($txt) {
-    return mb_convert_encoding($txt ?? '', 'ISO-8859-1', 'UTF-8');
-}
-
 /* ================= PDF ================= */
 
-class PDF extends FPDF {
-
-    public $empresa;
-
-    function Header() {
-
-        // Barra lateral
-        $this->SetFillColor(249,115,22);
-        $this->Rect(0,0,8,297,'F');
-
-        // Nome empresa
-        $this->SetFont('Arial','B',14);
-        $this->SetXY(12,8);
-        $this->Cell(0,6, cv($this->empresa['Nome']),0,1);
-
-        $this->SetFont('Arial','',9);
-        $this->SetX(12);
-        $this->Cell(0,5, cv('Doc: '.$this->empresa['Documento']),0,1);
-
-        $this->SetX(12);
-        $this->Cell(0,5, cv($this->empresa['Email']),0,1);
-
-        // Linha separadora
-        $this->SetDrawColor(220,220,220);
-        $this->Line(10,28,200,28);
-
-        $this->Ln(10);
-    }
-
-    function Footer() {
-        $this->SetY(-15);
-        $this->SetFont('Arial','I',8);
-
-        $this->Cell(
-            0,
-            10,
-            cv('Gerado em '.date('d/m/Y H:i').' | Página '.$this->PageNo()),
-            0,
-            0,
-            'C'
-        );
-    }
-
-    function box($titulo) {
-        $this->SetFont('Arial','B',11);
-        $this->SetFillColor(245,245,245);
-        $this->Cell(0,8, cv($titulo),0,1,'L',true);
-    }
-
-    function linha($label, $valor) {
-        $this->SetFont('Arial','B',10);
-        $this->Cell(50,6, cv($label),0,0);
-
-        $this->SetFont('Arial','',10);
-        $this->Cell(0,6, cv($valor),0,1);
-    }
-}
-
-/* ================= INICIAR ================= */
-
-$pdf = new PDF();
-$pdf->empresa = $empresa;
-
+$pdf = new AdPDF('P');
+$pdf->titulo = 'Multa de Trânsito';
+$pdf->subtitulo = 'Multa nº ' . $id;
+$pdf->carregaEmpresa($_SESSION['idEmpresa']);
 $pdf->AddPage();
-$pdf->SetAutoPageBreak(true, 15);
-
-/* ================= TÍTULO ================= */
-
-$pdf->SetFont('Arial','B',18);
-$pdf->Cell(0,10, cv('MULTA DE TRÂNSITO'),0,1,'C');
-
-$pdf->Ln(4);
 
 /* ================= STATUS (DESTAQUE) ================= */
 
@@ -147,74 +74,51 @@ $statusTexto = [
 
 $status = $statusTexto[$dados['StatusMulta']] ?? 'Não definido';
 
-$pdf->SetFillColor(255,243,205);
-$pdf->SetDrawColor(255,230,156);
-
-$pdf->SetFont('Arial','B',11);
-$pdf->Cell(0,8, cv('Status: '.$status),1,1,'C',true);
-
+$corStatus = [0=>'warning',1=>'info',2=>'info',3=>'success',4=>'danger',5=>'success',6=>'warning',7=>'info',8=>'warning',9=>'info',10=>'info',11=>'text'];
+$pdf->selo('Status: ' . $status, $corStatus[$dados['StatusMulta']] ?? 'primary', 'L');
 $pdf->Ln(4);
 
 /* ================= DADOS MULTA ================= */
 
-$pdf->box('Dados da Multa');
-
-if (!empty($dados['DataCadastro'])) {
-    $pdf->linha('Data:', date('d/m/Y', strtotime($dados['DataCadastro'])));
-}
-$pdf->linha('Série:', $dados['SerieMulta']);
-$pdf->linha('Processo:', $dados['CodigoProcesso']);
-$pdf->linha('Órgão:', $dados['OrgaoFiscalizador']);
-
-if (!empty($dados['PrazoDefesa'])) {
-    $pdf->linha('Prazo Defesa:', date('d/m/Y', strtotime($dados['PrazoDefesa'])));
-}
-
-$pdf->Ln(4);
+$pdf->secao('Dados da Multa');
+$pdf->campos([
+    ['Data', !empty($dados['DataCadastro']) ? date('d/m/Y', strtotime($dados['DataCadastro'])) : ''],
+    ['Série', $dados['SerieMulta']],
+    ['Processo', $dados['CodigoProcesso']],
+    ['Órgão', $dados['OrgaoFiscalizador']],
+    ['Prazo Defesa', !empty($dados['PrazoDefesa']) ? date('d/m/Y', strtotime($dados['PrazoDefesa'])) : ''],
+], 2);
 
 /* ================= CLIENTE ================= */
 
-$pdf->box('Cliente');
-
-$pdf->linha('Nome:', $dados['ClienteNome']);
-$pdf->linha('Documento:', $dados['ClienteDocumento']);
-
-$pdf->Ln(4);
+$pdf->secao('Cliente');
+$pdf->campos([
+    ['Nome', $dados['ClienteNome']],
+    ['Documento', $dados['ClienteDocumento']],
+], 2);
 
 /* ================= VEÍCULO ================= */
 
-$pdf->box('Veículo');
-
-$pdf->linha('Placa:', $dados['PlacaVeiculo']);
-$pdf->linha('Outras:', $dados['PlacasAdicionais']);
-
-$pdf->Ln(4);
+$pdf->secao('Veículo');
+$pdf->campos([
+    ['Placa', $dados['PlacaVeiculo']],
+    ['Outras placas', $dados['PlacasAdicionais']],
+], 2);
 
 /* ================= FLAGS ================= */
 
-$pdf->box('Informações');
-
-$pdf->linha('Auto Suspensiva:', $dados['AutoSuspensiva'] ? 'SIM' : 'NÃO');
-$pdf->linha('Recurso:', $dados['RecursoMulta'] ? 'SIM' : 'NÃO');
-
-$pdf->Ln(4);
+$pdf->secao('Informações');
+$pdf->campos([
+    ['Auto Suspensiva', $dados['AutoSuspensiva'] ? 'SIM' : 'NÃO'],
+    ['Recurso', $dados['RecursoMulta'] ? 'SIM' : 'NÃO'],
+], 2);
 
 /* ================= OBS ================= */
 
 if (!empty($dados['Observacao'])) {
-
-    $pdf->box('Observações');
-
-    $pdf->SetFont('Arial','',10);
-    $pdf->MultiCell(0,6, cv($dados['Observacao']),1);
-
-    $pdf->Ln(4);
+    $pdf->secao('Observações');
+    $pdf->textoLivre($dados['Observacao']);
 }
-
-/* ================= RODAPÉ FINAL ================= */
-
-$pdf->SetFont('Arial','I',9);
-$pdf->Cell(0,6, cv('Documento gerado automaticamente pelo sistema.'),0,1,'C');
 
 ob_end_clean();
 $pdf->Output('I', 'multa.pdf');

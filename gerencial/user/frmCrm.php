@@ -1517,7 +1517,7 @@ function abrirEnvioMeta(id, nome){
     var fd=new FormData(); fd.append('acao','previewModeloMeta'); fd.append('idModelo',id);
     crmPost(fd).then(function(r){
         if(!r.ok){ box.innerHTML='<div class="alert alert-danger"><i class="fa-solid fa-circle-xmark"></i><div><b>Ajuste o texto antes de enviar:</b> '+AdSearch.esc(r.erro)+'</div></div>'; return; }
-        var h='<label class="form-label">Texto que vai para a Meta</label><div class="crm-wa-corpo">'+AdSearch.esc(r.corpo).replace(/\{\{(\d+)\}\}/g,'<mark>{{$1}}</mark>').replace(/\n/g,'<br>')+'</div>';
+        var h='<label class="form-label">Texto que vai para a Meta</label><div class="crm-wa-corpo">'+AdSearch.esc(r.corpo).replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g,'<mark>{{$1}}</mark>').replace(/\n/g,'<br>')+'</div>';
         if(r.params.length){
             h+='<div class="crm-meta-map">';
             r.params.forEach(function(p,i){ h+='<div><mark>{{'+(i+1)+'}}</mark><i class="fa-solid fa-arrow-right"></i><code>'+AdSearch.esc(p)+'</code><span>ex.: '+AdSearch.esc(r.exemplos[i])+'</span></div>'; });
@@ -1831,10 +1831,11 @@ function aplicarTemplate(alvo, t, valores){
     var nomeEl=document.getElementById(alvo==='envio'?'waTplNome':'waTplNomeModelo'); if(nomeEl) nomeEl.value=t.nome+' ('+t.idioma+')';
     if(alvo==='modelo'){ document.getElementById('waTplModelo').value=t.nome; document.getElementById('waIdiomaModelo').value=t.idioma; }
     var box=document.getElementById('waTplParams-'+alvo), html='';
-    if(t.corpo) html+='<div class="crm-wa-corpo">'+AdSearch.esc(t.corpo).replace(/\{\{(\d+)\}\}/g,'<mark>{{$1}}</mark>').replace(/\n/g,'<br>')+'</div>';
+    if(t.corpo) html+='<div class="crm-wa-corpo">'+AdSearch.esc(t.corpo).replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g,'<mark>{{$1}}</mark>').replace(/\n/g,'<br>')+'</div>';
     for(var i=1;i<=t.qtdParams;i++){
         var v=(valores&&valores[i-1]!=null)?valores[i-1]:(i===1?'{{primeiro_nome}}':'');
-        html+='<div class="crm-wa-param"><span>{{'+i+'}}</span><input type="text" class="form-control" data-alvo="'+alvo+'" value="'+AdSearch.esc(v)+'" placeholder="Variável ou texto fixo" list="waVarsList" oninput="syncParams(\''+alvo+'\')"></div>';
+        var rot=(t.nomesParams&&t.nomesParams[i-1])||i;
+        html+='<div class="crm-wa-param"><span>{{'+rot+'}}</span><input type="text" class="form-control" data-alvo="'+alvo+'" value="'+AdSearch.esc(v)+'" placeholder="Variável ou texto fixo" list="waVarsList" oninput="syncParams(\''+alvo+'\')"></div>';
     }
     if(t.qtdParams) html+='<div class="form-hint">Use variáveis do cliente ('+WA_VARS.join(', ')+') ou texto fixo.</div>';
     box.innerHTML=html; syncParams(alvo);

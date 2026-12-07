@@ -245,102 +245,124 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gerar_backup'])) {
 <body>
 <?php require_once __DIR__ . '/../base/navbarUser.php'; ?>
 
-<div class="page-content">
+<div class="page-content bk-page">
 
     <div class="page-header">
-        <div>
-            <h1 class="page-title">Backup do Sistema</h1>
-            <p class="page-subtitle">Gere e envie backups completos para o Google Drive.</p>
+        <div class="page-header-left">
+            <h1><i class="fa-solid fa-database" style="color:var(--accent);"></i> Backup do Sistema</h1>
+            <p>Gere e envie backups completos do banco de dados para o Google Drive.</p>
         </div>
     </div>
 
     <?php if (isset($_SESSION['mensagem_erro'])): ?>
-        <div class="alert error"><?= $_SESSION['mensagem_erro'] ?></div>
+        <div class="alert alert-danger mb-4"><i class="fa-solid fa-circle-xmark"></i> <span><?= $_SESSION['mensagem_erro'] ?></span></div>
         <?php unset($_SESSION['mensagem_erro']); ?>
     <?php endif; ?>
 
     <?php if (isset($_SESSION['mensagem_sucesso'])): ?>
-        <div class="alert success"><?= $_SESSION['mensagem_sucesso'] ?></div>
+        <div class="alert alert-success mb-4"><i class="fa-solid fa-circle-check"></i> <span><?= $_SESSION['mensagem_sucesso'] ?></span></div>
         <?php unset($_SESSION['mensagem_sucesso']); ?>
     <?php endif; ?>
 
-    <div class="backup-wrapper">
-        <div class="card backup-card">
+    <div class="bk-grid">
 
-            <div class="backup-icon">💾</div>
-
-            <h2 class="backup-title">Backup Completo do Sistema</h2>
-
-            <p class="backup-desc">
-                Gere um backup completo do banco de dados do sistema.
-                O backup será gerado e enviado automaticamente para o Google Drive.
-            </p>
-
-            <div class="backup-info">
-                <strong>O backup irá incluir:</strong>
-                <ul>
-                    <li>Estrutura completa das tabelas</li>
-                    <li>Todos os registros do sistema</li>
-                    <li>Arquivo SQL completo</li>
-                    <li>Arquivos CSV separados por tabela</li>
-                    <li>Compactação automática em ZIP</li>
-                </ul>
-            </div>
-
-            <!-- STATUS GOOGLE DRIVE -->
-            <?php if ($tokenValido): ?>
-                <div class="alert success">
-                    ✅ Google Drive autenticado
-                    <?php if ($tokenExpiraEm): ?>
-                        <br><small>Token válido até: <?= date('d/m/Y H:i:s', $tokenExpiraEm) ?></small>
+        <!-- STATUS + O QUE INCLUI -->
+        <div class="section-card">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-brands fa-google-drive"></i></div>
+                <div>
+                    <h3>Google Drive</h3>
+                    <p>Destino dos arquivos de backup</p>
+                </div>
+                <div class="sc-actions">
+                    <?php if ($tokenValido): ?>
+                        <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Conectado</span>
+                    <?php else: ?>
+                        <span class="badge badge-danger"><i class="fa-solid fa-triangle-exclamation"></i> Desconectado</span>
                     <?php endif; ?>
                 </div>
-            <?php else: ?>
-                <div class="alert error">
-                    ⚠️ Google Drive não autenticado ou token expirado.
+            </div>
+            <div class="section-card-body">
+                <?php if ($tokenValido): ?>
+                    <div class="bk-status ok">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <div>
+                            <strong>Autenticação válida</strong>
+                            <?php if ($tokenExpiraEm): ?>
+                                <span>Token válido até <?= date('d/m/Y \à\s H:i', $tokenExpiraEm) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php else: ?>
+                    <div class="bk-status erro">
+                        <i class="fa-solid fa-plug-circle-xmark"></i>
+                        <div>
+                            <strong>Google Drive não autenticado</strong>
+                            <span>O token não existe ou expirou. Autentique para liberar o backup.</span>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <div class="bk-inclui-titulo">O backup inclui</div>
+                <ul class="bk-inclui">
+                    <li><i class="fa-solid fa-table-columns"></i> Estrutura completa das tabelas</li>
+                    <li><i class="fa-solid fa-list"></i> Todos os registros do sistema</li>
+                    <li><i class="fa-solid fa-file-code"></i> Arquivo SQL completo</li>
+                    <li><i class="fa-solid fa-folder-tree"></i> Um arquivo SQL por tabela</li>
+                    <li><i class="fa-solid fa-file-zipper"></i> Compactação automática em ZIP</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- GERAR -->
+        <div class="section-card">
+            <div class="section-card-header">
+                <div class="sc-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+                <div>
+                    <h3>Gerar backup</h3>
+                    <p>Cria o arquivo e envia automaticamente para o Drive</p>
                 </div>
-            <?php endif; ?>
+            </div>
 
             <form method="POST" id="formBackup">
-
-                <!-- PROGRESSO (oculto até envio) -->
-                <div id="loadingBackup" style="display:none; margin-top:20px;">
-                    <div style="font-weight:600; color:var(--accent);">
-                        ⏳ Gerando backup e enviando para o Google Drive...
+                <div class="section-card-body">
+                    <div class="form-group">
+                        <label class="form-label" for="senha_backup">Senha de segurança</label>
+                        <input class="form-control" type="password" name="senha_backup"
+                            id="senha_backup" placeholder="Digite a senha do backup" required autocomplete="current-password">
+                        <div class="form-hint">Necessária para confirmar a geração do backup.</div>
                     </div>
-                    <div style="margin-top:12px; height:10px; background:var(--border); border-radius:20px; overflow:hidden;">
-                        <div style="height:100%; width:100%; background:linear-gradient(90deg, var(--accent), #ea580c); animation:loadingMove 1s linear infinite;"></div>
-                    </div>
-                </div>
 
-                <!-- SENHA -->
-                <div class="form-group" style="margin-top:20px; text-align:left;">
-                    <label class="form-label" for="senha_backup">Senha de Segurança</label>
-                    <input class="form-control" type="password" name="senha_backup"
-                        id="senha_backup" placeholder="Digite a senha do backup" required>
+                    <!-- PROGRESSO (oculto até envio) -->
+                    <div id="loadingBackup" class="bk-loading" style="display:none;">
+                        <div class="bk-loading-txt"><i class="fa-solid fa-spinner fa-spin"></i> Gerando backup e enviando para o Google Drive... não feche esta página.</div>
+                        <div class="bk-loading-bar"><div></div></div>
+                    </div>
                 </div>
 
                 <input type="hidden" name="gerar_backup" value="1">
 
-                <?php if (!$tokenValido):
-                    $redirectUrl = $DEBUG_LOCAL == 1
-                        ? 'http://localhost/auth.php'
-                        : 'http://autodocoficial.com/auth.php';
-                ?>
-                    <button type="button" class="btn btn-auth"
-                        onclick="window.location.href='<?= $redirectUrl ?>'">
-                        🔐 Autenticar com Google Drive
+                <div class="section-card-footer">
+                    <?php if (!$tokenValido):
+                        $redirectUrl = $DEBUG_LOCAL == 1
+                            ? 'http://localhost/auth.php'
+                            : 'http://autodocoficial.com/auth.php';
+                    ?>
+                        <button type="button" class="btn btn-outline"
+                            onclick="window.location.href='<?= $redirectUrl ?>'">
+                            <i class="fa-brands fa-google"></i> Autenticar com Google Drive
+                        </button>
+                    <?php endif; ?>
+
+                    <button type="submit" name="gerar_backup"
+                        class="btn btn-primary" id="btnBackup"
+                        <?= !$tokenValido ? 'disabled' : '' ?>>
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Gerar e enviar backup
                     </button>
-                <?php endif; ?>
-
-                <button type="submit" name="gerar_backup"
-                    class="btn btn-backup" id="btnBackup"
-                    <?= !$tokenValido ? 'disabled' : '' ?>>
-                    ☁️ Gerar e Enviar Backup
-                </button>
-
+                </div>
             </form>
         </div>
+
     </div>
 
 </div><!-- .page-content -->
@@ -350,7 +372,7 @@ document.getElementById('formBackup').addEventListener('submit', function () {
     document.getElementById('loadingBackup').style.display = 'block';
     const btn = document.getElementById('btnBackup');
     btn.disabled = true;
-    btn.innerHTML = '⏳ Processando...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processando...';
 });
 </script>
 

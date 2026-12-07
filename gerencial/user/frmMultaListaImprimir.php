@@ -6,7 +6,7 @@ require_once __DIR__ . '/../base/connection.php';
 require_once  __DIR__ .'/../base/baseFuncoes.php';
 require_once  __DIR__ .'/../base/verificaPlano.php';
 
-require_once  __DIR__ .'/../base/fpdf/fpdf.php';
+require_once __DIR__ . '/../base/pdfLayout.php';
 
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
@@ -21,10 +21,6 @@ if (!isset($_SESSION['usuario_id'])) {
 }
 
 $idEmpresa = $_SESSION['idEmpresa'];
-
-function pdf($texto){
-    return mb_convert_encoding($texto, 'ISO-8859-1', 'UTF-8');
-}
 
 /* ================= FILTROS ================= */
 
@@ -127,88 +123,6 @@ $dadosEmpresa = ExSqlNET(
 
 $dadosEmpresa = $dadosEmpresa[0] ?? null;
 
-/* ================= PDF ================= */
-
-class PDF extends FPDF {
-
-    public $empresa;
-
-    function Header() {
-
-        /* TOPO LARANJA */
-        $this->SetFillColor(249,115,22);
-        $this->Rect(0,0,210,28,'F');
-
-        $this->SetTextColor(255,255,255);
-
-        $this->SetFont('Arial','B',15);
-        $this->SetY(6);
-        $this->Cell(0,6,pdf($this->empresa['Nome']),0,1,'C');
-
-        $this->SetFont('Arial','',9);
-        $this->Cell(0,5,pdf('Documento: '.$this->empresa['Documento']),0,1,'C');
-        $this->Cell(0,5,pdf('Email: '.$this->empresa['Email']),0,1,'C');
-
-        $this->Ln(6);
-
-        $this->SetTextColor(0,0,0);
-
-        $this->SetFont('Arial','B',14);
-        $this->Cell(0,8,pdf('RELATÓRIO DE MULTAS'),0,1,'C');
-
-        $this->Ln(3);
-    }
-
-    function Footer() {
-
-        $this->SetY(-12);
-
-        $this->SetFont('Arial','I',8);
-        $this->SetTextColor(120,120,120);
-
-        $this->Cell(
-            0,
-            5,
-            pdf('Página '.$this->PageNo().' | Gerado em '.date('d/m/Y H:i')),
-            0,
-            0,
-            'C'
-        );
-    }
-}
-
-$pdf = new PDF();
-$pdf->empresa = $dadosEmpresa;
-
-$pdf->SetAutoPageBreak(true,15);
-$pdf->AddPage();
-
-$pdf->SetFont('Arial','',9);
-
-/* ================= FILTROS ================= */
-
-$pdf->SetFont('Arial','B',10);
-$pdf->SetTextColor(249,115,22);
-$pdf->Cell(0,6,pdf('Filtros Aplicados'),0,1);
-
-$pdf->SetTextColor(0,0,0);
-$pdf->SetFont('Arial','',9);
-
-$dataInicialBR = $dataInicial ? date('d/m/Y', strtotime($dataInicial)) : '---';
-$dataFinalBR   = $dataFinal ? date('d/m/Y', strtotime($dataFinal)) : '---';
-
-$pdf->Cell(0,5,pdf("Período: {$dataInicialBR} até {$dataFinalBR}"),0,1);
-
-if ($orgaoFiltro != '') {
-    $pdf->Cell(0,5,pdf("Órgão: {$orgaoFiltro}"),0,1);
-}
-
-if ($placaFiltro != '') {
-    $pdf->Cell(0,5,pdf("Placa: {$placaFiltro}"),0,1);
-}
-
-$pdf->Ln(4);
-
 /* ================= TOTAIS ================= */
 
 $totalMultas = count($listaMultas);
@@ -220,155 +134,91 @@ foreach ($listaMultas as $multa) {
     }
 }
 
-/* ================= LOOP ================= */
+/* ================= PDF ================= */
+
+$dataInicialBR = $dataInicial ? date('d/m/Y', strtotime($dataInicial)) : '---';
+$dataFinalBR   = $dataFinal ? date('d/m/Y', strtotime($dataFinal)) : '---';
+
+$pdf = new AdPDF('L');
+$pdf->titulo = 'Relatório de Multas';
+$pdf->subtitulo = "Período: {$dataInicialBR} até {$dataFinalBR}";
+$pdf->carregaEmpresa($idEmpresa);
+$pdf->AddPage();
+
+/* ================= FILTROS ================= */
+
+$filtros = [['Período', "{$dataInicialBR} até {$dataFinalBR}"]];
+if ($orgaoFiltro != '') $filtros[] = ['Órgão', $orgaoFiltro];
+if ($placaFiltro != '') $filtros[] = ['Placa', $placaFiltro];
+$pdf->secao('Filtros Aplicados');
+$pdf->campos($filtros, 3);
+
+/* ================= RESUMO ================= */
+
+$pdf->kpis([
+    ['Total de multas', (string)$totalMultas, 'primary'],
+    ['Auto suspensivas', (string)$totalAutoSuspensiva, 'warning'],
+    ['Demais', (string)($totalMultas - $totalAutoSuspensiva), 'info'],
+]);
+
+/* ================= LISTA ================= */
+
+$pdf->secao('Multas', $totalMultas . ' registro(s)');
+$pdf->iniciaTabela([
+    ['Nº', 12, 'C'],
+    ['Cadastro', 18, 'C'],
+    ['Cliente', 0, 'L'],
+    ['Série', 22, 'L'],
+    ['Processo', 28, 'L'],
+    ['Placa', 16, 'C'],
+    ['Órgão', 22, 'L'],
+    ['Prazo Defesa', 22, 'C'],
+    ['Reg. CNH', 22, 'L'],
+    ['Auto Susp.', 18, 'C'],
+    ['Status', 36, 'L'],
+]);
+
+$corStatus = [0=>'warning',1=>'info',2=>'info',3=>'success',4=>'danger',5=>'success',6=>'warning',7=>'info',8=>'warning',9=>'info',10=>'info',11=>'muted'];
 
 foreach ($listaMultas as $multa) {
-
-    /* LINHA SEPARADORA */
-    $pdf->SetDrawColor(220,220,220);
-    $pdf->Rect(10, $pdf->GetY(), 190, 0);
-
-    $pdf->Ln(3);
-
-    /* HEADER CARD */
-    $pdf->SetFillColor(249,115,22);
-    $pdf->SetTextColor(255,255,255);
-    $pdf->SetFont('Arial','B',10);
-
-    $titulo = 'Multa #'.$multa['id'].' - '.$multa['StatusLiteral'];
-
-    $pdf->Cell(190,7,pdf($titulo),1,1,'L',true);
-
-    /* DADOS */
-    $pdf->SetTextColor(0,0,0);
-    $pdf->SetFont('Arial','',9);
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Cliente: '.$multa['ClienteNome']),
-        0,
-        0
-    );
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Data Cadastro: '.date('d/m/Y', strtotime($multa['DataCadastro']))),
-        0,
-        1
-    );
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Série: '.$multa['SerieMulta']),
-        0,
-        0
-    );
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Processo: '.$multa['CodigoProcesso']),
-        0,
-        1
-    );
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Placa: '.$multa['PlacaVeiculo']),
-        0,
-        0
-    );
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Órgão: '.$multa['OrgaoFiscalizador']),
-        0,
-        1
-    );
 
     $prazo = !empty($multa['PrazoDefesa'])
         ? date('d/m/Y', strtotime($multa['PrazoDefesa']))
         : 'Não informado';
 
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Prazo Defesa: '.$prazo),
-        0,
-        0
-    );
+    $auto = ($multa['AutoSuspensiva'] == 1);
 
-    $registroCNH = $multa['RegistroCNH'];
+    $pdf->linhaTabela([
+        (string)$multa['id'],
+        date('d/m/Y', strtotime($multa['DataCadastro'])),
+        (string)$multa['ClienteNome'],
+        (string)$multa['SerieMulta'],
+        (string)$multa['CodigoProcesso'],
+        (string)$multa['PlacaVeiculo'],
+        (string)$multa['OrgaoFiscalizador'],
+        $prazo,
+        (string)$multa['RegistroCNH'],
+        [$auto ? 'SIM' : 'NÃO', $auto ? 'warning' : 'muted', 'B'],
+        [$multa['StatusLiteral'], $corStatus[$multa['StatusMulta']] ?? 'text', 'B'],
+    ]);
 
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Registro CNH: '.$registroCNH),
-        0,
-        1
-    );
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf(
-            'Auto Suspensiva: '.
-            (($multa['AutoSuspensiva'] == 1) ? 'SIM' : 'NÃO')
-        ),
-        0,
-        1
-    );
-
-    $observacao = $multa['Observacao'];
-
-    $pdf->Cell(
-        95,
-        5,
-        pdf('Observação: '.$observacao),
-        0,
-        1
-    );
-    
-    /* OBS */
-    if (!empty($multa['Obs'])) {
-
-        $pdf->Ln(1);
-
-        $pdf->SetFont('Arial','B',9);
-        $pdf->Cell(0,5,pdf('Observações:'),0,1);
-
-        $pdf->SetFont('Arial','',9);
-
-        $pdf->MultiCell(
-            190,
-            5,
-            pdf($multa['Obs']),
-            1
-        );
+    /* OBSERVAÇÃO / OBS */
+    $obsTxt = trim(implode(' | ', array_filter([
+        trim((string)($multa['Observacao'] ?? '')),
+        trim((string)($multa['Obs'] ?? '')),
+    ])));
+    if ($obsTxt !== '') {
+        $pdf->garanteEspaco(6);
+        $pdf->SetFont('Arial', 'I', 7.5);
+        $pdf->cor('muted');
+        $pdf->SetX($pdf->GetX() + 14);
+        $pdf->MultiCell($pdf->larguraUtil() - 14, 4, adPdfTxt('Obs.: ' . $obsTxt), 0, 'L');
+        $pdf->cor('text');
     }
-
-    $pdf->Ln(6);
 }
 
-/* ================= RESUMO ================= */
-
-$pdf->Ln(2);
-
-$pdf->SetFont('Arial','B',12);
-
-$pdf->SetFillColor(249,115,22);
-$pdf->SetTextColor(255,255,255);
-
-$pdf->Cell(130,10,pdf('TOTAL DE MULTAS'),1,0,'R',true);
-$pdf->Cell(60,10,$totalMultas,1,1,'C',true);
-
-$pdf->Cell(130,10,pdf('AUTO SUSPENSIVAS'),1,0,'R',true);
-$pdf->Cell(60,10,$totalAutoSuspensiva,1,1,'C',true);
+$pdf->totalTabela(['', '', 'TOTAL DE MULTAS: ' . $totalMultas, '', '', '', '', '', '', (string)$totalAutoSuspensiva, 'auto suspensivas']);
+$pdf->fechaTabela();
 
 /* ================= OUTPUT ================= */
 

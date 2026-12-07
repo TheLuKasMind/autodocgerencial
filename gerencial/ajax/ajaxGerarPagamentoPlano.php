@@ -90,7 +90,8 @@ $qrCode = Asaas_CobrancaQrCode(
 echo json_encode([
     'sucesso' => true,
     'valor' => number_format($valorPlano,2,',','.'),
-    'qrCode' => $qrCode['body']['encodedImage'],
+    'qrCode' => $qrCode['body']['encodedImage'] ?? '',
+    'copiaCola' => $qrCode['body']['payload'] ?? '',
     'idCobranca' => $cobranca['body']['id'],
     'id_Asaas' => $cliente['body']['id']
 ]);

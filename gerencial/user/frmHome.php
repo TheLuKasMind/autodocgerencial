@@ -601,40 +601,40 @@ if (!empty($empresa['ValidadePlano'])) {
 
 <!-- ── Modal PIX ── -->
 <div id="modalPix" class="modal-backdrop" onclick="if(event.target===this)fecharModalPix()">
-    <div class="modal-box" style="max-width:420px;" onclick="event.stopPropagation()">
-        <button class="modal-close" onclick="fecharModalPix()">
-            <i class="fa-solid fa-xmark"></i>
-        </button>
+    <div class="modal-box pix-box" onclick="event.stopPropagation()">
         <div class="modal-header">
-            <div class="modal-icon" style="background:var(--accent-soft);color:var(--accent);">
-                <i class="fa-solid fa-qrcode"></i>
-            </div>
+            <div class="modal-icon"><i class="fa-brands fa-pix"></i></div>
             <div>
                 <div class="modal-title">Pagamento via PIX</div>
-                <div class="modal-subtitle">Escaneie o QR Code para renovar</div>
+                <div class="modal-subtitle">Escaneie o QR Code ou use o copia e cola para renovar</div>
             </div>
+            <button type="button" class="modal-close" onclick="fecharModalPix()"><i class="fa-solid fa-xmark"></i></button>
         </div>
-
-        <input type="hidden" name="id_Asaas" id="id_Asaas">
-
-        <div style="text-align:center;font-size:36px;font-weight:800;color:var(--accent);margin:12px 0;" id="valorPlanoPix">R$ 0,00</div>
-        <img id="imgQrCode" style="width:230px;display:block;margin:0 auto 16px;padding:12px;background:#fff;border-radius:16px;box-shadow:var(--shadow);">
-
-        <div style="text-align:center;padding:12px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid var(--accent-border);">
-            <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">⏳ Tempo restante</div>
-            <div id="contadorPix" style="font-size:28px;font-weight:800;color:var(--accent-dark);">02:00</div>
+        <div class="modal-body">
+            <input type="hidden" name="id_Asaas" id="id_Asaas">
+            <div class="pix-valor" id="valorPlanoPix">R$ 0,00</div>
+            <div class="pix-qr" id="pixQrBox"><img id="imgQrCode" alt="QR Code PIX"></div>
+            <div class="pix-copy">
+                <span>PIX copia e cola</span>
+                <code id="pixCopiaCola"></code>
+                <button type="button" class="btn btn-outline btn-sm" id="btnCopiarPix" onclick="copiarPix()"><i class="fa-regular fa-copy"></i> Copiar</button>
+            </div>
+            <div class="pix-status" id="pixStatus">
+                <i class="fa-solid fa-circle-notch fa-spin"></i> <span>Aguardando pagamento...</span>
+                <span class="pix-tempo" title="Tempo restante"><i class="fa-regular fa-clock"></i> <span id="contadorPix">10:00</span></span>
+            </div>
+            <p class="pix-nota">Após o pagamento, o sistema é liberado automaticamente.</p>
         </div>
-
-        <p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:12px;line-height:1.5;">
-            Após o pagamento aguarde a confirmação automática.
-        </p>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="fecharModalPix()">Cancelar</button>
+        </div>
     </div>
 </div>
 
 <script>
 let intervaloPagamento = null;
 let contadorPagamento  = null;
-let segundosPagamento  = 120;
+let segundosPagamento  = 600;
 let idCobrancaPix      = null;
 let liberarSistema     = 1;
 let empresa = <?= json_encode($empresa) ?>;
@@ -646,7 +646,7 @@ function atualizarContador(){
 }
 function iniciarContadorPagamento(){
     clearInterval(contadorPagamento);
-    segundosPagamento = 120;
+    segundosPagamento = 600;
     atualizarContador();
     contadorPagamento = setInterval(function(){
         segundosPagamento--;
@@ -665,7 +665,7 @@ function gerarPagamento(){
             if(!ret.sucesso){ alert('Erro ao gerar cobrança.'); return; }
             idCobrancaPix = ret.idCobranca;
             document.getElementById('valorPlanoPix').innerHTML = 'R$ '+ret.valor;
-            document.getElementById('imgQrCode').src = 'data:image/png;base64,'+ret.qrCode;
+            preencherPix(ret);
             document.getElementById('id_Asaas').value = ret.id_Asaas;
             document.getElementById('modalPix').classList.add('show');
             iniciarConsultaPagamento();
@@ -674,6 +674,37 @@ function gerarPagamento(){
         .catch(e=>{ alert('Erro: '+e.message.substring(0,500)); });
 }
 function pagarMensalidade(){ gerarPagamento(); }
+
+/* ── Modal PIX: copia e cola ── */
+function preencherPix(ret) {
+    var box = document.getElementById('pixQrBox');
+    box.innerHTML = ret.qrCode
+        ? '<img id="imgQrCode" alt="QR Code PIX" src="data:image/png;base64,' + ret.qrCode + '">'
+        : '<span style="font-size:13px;color:var(--text-muted);">QR Code indisponível — use o copia e cola</span>';
+    document.getElementById('pixCopiaCola').textContent = ret.copiaCola || '';
+    var b = document.getElementById('btnCopiarPix');
+    b.innerHTML = '<i class="fa-regular fa-copy"></i> Copiar';
+    b.disabled = !ret.copiaCola;
+    var st = document.getElementById('pixStatus');
+    st.className = 'pix-status';
+}
+function copiarPix() {
+    var txt = document.getElementById('pixCopiaCola').textContent.trim();
+    if (!txt) return;
+    var ok = function(){ document.getElementById('btnCopiarPix').innerHTML = '<i class="fa-solid fa-check"></i> Copiado'; };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(txt).then(ok);
+    } else {
+        var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t);
+        t.select(); try { document.execCommand('copy'); ok(); } catch (e) {} document.body.removeChild(t);
+    }
+}
+function pixConfirmado() {
+    var st = document.getElementById('pixStatus');
+    st.className = 'pix-status ok';
+    st.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Pagamento confirmado!</span>';
+}
+
 function iniciarConsultaPagamento(){
     intervaloPagamento = setInterval(function(){
         fetch('ajax/ajaxStatusPagamento.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCobrancaPix)})
@@ -682,8 +713,9 @@ function iniciarConsultaPagamento(){
                 if(ret.status==='RECEIVED'||ret.status==='CONFIRMED'){
                     if(liberarSistema===1) fetch('ajax/ajaxStatusPagamento.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCobrancaPix)+'&liberarSistema=1'});
                     clearInterval(intervaloPagamento); clearInterval(contadorPagamento);
-                    document.getElementById('modalPix').classList.remove('show');
-                    window.location.href='Home';
+                    pixConfirmado();
+                    idCobrancaPix = null;
+                    setTimeout(function(){ window.location.href='Home'; }, 1200);
                 }
             });
     },5000);
