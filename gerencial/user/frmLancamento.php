@@ -72,6 +72,11 @@ if (!isset($_SESSION['usuario_id'])) {
 
 $id = $_GET['id'] ?? null;
 
+/* Vendedores (comissão) */
+comissaoMigracao();
+$listaVendedores = vendedoresLista($_SESSION['idEmpresa']);
+$vendedorPadrao  = vendedorDoUsuario($_SESSION['idEmpresa'], $_SESSION['usuario_id']);
+
 if ($id) {
     $dados = ExSqlNET(
         "SELECT *,
@@ -85,9 +90,11 @@ if ($id) {
         movimento.Obs,
         user.id As idUser,
         user.Nome as NomeUsuario,
-        movimento.DataAlt As DataAltPedido
+        movimento.DataAlt As DataAltPedido,
+        vd.Nome As VendedorNome
         
          FROM movimento
+         LEFT JOIN vendedor vd on vd.id = movimento.idVendedor AND vd.idEmpresa = movimento.idEmpresa
          LEFT JOIN forcli c on c.id = movimento.Forcli
          LEFT JOIN forcli p on p.id = movimento.ForcliRepasse
          LEFT JOIN user on user.id = movimento.idUser
@@ -155,6 +162,14 @@ if ($dadosCadastro['Status'] == 1) {
 $dadosCadastro['Obs'] = $_POST['obs'] ?? " ";
 $dadosCadastro['idUser'] = $_SESSION['usuario_id']  ?? 0;
 $dadosCadastro['StatusProcesso'] = $_POST['statusProcesso'] ?? null;; 
+$dadosCadastro['idVendedor'] = (int)($_POST['vendedorId'] ?? 0) ?: null;
+$__cv = trim((string)($_POST['comissaoValor'] ?? ''));
+$__cp = trim((string)($_POST['comissaoPerc'] ?? ''));
+$dadosCadastro['ComissaoValor'] = $__cv === '' ? null : round((float)$__cv, 2);          // enviado em formato 123.45
+$dadosCadastro['ComissaoPerc']  = ($__cv === '' || $__cp === '') ? null : round((float)$__cp, 2);
+if ($dadosCadastro['idVendedor'] && !in_array($dadosCadastro['idVendedor'], array_map('intval', array_column(vendedoresLista($_SESSION['idEmpresa'], false), 'id')), true)) {
+    $dadosCadastro['idVendedor'] = null;   // vendedor de outra empresa: ignora
+}
 
 // if (!empty($dadosCadastro['DataPgto'])) {
 
@@ -486,6 +501,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
 .badge-status-pedido { font-size:13px; padding:4px 12px; }
 /* Campo cliente/pagador */
 .ad-lookup > input { cursor:pointer; }
+.ped-grid-pessoas { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+.ped-grid-pessoas > *, .ped-grid-pessoas .ad-lookup { min-width:0; }
+.ped-com { margin-top:14px; padding:12px; border:1px solid var(--accent-border); border-radius:12px; background:var(--accent-soft); }
+.ped-com-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.ped-com-top > span { font-size:12.5px; font-weight:700; color:var(--text); }
+.ped-com-top > span i { color:var(--accent); }
+.ped-com-seg { display:flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:var(--surface); }
+.ped-com-seg button { border:0; background:transparent; padding:4px 12px; font:inherit; font-size:12px; font-weight:800; color:var(--text-muted); cursor:pointer; }
+.ped-com-seg button.on { background:var(--accent); color:#fff; }
+.ped-com-info { font-size:11.5px; color:var(--text-muted); margin-top:6px; line-height:1.45; }
+.ped-com-info b { color:var(--text); }
+.ped-com-info a { color:var(--accent-dark); font-weight:700; cursor:pointer; }
+.ped-com.manual { border-color:var(--accent); }
+.ped-com-linha { display:flex; align-items:center; gap:8px; }
+.ped-com-eq { font-size:11px; color:var(--text-muted); }
+.ped-com-conv { flex:1; min-width:0; height:38px; display:flex; align-items:center; justify-content:flex-end; padding:0 10px; border-radius:8px;
+    background:var(--surface); border:1px dashed var(--accent-border); font-size:15px; font-weight:800; color:var(--accent-dark); white-space:nowrap; }
+.ped-com.off { opacity:.6; }
+.ped-com-in { position:relative; flex:1; min-width:0; }
+.ped-com-in span { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; font-weight:700; color:var(--text-muted); }
+.ped-com-in input { width:100%; height:38px; padding:0 10px 0 34px; border:1px solid var(--border); border-radius:var(--radius-sm,8px); background:var(--surface); color:var(--text); font:inherit; font-size:13px; text-align:right; }
+.ped-com-in input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.ped-com-in input::placeholder { text-align:left; font-size:12px; }
+.ped-grid-pessoas .ad-lookup > input { min-width:0; width:100%; }
+@media (max-width: 1000px) { .ped-grid-pessoas { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media (max-width: 640px)  { .ped-grid-pessoas { grid-template-columns:1fr; } }
 /* Veículo card — aparece condicionalmente */
 #dadosVeiculo { transition:all .2s; }
 /* ── Visual do cadastro (cards com cabeçalho tingido, laranja) ── */
@@ -625,9 +666,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
             <!-- Card 2: Cliente + Pagador -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <div class="card-title"><i class="fa-solid fa-user text-accent"></i> Cliente e Responsável</div>
+                    <div class="card-title"><i class="fa-solid fa-user text-accent"></i> Cliente, Responsável e Vendedor</div>
                 </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                <div class="ped-grid-pessoas">
                     <div class="form-group mb-0">
                         <label class="form-label">Cliente *</label>
                         <input type="hidden" id="clienteId" name="clienteId"
@@ -652,6 +693,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
                             <button type="button" title="Limpar" onclick="limparLookup('pagador')"><i class="fa-solid fa-xmark"></i></button>
                             <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModal('pagador')"><i class="fa-solid fa-magnifying-glass"></i></button>
                         </div>
+                    </div>
+                    <?php
+                        $vendIdAtual   = $Alterando ? (int)($dados['idVendedor'] ?? 0) : (int)($vendedorPadrao['id'] ?? 0);
+                        $vendNomeAtual = $Alterando ? ($dados['VendedorNome'] ?? '') : ($vendedorPadrao['Nome'] ?? '');
+                    ?>
+                    <div class="form-group mb-0">
+                        <label class="form-label"><i class="fa-solid fa-user-tie"></i> Vendedor</label>
+                        <input type="hidden" id="vendedorId" name="vendedorId" value="<?= $vendIdAtual ?: '' ?>">
+                        <div class="ad-lookup">
+                            <input type="text" id="vendedorNome" value="<?= htmlspecialchars($vendNomeAtual) ?>"
+                                   placeholder="<?= $listaVendedores ? 'Clique para escolher...' : 'Nenhum vendedor cadastrado' ?>" onclick="pesquisarVendedor()" readonly>
+                            <button type="button" title="Limpar" onclick="document.getElementById('vendedorId').value='';document.getElementById('vendedorNome').value='';comAtualiza();"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarVendedor()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+
                     </div>
                 </div>
             </div>
@@ -757,6 +813,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
 
                 <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">Total do pedido</div>
                 <div id="resumoTotal" style="font-size:28px;font-weight:800;color:var(--accent);">R$ 0,00</div>
+
+                <?php
+                    $comPercIni = ($Alterando && isset($dados['ComissaoPerc']) && $dados['ComissaoPerc'] !== null) ? (float)$dados['ComissaoPerc'] : null;
+                    $comValIni  = ($Alterando && isset($dados['ComissaoValor']) && $dados['ComissaoValor'] !== null) ? (float)$dados['ComissaoValor'] : null;
+                ?>
+                <div class="ped-com" id="pedCom">
+                    <div class="ped-com-top">
+                        <span><i class="fa-solid fa-hand-holding-dollar"></i> Comissão do vendedor</span>
+                        <div class="ped-com-seg">
+                            <button type="button" data-t="perc" onclick="comTipo('perc')">%</button>
+                            <button type="button" data-t="reais" onclick="comTipo('reais')">R$</button>
+                        </div>
+                    </div>
+                    <div class="ped-com-linha">
+                        <div class="ped-com-in"><span id="comPrefixo">%</span>
+                            <input type="text" id="comEntrada" inputmode="decimal" autocomplete="off" oninput="comDigitou()">
+                        </div>
+                        <i class="fa-solid fa-equals ped-com-eq"></i>
+                        <div class="ped-com-conv" id="comConv">—</div>
+                    </div>
+                    <div class="ped-com-info" id="comInfo"></div>
+                    <input type="hidden" name="comissaoValor" id="comissaoValor">
+                    <input type="hidden" name="comissaoPerc" id="comissaoPerc">
+                </div>
 
                 <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
                     <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">Itens adicionados</div>
@@ -883,6 +963,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
     }
 
     function fecharModal() { if (window.AdSearch) AdSearch.close(); }
+
+    var vendedoresData = <?= json_encode(array_map(function($v){ return ['id'=>(int)$v['id'],'Nome'=>$v['Nome'],'Perc'=>number_format((float)$v['PercComissao'],2,',','.').'%','PercNum'=>(float)$v['PercComissao']]; }, $listaVendedores)) ?>;
+    /* ── Comissão do pedido: em % ou R$. Automática (% do vendedor) até o usuário alterar ── */
+var COM = { tipo: <?= ($comValIni !== null && $comPercIni === null) ? "'reais'" : "'perc'" ?>, manual: <?= $comValIni !== null ? 'true' : 'false' ?>,
+            percIni: <?= $comPercIni !== null ? json_encode($comPercIni) : 'null' ?>, valIni: <?= $comValIni !== null ? json_encode($comValIni) : 'null' ?> };
+function comNum(v){ v=String(v||'').trim(); if(!v) return null; v=v.replace(/\./g,'').replace(',','.'); var n=parseFloat(v); return isNaN(n)?null:n; }
+function comFmt(n,c){ return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:c===undefined?2:c,maximumFractionDigits:2}); }
+function comTotal(){ var t=document.getElementById('totalGeral'); return comNum((t?t.innerText:'').replace(/[^\d,.-]/g,'')) || 0; }
+function comVendedor(){ var id=parseInt(document.getElementById('vendedorId').value||0); return vendedoresData.find(function(v){ return v.id===id; }) || null; }
+function comTipo(t){
+    var e=document.getElementById('comEntrada'), tot=comTotal(), atual=comNum(e.value);
+    if(t===COM.tipo) return;
+    if(atual!==null){ // converte o valor digitado para o outro formato
+        if(t==='reais') e.value=comFmt(tot*atual/100); else e.value=tot>0?comFmt(atual/tot*100).replace(/,00$/,''):'';
+    }
+    COM.tipo=t; comAtualiza(true);
+}
+function comDigitou(){
+    var e=document.getElementById('comEntrada');
+    if(COM.tipo==='reais'){ var d=e.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,11); if(d){ while(d.length<3) d='0'+d; e.value=d.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+d.slice(-2);} else e.value=''; }
+    else { var v=e.value.replace(/\./g,',').replace(/[^\d,]/g,''), p=v.split(','); v=p[0].slice(0,3)+(p.length>1?','+p.slice(1).join('').slice(0,2):''); if(comNum(v)>100) v='100'; e.value=v; }
+    COM.manual = e.value!=='';
+    comAtualiza(true);
+}
+function comVoltarAuto(){ COM.manual=false; COM.tipo='perc'; document.getElementById('comEntrada').value=''; comAtualiza(); }
+function comAtualiza(digitando){
+    var box=document.getElementById('pedCom'); if(!box) return;
+    var e=document.getElementById('comEntrada'), info=document.getElementById('comInfo'), tot=comTotal(), v=comVendedor();
+    box.querySelectorAll('.ped-com-seg button').forEach(function(b){ b.classList.toggle('on', b.dataset.t===COM.tipo); });
+    document.getElementById('comPrefixo').textContent = COM.tipo==='reais' ? 'R$' : '%';
+    e.disabled = !v; box.classList.toggle('off', !v); box.classList.toggle('manual', COM.manual && !!v);
+    if(!v){ document.getElementById('comConv').textContent='—'; e.value=''; info.innerHTML='Escolha o vendedor para informar a comissão.'; document.getElementById('comissaoValor').value=''; document.getElementById('comissaoPerc').value=''; return; }
+    if(!COM.manual && !digitando){ // sugere o % do cadastro do vendedor
+        e.value = COM.tipo==='perc' ? comFmt(v.PercNum).replace(/,00$/,'') : comFmt(tot*v.PercNum/100);
+    }
+    var n=comNum(e.value), reais=null, perc=null;
+    if(n!==null){ if(COM.tipo==='reais'){ reais=n; perc=tot>0?n/tot*100:null; } else { perc=n; reais=Math.round(tot*n)/100; } }
+    // mostra sempre o valor convertido: digitou % -> R$; digitou R$ -> %
+    document.getElementById('comConv').textContent = n===null ? '—' :
+        (COM.tipo==='perc' ? 'R$ '+comFmt(reais) : (perc!==null ? comFmt(perc)+'%' : 'sem itens'));
+    if(!COM.manual){
+        info.innerHTML='Automática pelo cadastro do vendedor (usa o % da meta se ele bater).';
+        document.getElementById('comissaoValor').value=''; document.getElementById('comissaoPerc').value='';
+    } else {
+        info.innerHTML = 'Valor manual. <a onclick="comVoltarAuto()">Usar automática</a>';
+        document.getElementById('comissaoValor').value = reais!==null ? reais.toFixed(2) : '';
+        document.getElementById('comissaoPerc').value  = (COM.tipo==='perc' && perc!==null) ? perc.toFixed(2) : '';
+    }
+}
+document.addEventListener('DOMContentLoaded', function(){
+    var e=document.getElementById('comEntrada'); if(!e) return;
+    if(COM.manual) e.value = COM.tipo==='perc' ? comFmt(COM.percIni).replace(/,00$/,'') : comFmt(COM.valIni);
+    var t=document.getElementById('totalGeral'); if(t) new MutationObserver(function(){ comAtualiza(); }).observe(t,{childList:true,characterData:true,subtree:true});
+    ['vendedorNome'].forEach(function(id){ var x=document.getElementById(id); if(x) new MutationObserver(function(){ comAtualiza(); }).observe(x,{attributes:true}); });
+    setTimeout(comAtualiza, 300);
+});
+function pesquisarVendedor() {
+        if (!vendedoresData.length) {
+            AdConfirm.open({ variant:'accent', icon:'fa-user-tie', title:'Nenhum vendedor cadastrado',
+                message:'Cadastre os vendedores na tela Comissões / Metas para vinculá-los aos pedidos.',
+                confirmText:'Cadastrar vendedores', cancelText:'Agora não',
+                onConfirm:function(){ window.location.href='/gerencial/Comissoes?aba=vendedores'; } });
+            return;
+        }
+        AdSearch.open({
+            title: 'Selecionar vendedor', subtitle: 'A comissão do pedido vai para este vendedor', icon: 'fa-user-tie',
+            placeholder: 'Buscar vendedor...', items: vendedoresData,
+            columns: [{ key: 'Nome', label: 'Vendedor', main: true }, { key: 'Perc', label: 'Comissão', width: '110px' }],
+            searchKeys: ['Nome'],
+            onSelect: function (v) { document.getElementById('vendedorId').value = v.id; document.getElementById('vendedorNome').value = v.Nome; comAtualiza(); }
+        });
+    }
 
     function limparLookup(tipo) {
         if (tipo === 'cliente') {

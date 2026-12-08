@@ -482,9 +482,10 @@ function Movimento($dados, $acao){ //1 = CADASTRAR, 2 = ATUALIZAR, 3 = EXCLUIR
 
         $sql = "INSERT INTO `movimento` 
         (idEmpresa, Forcli, ForcliRepasse, Data, Status, CondPgto, CorVeiculo, ModeloVeiculo,
-        PlacaVeiculo, DataAlt, DataPgto, Obs, idUser, StatusProcesso)
+        PlacaVeiculo, DataAlt, DataPgto, Obs, idUser, StatusProcesso, idVendedor, ComissaoValor, ComissaoPerc)
         VALUES (:idEmpresa, :Forcli, :ForcliRepasse, :Data, :Status, :CondPgto, :CorVeiculo, 
-        :ModeloVeiculo, :PlacaVeiculo, :DataAlt, :DataPgto, :Obs, :idUser, :StatusProcesso)";
+        :ModeloVeiculo, :PlacaVeiculo, :DataAlt, :DataPgto, :Obs, :idUser, :StatusProcesso, :idVendedor, :ComissaoValor, :ComissaoPerc)";
+        comissaoMigracao();
 
         try {
 
@@ -504,6 +505,9 @@ function Movimento($dados, $acao){ //1 = CADASTRAR, 2 = ATUALIZAR, 3 = EXCLUIR
                 ':Obs' => $dados['Obs'],
                 ':idUser' => $dados['idUser'],
                 ':StatusProcesso' => $dados['StatusProcesso'],
+                ':idVendedor' => !empty($dados['idVendedor']) ? (int)$dados['idVendedor'] : null,
+                ':ComissaoValor' => (isset($dados['ComissaoValor']) && $dados['ComissaoValor'] !== '' && $dados['ComissaoValor'] !== null) ? (float)$dados['ComissaoValor'] : null,
+                ':ComissaoPerc' => (isset($dados['ComissaoPerc']) && $dados['ComissaoPerc'] !== '' && $dados['ComissaoPerc'] !== null && (isset($dados['ComissaoValor']) && $dados['ComissaoValor'] !== null)) ? (float)$dados['ComissaoPerc'] : null,
                 ]
             );
             $idGerado = $dbGeralNET->lastInsertId();
@@ -526,8 +530,12 @@ function Movimento($dados, $acao){ //1 = CADASTRAR, 2 = ATUALIZAR, 3 = EXCLUIR
             DataPgto = :DataPgto,
             Obs = :Obs,
             idUser = :idUser,
-            StatusProcesso = :StatusProcesso
-            WHERE id = :Id AND idEmpresa = :idEmpresa"; 
+            StatusProcesso = :StatusProcesso,
+            idVendedor = :idVendedor,
+            ComissaoValor = :ComissaoValor,
+            ComissaoPerc = :ComissaoPerc
+            WHERE id = :Id AND idEmpresa = :idEmpresa";
+        comissaoMigracao(); 
 
         try {
             $stmt = $dbGeralNET->prepare($sql);
@@ -548,6 +556,9 @@ function Movimento($dados, $acao){ //1 = CADASTRAR, 2 = ATUALIZAR, 3 = EXCLUIR
                 ':Obs' => $dados['Obs'],
                 ':idUser' => $dados['idUser'],
                 ':StatusProcesso' => $dados['StatusProcesso'],
+                ':idVendedor' => !empty($dados['idVendedor']) ? (int)$dados['idVendedor'] : null,
+                ':ComissaoValor' => (isset($dados['ComissaoValor']) && $dados['ComissaoValor'] !== '' && $dados['ComissaoValor'] !== null) ? (float)$dados['ComissaoValor'] : null,
+                ':ComissaoPerc' => (isset($dados['ComissaoPerc']) && $dados['ComissaoPerc'] !== '' && $dados['ComissaoPerc'] !== null && (isset($dados['ComissaoValor']) && $dados['ComissaoValor'] !== null)) ? (float)$dados['ComissaoPerc'] : null,
             ]);
             return ""; 
         }catch (PDOException $e) {
@@ -3435,6 +3446,267 @@ function crmModelosMetaEmpresa($idEmpresa)
     $r = [];
     foreach (ExSqlNET("SELECT * FROM crm_modelo_meta WHERE idEmpresa=?", null, [(int)$idEmpresa]) as $l) $r[(int)$l['idModelo']] = $l;
     return $r;
+}
+
+//=====================================================================
+//  VENDEDORES / METAS / COMISSÃO
+//  Regras (combinadas com o cliente):
+//   - comissão sobre o VALOR TOTAL do pedido (soma dos itens);
+//   - entram os pedidos cujos status estão marcados na configuração da
+//     empresa (padrão: Em Aberto, Pago, Débito e Débito Pago — orçamento não);
+//   - pedido excluído/cancelado sai sozinho: o cálculo é feito na hora;
+//   - meta mensal por vendedor; ao atingir a meta pode valer outro %.
+//=====================================================================
+const COMISSAO_STATUS_NOMES = [0 => 'Em Aberto', 1 => 'Pago', 2 => 'Orçamento', 3 => 'Débito', 4 => 'Débito Pago'];
+
+/* ================= PREFERÊNCIAS POR USUÁRIO ================= */
+function userPrefTabela()
+{
+    static $ok = false; if ($ok) return; $ok = true;
+    global $dbGeralNET;
+    $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS user_pref (
+        idUser INT NOT NULL, Chave VARCHAR(60) NOT NULL, Valor TEXT NULL, DataAlt DATETIME NULL,
+        PRIMARY KEY (idUser, Chave)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
+}
+function userPref($idUser, $chave, $padrao = null)
+{
+    userPrefTabela();
+    $r = ExSqlNET("SELECT Valor FROM user_pref WHERE idUser=? AND Chave=?", null, [(int)$idUser, $chave]);
+    return $r ? $r[0]['Valor'] : $padrao;
+}
+function salvaUserPref($idUser, $chave, $valor)
+{
+    userPrefTabela();
+    global $dbGeralNET;
+    if ($valor === null) {
+        $dbGeralNET->prepare("DELETE FROM user_pref WHERE idUser=? AND Chave=?")->execute([(int)$idUser, $chave]);
+        return true;
+    }
+    return $dbGeralNET->prepare("INSERT INTO user_pref (idUser, Chave, Valor, DataAlt) VALUES (?,?,?,NOW())
+        ON DUPLICATE KEY UPDATE Valor=VALUES(Valor), DataAlt=NOW()")->execute([(int)$idUser, $chave, (string)$valor]);
+}
+
+function comissaoMigracao()
+{
+    static $feito = false;
+    if ($feito) return;
+    global $dbGeralNET;
+    $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS vendedor (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        idEmpresa INT NOT NULL,
+        Nome VARCHAR(150) NOT NULL,
+        Documento VARCHAR(20) NULL,
+        Telefone VARCHAR(30) NULL,
+        Email VARCHAR(150) NULL,
+        PercComissao DECIMAL(6,2) NOT NULL DEFAULT 0,
+        MetaMensal DECIMAL(12,2) NOT NULL DEFAULT 0,
+        PercComissaoMeta DECIMAL(6,2) NULL,
+        idUser INT NULL,
+        Obs VARCHAR(500) NULL,
+        Inativo TINYINT NOT NULL DEFAULT 0,
+        DataCadastro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_emp (idEmpresa, Inativo)
+    ) DEFAULT CHARSET=utf8");
+    $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS vendedor_meta (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        idEmpresa INT NOT NULL,
+        idVendedor INT NOT NULL,
+        Ano SMALLINT NOT NULL,
+        Mes TINYINT NOT NULL,
+        ValorMeta DECIMAL(12,2) NOT NULL DEFAULT 0,
+        PercComissao DECIMAL(6,2) NULL,
+        PercComissaoMeta DECIMAL(6,2) NULL,
+        UNIQUE KEY uk_vend_mes (idVendedor, Ano, Mes),
+        KEY idx_emp (idEmpresa, Ano, Mes)
+    ) DEFAULT CHARSET=utf8");
+    dbAddColunaSeFaltar('movimento', 'idVendedor', "INT NULL DEFAULT NULL");
+    // valor de comissão informado manualmente no pedido (NULL = calcula pelo % do vendedor)
+    dbAddColunaSeFaltar('movimento', 'ComissaoValor', "DECIMAL(12,2) NULL DEFAULT NULL");
+    // quando a comissão manual foi informada em %, guarda o % (o valor em R$ fica em ComissaoValor)
+    dbAddColunaSeFaltar('movimento', 'ComissaoPerc', "DECIMAL(6,2) NULL DEFAULT NULL");
+    try { $dbGeralNET->exec("CREATE INDEX idx_mov_vendedor ON movimento (idEmpresa, idVendedor)"); } catch (\Throwable $e) {}
+    configEmpresaCriaTabela();
+    dbAddColunaSeFaltar('config_empresa', 'ComissaoStatus', "VARCHAR(30) NOT NULL DEFAULT '0,1,3,4'");
+    dbAddColunaSeFaltar('config_empresa', 'ComissaoDataBase', "VARCHAR(10) NOT NULL DEFAULT 'Data'");
+    $feito = true;
+}
+
+/** Configuração de comissão: ['status'=>[0,1,3,4], 'dataBase'=>'Data'|'DataPgto'] */
+function comissaoConfig($idEmpresa)
+{
+    comissaoMigracao();
+    $r = ExSqlNET("SELECT ComissaoStatus, ComissaoDataBase FROM config_empresa WHERE idEmpresa=?", null, [(int)$idEmpresa])[0] ?? null;
+    if (!$r) return ['status' => [0, 1, 3, 4], 'dataBase' => 'Data'];
+    $st = trim((string)$r['ComissaoStatus']);
+    $lista = $st === '' ? [] : array_values(array_filter(array_map('intval', explode(',', $st)), fn($v) => isset(COMISSAO_STATUS_NOMES[$v])));
+    return ['status' => $lista, 'dataBase' => ($r['ComissaoDataBase'] === 'DataPgto' ? 'DataPgto' : 'Data')];
+}
+
+function comissaoSalvaConfig($idEmpresa, array $status, $dataBase)
+{
+    global $dbGeralNET;
+    comissaoMigracao();
+    $status = array_values(array_unique(array_filter(array_map('intval', $status), fn($v) => isset(COMISSAO_STATUS_NOMES[$v]))));
+    sort($status);
+    $dataBase = $dataBase === 'DataPgto' ? 'DataPgto' : 'Data';
+    $dbGeralNET->prepare("INSERT INTO config_empresa (idEmpresa, ComissaoStatus, ComissaoDataBase) VALUES (?,?,?)
+                          ON DUPLICATE KEY UPDATE ComissaoStatus=VALUES(ComissaoStatus), ComissaoDataBase=VALUES(ComissaoDataBase)")
+        ->execute([(int)$idEmpresa, implode(',', $status), $dataBase]);
+}
+
+function vendedoresLista($idEmpresa, $somenteAtivos = true)
+{
+    comissaoMigracao();
+    return ExSqlNET("SELECT v.*, u.Nome AS UsuarioNome FROM vendedor v LEFT JOIN user u ON u.id = v.idUser
+                     WHERE v.idEmpresa=? " . ($somenteAtivos ? "AND v.Inativo=0" : "") . " ORDER BY v.Inativo, v.Nome", null, [(int)$idEmpresa]);
+}
+
+/** Vendedor vinculado ao usuário logado (pré-preenche o pedido) */
+function vendedorDoUsuario($idEmpresa, $idUser)
+{
+    comissaoMigracao();
+    return ExSqlNET("SELECT id, Nome FROM vendedor WHERE idEmpresa=? AND idUser=? AND Inativo=0 LIMIT 1", null, [(int)$idEmpresa, (int)$idUser])[0] ?? null;
+}
+
+/** Converte "1.234,56" / "1234.56" / "12,5" em float (null se vazio) */
+function comissaoNum($v)
+{
+    $v = trim((string)$v);
+    if ($v === '') return null;
+    if (strpos($v, ',') !== false) $v = str_replace(',', '.', str_replace('.', '', $v));
+    return (float)$v;
+}
+
+function vendedorSalva($idEmpresa, array $d)
+{
+    global $dbGeralNET;
+    comissaoMigracao();
+    $nome = trim($d['Nome'] ?? '');
+    if ($nome === '') return ['ok' => false, 'erro' => 'Informe o nome do vendedor.'];
+    $perc = comissaoNum($d['PercComissao'] ?? '') ?? 0;
+    $percMeta = comissaoNum($d['PercComissaoMeta'] ?? '');
+    if ($perc < 0 || $perc > 100 || ($percMeta !== null && ($percMeta < 0 || $percMeta > 100))) return ['ok' => false, 'erro' => 'O percentual de comissão deve ficar entre 0 e 100.'];
+    $meta = comissaoNum($d['MetaMensal'] ?? '') ?? 0;
+    if ($meta < 0) return ['ok' => false, 'erro' => 'Meta inválida.'];
+    $idUser = (int)($d['idUser'] ?? 0) ?: null;
+    if ($idUser) {
+        $dono = ExSqlNET("SELECT id FROM vendedor WHERE idEmpresa=? AND idUser=? AND id<>? AND Inativo=0", null, [(int)$idEmpresa, $idUser, (int)($d['id'] ?? 0)]);
+        if ($dono) return ['ok' => false, 'erro' => 'Este usuário já está vinculado a outro vendedor.'];
+    }
+    $campos = [$nome, trim($d['Documento'] ?? '') ?: null, trim($d['Telefone'] ?? '') ?: null, trim($d['Email'] ?? '') ?: null,
+               $perc, $meta, $percMeta, $idUser, trim($d['Obs'] ?? '') ?: null, !empty($d['Inativo']) ? 1 : 0];
+    if (!empty($d['id'])) {
+        $dbGeralNET->prepare("UPDATE vendedor SET Nome=?, Documento=?, Telefone=?, Email=?, PercComissao=?, MetaMensal=?, PercComissaoMeta=?, idUser=?, Obs=?, Inativo=?
+                              WHERE id=? AND idEmpresa=?")->execute(array_merge($campos, [(int)$d['id'], (int)$idEmpresa]));
+        return ['ok' => true, 'id' => (int)$d['id']];
+    }
+    $dbGeralNET->prepare("INSERT INTO vendedor (Nome, Documento, Telefone, Email, PercComissao, MetaMensal, PercComissaoMeta, idUser, Obs, Inativo, idEmpresa)
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?)")->execute(array_merge($campos, [(int)$idEmpresa]));
+    return ['ok' => true, 'id' => (int)$dbGeralNET->lastInsertId()];
+}
+
+/** Exclui vendedor; se tiver pedidos, apenas inativa (mantém histórico) */
+function vendedorExclui($idEmpresa, $id)
+{
+    global $dbGeralNET;
+    comissaoMigracao();
+    $usado = (int)(ExSqlNET("SELECT COUNT(*) n FROM movimento WHERE idEmpresa=? AND idVendedor=?", null, [(int)$idEmpresa, (int)$id])[0]['n'] ?? 0);
+    if ($usado > 0) {
+        $dbGeralNET->prepare("UPDATE vendedor SET Inativo=1 WHERE id=? AND idEmpresa=?")->execute([(int)$id, (int)$idEmpresa]);
+        return ['ok' => true, 'inativado' => true, 'msg' => "O vendedor possui $usado pedido(s) e foi inativado para manter o histórico."];
+    }
+    $dbGeralNET->prepare("DELETE FROM vendedor_meta WHERE idVendedor=? AND idEmpresa=?")->execute([(int)$id, (int)$idEmpresa]);
+    $dbGeralNET->prepare("DELETE FROM vendedor WHERE id=? AND idEmpresa=?")->execute([(int)$id, (int)$idEmpresa]);
+    return ['ok' => true, 'inativado' => false, 'msg' => 'Vendedor excluído.'];
+}
+
+/** Metas do mês: $linhas = [idVendedor => ['ValorMeta','PercComissao','PercComissaoMeta']] */
+function vendedorSalvaMetas($idEmpresa, $ano, $mes, array $linhas)
+{
+    global $dbGeralNET;
+    comissaoMigracao();
+    $validos = array_map('intval', array_column(vendedoresLista($idEmpresa, false), 'id'));
+    $st = $dbGeralNET->prepare("INSERT INTO vendedor_meta (idEmpresa,idVendedor,Ano,Mes,ValorMeta,PercComissao,PercComissaoMeta) VALUES (?,?,?,?,?,?,?)
+                                ON DUPLICATE KEY UPDATE ValorMeta=VALUES(ValorMeta), PercComissao=VALUES(PercComissao), PercComissaoMeta=VALUES(PercComissaoMeta)");
+    foreach ($linhas as $idV => $l) {
+        if (!in_array((int)$idV, $validos, true)) continue;
+        $st->execute([(int)$idEmpresa, (int)$idV, (int)$ano, (int)$mes, comissaoNum($l['ValorMeta'] ?? '') ?? 0,
+                      comissaoNum($l['PercComissao'] ?? ''), comissaoNum($l['PercComissaoMeta'] ?? '')]);
+    }
+    return ['ok' => true];
+}
+
+/** WHERE dos pedidos que entram na comissão (alias m = movimento) */
+function comissaoWherePedidos($idEmpresa, $dataIni, $dataFim, &$params)
+{
+    $cfg = comissaoConfig($idEmpresa);
+    $status = $cfg['status'] ?: [-99];
+    $campoData = $cfg['dataBase'] === 'DataPgto' ? 'm.DataPgto' : 'm.Data';
+    $params = array_merge([(int)$idEmpresa], $status, [$dataIni, $dataFim]);
+    return "m.idEmpresa = ? AND m.Status IN (" . implode(',', array_fill(0, count($status), '?')) . ") AND DATE($campoData) BETWEEN ? AND ?";
+}
+
+/** Resumo do mês: uma linha por vendedor com total, meta, % atingido, % aplicado e comissão */
+function comissaoResumoMes($idEmpresa, $ano, $mes, $idVendedor = 0)
+{
+    comissaoMigracao();
+    $ini = sprintf('%04d-%02d-01', $ano, $mes);
+    $fim = date('Y-m-t', strtotime($ini));
+    $where = comissaoWherePedidos($idEmpresa, $ini, $fim, $p);
+    $vendas = [];
+    foreach (ExSqlNET("SELECT x.idVendedor, COUNT(*) pedidos, SUM(x.tot) total,
+                              SUM(CASE WHEN x.ComissaoValor IS NULL THEN x.tot ELSE 0 END) totalAuto,
+                              SUM(COALESCE(x.ComissaoValor,0)) comManual, SUM(x.ComissaoValor IS NOT NULL) qtdManual
+                       FROM (SELECT m.idVendedor, m.ComissaoValor,
+                                    COALESCE((SELECT SUM(mi.TotalItem) FROM movimentoitem mi WHERE mi.ControleMovimento = m.id),0) tot
+                             FROM movimento m WHERE $where AND m.idVendedor IS NOT NULL) x
+                       GROUP BY x.idVendedor", null, $p) as $v) {
+        $vendas[(int)$v['idVendedor']] = $v;
+    }
+    $metas = [];
+    foreach (ExSqlNET("SELECT * FROM vendedor_meta WHERE idEmpresa=? AND Ano=? AND Mes=?", null, [(int)$idEmpresa, (int)$ano, (int)$mes]) as $m) $metas[(int)$m['idVendedor']] = $m;
+
+    $linhas = [];
+    foreach (vendedoresLista($idEmpresa, false) as $v) {
+        $id = (int)$v['id'];
+        if ($idVendedor && $id !== (int)$idVendedor) continue;
+        if ($v['Inativo'] && empty($vendas[$id])) continue;
+        $mm = $metas[$id] ?? null;
+        $meta     = $mm ? (float)$mm['ValorMeta'] : (float)$v['MetaMensal'];
+        $percBase = ($mm && $mm['PercComissao'] !== null) ? (float)$mm['PercComissao'] : (float)$v['PercComissao'];
+        $percMeta = ($mm && $mm['PercComissaoMeta'] !== null) ? (float)$mm['PercComissaoMeta'] : ($v['PercComissaoMeta'] !== null ? (float)$v['PercComissaoMeta'] : null);
+        $total    = (float)($vendas[$id]['total'] ?? 0);
+        $bateu    = $meta > 0 && $total >= $meta;
+        $percApl  = ($bateu && $percMeta !== null) ? $percMeta : $percBase;
+        $linhas[] = [
+            'id' => $id, 'Nome' => $v['Nome'], 'Inativo' => (int)$v['Inativo'],
+            'pedidos' => (int)($vendas[$id]['pedidos'] ?? 0), 'total' => $total,
+            'meta' => $meta, 'percMeta' => $meta > 0 ? $total / $meta * 100 : null, 'falta' => max(0, $meta - $total),
+            'bateuMeta' => $bateu, 'percBase' => $percBase, 'percAcimaMeta' => $percMeta, 'percAplicado' => $percApl,
+            // pedidos com comissão manual entram com o valor informado; os demais pelo % aplicado
+            'comissao' => round((float)($vendas[$id]['totalAuto'] ?? 0) * $percApl / 100 + (float)($vendas[$id]['comManual'] ?? 0), 2),
+            'qtdManual' => (int)($vendas[$id]['qtdManual'] ?? 0), 'metaPersonalizada' => (bool)$mm,
+        ];
+    }
+    usort($linhas, fn($a, $b) => $b['total'] <=> $a['total']);
+    $sem = ExSqlNET("SELECT COUNT(*) pedidos, SUM(COALESCE((SELECT SUM(mi.TotalItem) FROM movimentoitem mi WHERE mi.ControleMovimento = m.id),0)) total
+                     FROM movimento m WHERE $where AND m.idVendedor IS NULL", null, $p)[0] ?? [];
+    return ['linhas' => $linhas, 'semVendedor' => ['pedidos' => (int)($sem['pedidos'] ?? 0), 'total' => (float)($sem['total'] ?? 0)],
+            'inicio' => $ini, 'fim' => $fim];
+}
+
+/** Pedidos que compõem a comissão de um vendedor no mês */
+function comissaoPedidosVendedor($idEmpresa, $ano, $mes, $idVendedor)
+{
+    comissaoMigracao();
+    $ini = sprintf('%04d-%02d-01', $ano, $mes);
+    $fim = date('Y-m-t', strtotime($ini));
+    $where = comissaoWherePedidos($idEmpresa, $ini, $fim, $p);
+    $p[] = (int)$idVendedor;
+    return ExSqlNET("SELECT m.id, m.Data, m.DataPgto, m.Status, m.PlacaVeiculo, m.ComissaoValor, f.Nome AS Cliente,
+                            COALESCE((SELECT SUM(mi.TotalItem) FROM movimentoitem mi WHERE mi.ControleMovimento = m.id),0) AS Total
+                     FROM movimento m LEFT JOIN forcli f ON f.id = m.Forcli
+                     WHERE $where AND m.idVendedor = ? ORDER BY m.Data DESC, m.id DESC", null, $p);
 }
 
 ?>

@@ -357,6 +357,54 @@ if (!empty($empresa['ValidadePlano'])) {
 
     <?php if (!$naoVerFinanceiro): ?>
 
+    <!-- ── Painel de novidades ── -->
+    <?php $anoNovo = (int)date('n') >= 11 ? (int)date('Y') + 1 : (int)date('Y'); ?>
+    <section class="nov-hero fechado" id="painelNovidades">
+        <div class="nov-hero-head" onclick="toggleNovidades()" role="button" title="Ver novidades">
+            <div class="nov-hero-ico"><i class="fa-solid fa-gift"></i></div>
+            <div class="nov-hero-tit">
+                <h2>Novidades do AutoDoc <span class="nov-tag">4 novas</span></h2>
+                <p class="nov-dica">Clique para ver o que chegou</p>
+            </div>
+            <span class="nov-toggle"><i class="fa-solid fa-chevron-down"></i></span>
+        </div>
+        <div class="nov-body">
+            <div class="nov-grid">
+                <div class="nov-item nov-destaque">
+                    <div class="nov-ico"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                    <h4>Comissões e metas</h4>
+                    <p>Vendedores com % e meta mensal. Comissão calculada sozinha, com relatório.</p>
+                    <?php if (!function_exists('podeAcessar') || podeAcessar('frmComissao.php')): ?><a href="/gerencial/Comissoes" class="nov-link">Abrir <i class="fa-solid fa-arrow-right"></i></a><?php endif; ?>
+                </div>
+                <div class="nov-item">
+                    <div class="nov-ico"><i class="fa-solid fa-table-columns"></i></div>
+                    <h4>Colunas dos pedidos</h4>
+                    <p>Escolha e ordene as colunas da lista no botão <b>Colunas</b>.</p>
+                    <a href="/gerencial/Pedidos" class="nov-link">Abrir <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+                <div class="nov-item">
+                    <div class="nov-ico"><i class="fa-solid fa-bullhorn"></i></div>
+                    <h4>CRM</h4>
+                    <p>E-mail <b>100% grátis</b> e WhatsApp pela <b>API oficial da Meta</b>.</p>
+                    <?php if (!function_exists('podeAcessar') || podeAcessar('frmCrm.php')): ?><a href="/gerencial/CRM" class="nov-link">Abrir <i class="fa-solid fa-arrow-right"></i></a><?php endif; ?>
+                </div>
+                <div class="nov-item">
+                    <div class="nov-ico"><i class="fa-solid fa-palette"></i></div>
+                    <h4>Visual novo</h4>
+                    <p>Telas redesenhadas e modo noturno.</p>
+                </div>
+            </div>
+            <div class="novidades-festas">
+                <div class="festas-ico"><i class="fa-solid fa-champagne-glasses"></i></div>
+                <div><h4>Boas festas e um feliz <?= $anoNovo ?>!</h4><p>Obrigado por estar com a gente. — Equipe AutoDoc</p></div>
+            </div>
+        </div>
+    </section>
+    <script>
+    function toggleNovidades(){ var p=document.getElementById('painelNovidades'); p.classList.toggle('fechado');
+        p.querySelector('.nov-dica').textContent = p.classList.contains('fechado') ? 'Clique para ver o que chegou' : 'Clique para recolher'; }
+    </script>
+
     <!-- ── KPI Cards ── -->
     <div class="grid-auto mb-6">
 
@@ -523,63 +571,39 @@ if (!empty($empresa['ValidadePlano'])) {
     </div>
     <?php endif; ?>
 
-    <!-- ── Painel de novidades ── -->
-    <?php $anoNovo = (int)date('n') >= 11 ? (int)date('Y') + 1 : (int)date('Y'); ?>
-    <div class="section-card novidades-card" id="painelNovidades">
-        <div class="section-card-header">
-            <div class="sc-icon"><i class="fa-solid fa-gift"></i></div>
-            <div>
-                <h3>Novidades do AutoDoc</h3>
-                <p>O que mudou no sistema nesta atualização</p>
-            </div>
-            <div class="sc-actions">
-                <span class="badge badge-accent"><i class="fa-solid fa-star"></i> Novo</span>
-            </div>
-        </div>
-        <div class="section-card-body">
-            <div class="novidades-grid">
-                <div class="novidade">
-                    <div class="novidade-ico"><i class="fa-solid fa-palette"></i></div>
-                    <div>
-                        <h4>Visual totalmente renovado</h4>
-                        <p>Todas as telas foram redesenhadas: mais organizadas, com pesquisas padronizadas em lista, confirmações mais claras e modo noturno.</p>
-                    </div>
-                </div>
-                <div class="novidade">
-                    <div class="novidade-ico"><i class="fa-solid fa-bullhorn"></i></div>
-                    <div>
-                        <h4>CRM: mensagens por WhatsApp e e-mail</h4>
-                        <p>Envie mensagens em lote para seus clientes usando modelos prontos, com histórico de quem recebeu, falhas e horário de cada envio.</p>
-                        <div class="novidade-destaques">
-                            <span class="nd nd-mail"><i class="fa-solid fa-envelope-circle-check"></i> <span>Envios por e-mail <b>100% gratuitos</b>, sem limite</span></span>
-                            <span class="nd nd-wa"><i class="fa-solid fa-shield-halved"></i> <span>WhatsApp pela <b>API oficial da Meta</b>: mensagens oficiais, sem risco de banimento por ferramenta não oficial e longe do spam</span></span>
-                        </div>
-                        <?php if (!function_exists('podeAcessar') || podeAcessar('frmCrm.php')): ?><a href="/gerencial/CRM" class="novidade-link">Conhecer o CRM <i class="fa-solid fa-arrow-right"></i></a><?php endif; ?>
-                    </div>
-                </div>
-            </div>
-            <div class="novidades-festas">
-                <div class="festas-ico"><i class="fa-solid fa-champagne-glasses"></i></div>
-                <div>
-                    <h4>Boas festas e um feliz <?= $anoNovo ?>!</h4>
-                    <p>Obrigado por confiar no AutoDoc Gerencial durante este ano. Desejamos a você e à sua equipe um final de ano de muita paz e um <?= $anoNovo ?> repleto de conquistas, bons negócios e muitos processos concluídos. Seguimos juntos!</p>
-                    <span class="festas-ass">— Equipe AutoDoc</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
 </div><!-- /page-content -->
 
 <style>
-.novidades-card{margin-top:4px;}
-.novidades-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
-.novidade{display:flex;gap:14px;padding:16px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);}
-.novidade-ico{width:42px;height:42px;flex-shrink:0;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:17px;}
-.novidade h4,.novidades-festas h4{font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;}
-.novidade p{font-size:13px;color:var(--text-muted);line-height:1.55;}
-.novidade-link{display:inline-flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--accent-dark);}
-.novidade-link:hover{text-decoration:underline;}
+.nov-hero{position:relative;margin-bottom:20px;border-radius:18px;border:1.5px solid var(--accent-border);background:var(--surface);overflow:hidden;box-shadow:0 18px 40px -28px var(--accent);}
+.nov-hero-head{display:flex;gap:14px;align-items:center;padding:12px 18px;cursor:pointer;color:#fff;background:linear-gradient(120deg,#f97316 0%,#ea580c 60%,#c2410c 100%);position:relative;overflow:hidden;}
+.nov-hero-head::after{content:'';position:absolute;right:-60px;top:-80px;width:240px;height:240px;border-radius:50%;background:rgba(255,255,255,.09);}
+.nov-hero-ico{width:38px;height:38px;flex-shrink:0;border-radius:11px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:17px;animation:novPulse 2.4s ease-in-out infinite;}
+@keyframes novPulse{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.nov-hero-tit{flex:1;position:relative;z-index:1;}
+.nov-hero-tit h2{font-size:16px;font-weight:800;margin:0;color:#fff;display:flex;align-items:center;gap:8px;}
+.nov-hero-tit p{font-size:12px;opacity:.9;margin:0;}
+.nov-tag{display:inline-flex;gap:6px;align-items:center;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:999px;}
+.nov-toggle{position:relative;z-index:1;width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.15);color:#fff;cursor:pointer;}
+.nov-toggle i{transition:transform .2s;}
+.nov-hero.fechado .nov-body{display:none;}
+.nov-hero:not(.fechado) .nov-toggle i{transform:rotate(180deg);}
+.nov-body{padding:14px 18px 16px;}
+.nov-tag{text-transform:none;letter-spacing:0;}
+.nov-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.nov-item{position:relative;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px;}
+.nov-item h4{font-size:14.5px;font-weight:800;color:var(--text);margin:4px 0 0;}
+.nov-item p{font-size:12.8px;color:var(--text-muted);line-height:1.55;margin:0;}
+.nov-item ul{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text);}
+.nov-item ul i{color:var(--success);margin-right:6px;}
+.nov-destaque{border:1.5px solid var(--accent);background:linear-gradient(160deg,var(--accent-soft) 0%,var(--surface) 70%);}
+.nov-ico{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.nov-destaque .nov-ico{background:var(--accent);color:#fff;border-color:var(--accent);}
+.nov-badge{position:absolute;top:12px;right:12px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:2px 9px;border-radius:999px;background:var(--accent);color:#fff;}
+.nov-link{display:inline-flex;gap:6px;align-items:center;margin-top:auto;padding-top:8px;font-size:12.8px;font-weight:800;color:var(--accent-dark);}
+.nov-link:hover{text-decoration:underline;}
+.novidades-festas h4{font-size:14px;font-weight:700;margin-bottom:4px;}
+@media(max-width:1300px){.nov-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:700px){.nov-grid{grid-template-columns:1fr;}.nov-hero-head{padding:14px;}}
 .novidade-destaques{display:flex;flex-direction:column;gap:6px;margin-top:10px;}
 .novidade-destaques .nd{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;padding:7px 10px;border-radius:10px;color:var(--text);}
 .novidade-destaques .nd i{margin-top:2px;}
@@ -594,7 +618,6 @@ if (!empty($empresa['ValidadePlano'])) {
 .novidades-festas p{font-size:13.5px;line-height:1.6;opacity:.95;position:relative;z-index:1;}
 .festas-ico{width:46px;height:46px;flex-shrink:0;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:20px;}
 .festas-ass{display:block;margin-top:8px;font-size:12px;font-weight:700;opacity:.9;}
-@media(max-width:800px){.novidades-grid{grid-template-columns:1fr;}}
 </style>
 
 <?php require_once __DIR__ . '/../base/footer.php'; ?>

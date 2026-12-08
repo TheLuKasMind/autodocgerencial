@@ -38,6 +38,8 @@ $paginasSistema = [
 
     'frmCrm.php' => 'CRM / Disparos',
 
+    'frmComissao.php' => 'Comissões / Metas',
+
     'frmDocumentos.php' => 'Geração de Documentos',
 
     'frmUser.php' => 'Usuários',

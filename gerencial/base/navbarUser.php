@@ -188,6 +188,13 @@ document.addEventListener('DOMContentLoaded', function(){
                     <span class="nav-badge">Novo</span></a></li>
             <?php endif; ?>
 
+            <?php if ($isAdmin || podeAcessar('frmComissao.php')): ?>
+            <li data-nav="comissões comissao metas vendedores">
+                <a href="/gerencial/Comissoes" class="<?= navActive(['gerencial/Comissoes'], $currentUrl) ?>">
+                    <i class="fa-solid fa-hand-holding-dollar"></i> Comissões / Metas
+                    <span class="nav-badge">Novo</span></a></li>
+            <?php endif; ?>
+
             <?php if ($isAdmin || podeAcessar('frmRel.php')): ?>
             <li data-nav="relatórios dashboards">
                 <a href="/gerencial/Relatorios" class="<?= navActive(['gerencial/Relatorios'], $currentUrl) ?>">

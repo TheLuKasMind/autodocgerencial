@@ -167,7 +167,11 @@ class AdPDF extends FPDF
         $this->SetFont('Arial', 'B', 12);
         $this->cor('text');
         $nome = $this->empresa['Nome'] ?? '';
-        $this->Cell($w / 2 - $x + 10, 6, adPdfTxt($nome !== '' ? $nome : 'AutoDoc Gerencial'), 0, 2, 'L');
+        // nome da empresa nunca invade a metade direita (área do título)
+        $nomeTxt = adPdfTxt($nome !== '' ? $nome : 'AutoDoc Gerencial');
+        $larguraNome = $w / 2 - $x - 4;
+        while ($this->GetStringWidth($nomeTxt) > $larguraNome && strlen($nomeTxt) > 4) $nomeTxt = rtrim(substr($nomeTxt, 0, -4)) . '...';
+        $this->Cell($larguraNome, 6, $nomeTxt, 0, 2, 'L');
         $this->SetFont('Arial', '', 8);
         $this->cor('muted');
         $linha = array_filter([
@@ -179,10 +183,20 @@ class AdPDF extends FPDF
         if ($linha2) $this->Cell($w / 2, 4, adPdfTxt(implode('  |  ', $linha2)), 0, 2, 'L');
 
         // título (direita)
-        $this->SetXY($w / 2, $y);
-        $this->SetFont('Arial', 'B', 14);
+        // título (direita): diminui a fonte até caber; se ainda não couber, quebra em 2 linhas
+        $larguraTit = $w / 2 - $this->rMargin;
+        $tit = adPdfTxt(mb_strtoupper($this->titulo, 'UTF-8'));
+        $fs = 14;
+        $this->SetFont('Arial', 'B', $fs);
+        while ($fs > 10 && $this->GetStringWidth($tit) > $larguraTit) { $fs -= 0.5; $this->SetFont('Arial', 'B', $fs); }
         $this->cor('primary');
-        $this->Cell($w / 2 - $this->rMargin, 7, adPdfTxt(mb_strtoupper($this->titulo, 'UTF-8')), 0, 2, 'R');
+        $this->SetXY($w / 2, $y);
+        if ($this->GetStringWidth($tit) > $larguraTit) {
+            $this->MultiCell($larguraTit, 5, $tit, 0, 'R');
+            $this->SetX($w / 2);
+        } else {
+            $this->Cell($larguraTit, 7, $tit, 0, 2, 'R');
+        }
         if ($this->subtitulo !== '') {
             $this->SetFont('Arial', '', 8.5);
             $this->cor('muted');

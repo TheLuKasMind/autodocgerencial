@@ -17,6 +17,39 @@ if (!isset($_SESSION['usuario_id'])) {
 
 $idEmpresa = $_SESSION['idEmpresa'];
 
+// ── Colunas configuráveis da lista (salvas por usuário) ──
+$colunasDef = [
+    'id'       => ['Nº',              'width:70px;'],
+    'data'     => ['Data',            'width:90px;'],
+    'cliente'  => ['Cliente',         ''],
+    'pagador'  => ['Pagador',         ''],
+    'itens'    => ['Itens',           ''],
+    'obs'      => ['Observação',      'width:240px;'],
+    'vendedor' => ['Vendedor',        'width:140px;'],
+    'veiculo'  => ['Veículo / Placa', 'width:130px;'],
+    'processo' => ['Processo',        'text-align:center;width:78px;'],
+    'status'   => ['Status',          'text-align:center;width:84px;'],
+    'valor'    => ['Valor',           'text-align:right;width:110px;'],
+    'lucro'    => ['Lucro',           'text-align:right;width:90px;'],
+];
+$colunasPadrao = ['data', 'cliente', 'pagador', 'itens', 'obs', 'veiculo', 'processo', 'status', 'valor', 'lucro'];
+
+if (($_POST['acao'] ?? '') === 'salvarColunas') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!empty($_POST['padrao'])) {
+        salvaUserPref($_SESSION['usuario_id'], 'pedidos_colunas', null);
+        echo json_encode(['ok' => true]); exit;
+    }
+    $sel = array_values(array_unique(array_filter((array)($_POST['colunas'] ?? []), fn($c) => isset($colunasDef[$c]))));
+    if (!$sel) { echo json_encode(['ok' => false, 'erro' => 'Escolha pelo menos uma coluna.']); exit; }
+    salvaUserPref($_SESSION['usuario_id'], 'pedidos_colunas', implode(',', $sel));
+    echo json_encode(['ok' => true]); exit;
+}
+
+$colunasUser = array_values(array_filter(explode(',', (string)userPref($_SESSION['usuario_id'], 'pedidos_colunas', '')), fn($c) => isset($colunasDef[$c])));
+if (!$colunasUser) $colunasUser = $colunasPadrao;
+$colunasVis = array_values(array_filter($colunasUser, fn($c) => !($c === 'lucro' && !empty($_SESSION['usuario_config_NaoVerDadosFinanceiro']))));
+
 $buscaModal = $_GET['buscaModal'] ?? null;
 
 // $clientes = ExSqlNET("
@@ -81,7 +114,8 @@ $camposFiltro = [
     'CondPgto',
     'statusProcesso',
     'pedido',
-    'placa'
+    'placa',
+    'vendedor'
 ];
 
 $pesquisouFiltros = false;
@@ -136,6 +170,13 @@ $statusProcessoFiltro = $_GET['statusProcesso'] ?? ($filtros['statusProcesso'] ?
 $pedidoFiltro = $_GET['pedido'] ?? ($filtros['pedido'] ?? '');
 
 $placaFiltro = trim($_GET['placa'] ?? ($filtros['placa'] ?? ''));
+
+/* Vendedor (comissão) */
+comissaoMigracao();
+$vendedorFiltro  = (int)($_GET['vendedor'] ?? ($filtros['vendedor'] ?? 0));
+$listaVendedores = vendedoresLista($idEmpresa, false);
+$vendedorFiltroNome = '';
+foreach ($listaVendedores as $__v) if ((int)$__v['id'] === $vendedorFiltro) $vendedorFiltroNome = $__v['Nome'];
 
 
 $where = "WHERE p.idEmpresa = ". $idEmpresa;
@@ -201,6 +242,12 @@ if (!empty($pedidoFiltro)) {
 
 // $placaFiltro = trim($_GET['placa'] ?? '');
 
+if ($vendedorFiltro > 0) {
+    $where .= " AND p.idVendedor = " . (int)$vendedorFiltro;
+} elseif ($vendedorFiltro === -1) {
+    $where .= " AND p.idVendedor IS NULL";
+}
+
 if ($placaFiltro !== '') {
     $placaFiltro = addslashes($placaFiltro);
     $where .= " AND p.PlacaVeiculo = '$placaFiltro'";
@@ -245,8 +292,10 @@ $listaPedidos = ExSqlNET("SELECT
     END AS CondPgtoLiteral,
     movimentocc.Valor As Lucro,
     p.id As Codigo,
-    p.Obs As Obs
+    p.Obs As Obs,
+    vd.Nome AS VendedorNome
 FROM movimento p
+LEFT JOIN vendedor vd ON vd.id = p.idVendedor AND vd.idEmpresa = p.idEmpresa
 LEFT JOIN forcli c ON c.Id = p.Forcli
 LEFT JOIN forcli r ON r.Id = p.ForcliRepasse
 LEFT JOIN movimentocc on movimentocc.ControleOrigem = p.id
@@ -295,6 +344,13 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
 .fb-pedidos .form-label { display:flex; align-items:center; min-height:18px; }
 .fb-pedidos .form-label i { color: var(--accent); margin-right: 4px; font-size: 11px; }
 .filter-bar.fb-pedidos .filter-actions { grid-column: span 4; justify-content: flex-end; }
+.vend-chip { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; padding:3px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent-dark); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.vend-chip i { font-size:10px; }
+.td-vend { margin-top:4px; }
+.fb-pedidos > .form-group.fb-vend { grid-column: span 2; }
+.filter-bar.fb-pedidos .filter-actions.fb-compact { grid-column: span 2; gap:6px; }
+.fb-compact .btn-limpar-ic { padding-left:12px; padding-right:12px; }
+@media (max-width: 1100px) { .fb-pedidos > .form-group.fb-vend { grid-column: span 6; } .filter-bar.fb-pedidos .filter-actions.fb-compact { grid-column: 1 / -1; } }
 @media (max-width: 1100px) { .fb-pedidos > .form-group { grid-column: span 4; } .fb-pedidos > .form-group.fb-wide { grid-column: span 6; } .filter-bar.fb-pedidos .filter-actions { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .fb-pedidos > .form-group, .fb-pedidos > .form-group.fb-wide, .filter-bar.fb-pedidos .filter-actions { grid-column: 1 / -1; } }
 .filtro-box { border-radius: var(--radius-md); border: 1px solid var(--border); overflow: hidden; margin-bottom: 24px; }
@@ -538,8 +594,18 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                             <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="abrirModal('repasse')"><i class="fa-solid fa-magnifying-glass"></i></button>
                         </div>
                     </div>
-                    <div class="filter-actions">
-                        <a href="Pedidos?limparFiltros=1" class="btn btn-outline"><i class="fa-solid fa-rotate"></i> Limpar</a>
+                    <div class="form-group mb-0 fb-vend">
+                        <label class="form-label"><i class="fa-solid fa-user-tie"></i> Vendedor</label>
+                        <input type="hidden" name="vendedor" id="vendedor_id" value="<?= $vendedorFiltro ?: '' ?>">
+                        <div class="ad-lookup">
+                            <input type="text" id="vendedor_nome" readonly placeholder="Todos" onclick="pesquisarVendedorFiltro()"
+                                value="<?= $vendedorFiltro === -1 ? 'Sem vendedor' : htmlspecialchars($vendedorFiltroNome) ?>">
+                            <button type="button" title="Limpar" onclick="document.getElementById('vendedor_id').value='';document.getElementById('vendedor_nome').value='';"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarVendedorFiltro()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                    </div>
+                    <div class="filter-actions fb-compact">
+                        <a href="Pedidos?limparFiltros=1" class="btn btn-outline btn-limpar-ic" title="Limpar filtros"><i class="fa-solid fa-rotate"></i></a>
                         <button type="submit" class="btn btn-accent"><i class="fa-solid fa-magnifying-glass"></i> Consultar</button>
                     </div>
                 </div>
@@ -556,7 +622,8 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                     <?= count($listaPedidos) ?> pedido<?= count($listaPedidos)!=1?'s':'' ?> encontrado<?= count($listaPedidos)!=1?'s':'' ?>
                 </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
+            <div style="display:flex;gap:12px;align-items:center;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="abrirColunas()" title="Escolher colunas da lista"><i class="fa-solid fa-table-columns"></i> Colunas</button>
                 <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;color:var(--text-muted);">
                     <input type="checkbox" id="checkTodos" onchange="marcarTodos(this)"
                            style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;">
@@ -570,18 +637,9 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                 <thead>
                     <tr>
                         <th style="width:40px;"></th>
-                        <th style="width:90px;">Data</th>
-                        <th>Cliente</th>
-                        <th>Pagador</th>
-                        <th>Itens</th>
-                        <th style="width:240px;">Observação</th>
-                        <th style="width:130px;">Veículo / Placa</th>
-                        <th style="text-align:center;width:78px;">Processo</th>
-                        <th style="text-align:center;width:84px;">Status</th>
-                        <th style="text-align:right;width:110px;">Valor</th>
-                        <?php if (!$naoVerFinanceiro): ?>
-                        <th style="text-align:right;width:90px;">Lucro</th>
-                        <?php endif; ?>
+                        <?php foreach ($colunasVis as $c): ?>
+                        <th style="<?= $colunasDef[$c][1] ?>"><?= $colunasDef[$c][0] ?></th>
+                        <?php endforeach; ?>
                     </tr>
                 </thead>
                 <tbody>
@@ -601,51 +659,54 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                                    onclick="event.stopPropagation(); atualizarSelecao();"
                                    style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;">
                         </td>
+                        <?php foreach ($colunasVis as $c): switch ($c):
+                        case 'id': ?>
+                        <td class="td-id">#<?= (int)$row['id'] ?></td>
+                        <?php break; case 'data': ?>
                         <td style="font-size:12px;white-space:nowrap;"><?= date('d/m/Y', strtotime($row['Data'])) ?></td>
+                        <?php break; case 'cliente': ?>
                         <td>
                             <div class="td-cliente"><?= htmlspecialchars($row['ClienteNome']??'') ?></div>
-                            <?php if (!empty($row['ClienteRepasseNome']) && $row['ClienteRepasseNome'] !== $row['ClienteNome']): ?>
+                            <?php if (!in_array('pagador', $colunasVis, true) && !empty($row['ClienteRepasseNome']) && $row['ClienteRepasseNome'] !== $row['ClienteNome']): ?>
                             <div class="td-pagador">↳ <?= htmlspecialchars($row['ClienteRepasseNome']) ?></div>
                             <?php endif; ?>
+                            <?php if (!in_array('vendedor', $colunasVis, true) && !empty($row['VendedorNome'])): ?><div class="td-vend"><span class="vend-chip" title="Vendedor"><i class="fa-solid fa-user-tie"></i> <?= htmlspecialchars($row['VendedorNome']) ?></span></div><?php endif; ?>
                         </td>
+                        <?php break; case 'pagador': ?>
                         <td class="td-pagador"><?= htmlspecialchars($row['ClienteRepasseNome']??'') ?></td>
-                        <td class="td-itens" title="<?= htmlspecialchars($row['Itens']??'') ?>">
-                            <?= htmlspecialchars($row['Itens']??'') ?>
-                        </td>
+                        <?php break; case 'itens': ?>
+                        <td class="td-itens" title="<?= htmlspecialchars($row['Itens']??'') ?>"><?= htmlspecialchars($row['Itens']??'') ?></td>
+                        <?php break; case 'obs': ?>
                         <td class="td-obs" title="<?= htmlspecialchars($row['Obs'] ?? '') ?>"><?= htmlspecialchars($row['Obs'] ?? '') ?: '<span style="color:var(--text-subtle);">—</span>' ?></td>
+                        <?php break; case 'vendedor': ?>
+                        <td><?php if (!empty($row['VendedorNome'])): ?><span class="vend-chip"><i class="fa-solid fa-user-tie"></i> <?= htmlspecialchars($row['VendedorNome']) ?></span><?php else: ?><span style="color:var(--text-subtle);">—</span><?php endif; ?></td>
+                        <?php break; case 'veiculo': ?>
                         <td class="td-veiculo">
                             <?php if (!empty($row['PlacaVeiculo'])): ?>
-                            <span style="font-family:monospace;font-weight:700;color:var(--text);letter-spacing:.5px;">
-                                <?= htmlspecialchars($row['PlacaVeiculo']) ?>
-                            </span><br>
+                            <span style="font-family:monospace;font-weight:700;color:var(--text);letter-spacing:.5px;"><?= htmlspecialchars($row['PlacaVeiculo']) ?></span><br>
                             <?php endif; ?>
                             <span style="font-size:11px;"><?= htmlspecialchars($row['Veiculo']??'') ?></span>
                         </td>
+                        <?php break; case 'processo': ?>
                         <td style="text-align:center;">
                             <?php if ($row['StatusProcesso'] == 1): ?>
-                            <span class="badge badge-warning badge-processo-ativo">
-                                <i class="fa-solid fa-spinner fa-spin" style="font-size:9px;"></i> Andamento
-                            </span>
+                            <span class="badge badge-warning badge-processo-ativo"><i class="fa-solid fa-spinner fa-spin" style="font-size:9px;"></i> Andamento</span>
                             <?php elseif ($row['StatusProcesso'] == 2): ?>
-                            <span class="badge badge-success">
-                                <i class="fa-solid fa-check"></i> Concluído
-                            </span>
+                            <span class="badge badge-success"><i class="fa-solid fa-check"></i> Concluído</span>
                             <?php endif; ?>
                         </td>
-                        <td style="text-align:center;">
-                            <span class="badge <?= $statusClass ?>"><?= htmlspecialchars($row['StatusLiteral']) ?></span>
-                        </td>
+                        <?php break; case 'status': ?>
+                        <td style="text-align:center;"><span class="badge <?= $statusClass ?>"><?= htmlspecialchars($row['StatusLiteral']) ?></span></td>
+                        <?php break; case 'valor': ?>
                         <td class="td-valor">R$&nbsp;<?= number_format($row['Valor'],2,',','.') ?></td>
-                        <?php if (!$naoVerFinanceiro): ?>
-                        <td class="td-lucro" style="color:<?= ($row['Lucro']??0)>0?'var(--success)':'var(--text-muted)' ?>">
-                            R$&nbsp;<?= number_format($row['Lucro']??0,2,',','.') ?>
-                        </td>
-                        <?php endif; ?>
+                        <?php break; case 'lucro': ?>
+                        <td class="td-lucro" style="color:<?= ($row['Lucro']??0)>0?'var(--success)':'var(--text-muted)' ?>">R$&nbsp;<?= number_format($row['Lucro']??0,2,',','.') ?></td>
+                        <?php break; endswitch; endforeach; ?>
                     </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="<?= $naoVerFinanceiro ? 9 : 10 ?>">
+                        <td colspan="<?= count($colunasVis) + 1 ?>">
                             <div class="empty-state">
                                 <i class="fa-solid fa-cart-shopping"></i>
                                 <h3>Nenhum pedido encontrado</h3>
@@ -693,10 +754,72 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
 
 <?php require_once __DIR__ . '/../base/footer.php'; ?>
 
+<!-- ══ Modal: colunas da lista ══ -->
+<div class="modal-backdrop" id="colModal">
+    <div class="modal-box" style="max-width:460px;">
+        <button type="button" class="modal-close" onclick="AdModal.close('colModal')"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-header">
+            <div class="modal-icon"><i class="fa-solid fa-table-columns"></i></div>
+            <div><div class="modal-title">Colunas da lista</div><div class="modal-subtitle">Marque o que quer ver e arraste para mudar a ordem</div></div>
+        </div>
+        <div class="modal-body">
+            <ul class="col-lista" id="colLista">
+            <?php $ordem = array_merge($colunasUser, array_diff(array_keys($colunasDef), $colunasUser));
+            foreach ($ordem as $c): if ($c === 'lucro' && $naoVerFinanceiro) continue; ?>
+                <li draggable="true" data-col="<?= $c ?>">
+                    <i class="fa-solid fa-grip-vertical col-grip"></i>
+                    <label><input type="checkbox" <?= in_array($c, $colunasUser, true) ? 'checked' : '' ?>> <?= $colunasDef[$c][0] ?></label>
+                    <span class="col-setas"><button type="button" onclick="moverCol(this,-1)" title="Subir"><i class="fa-solid fa-arrow-up"></i></button><button type="button" onclick="moverCol(this,1)" title="Descer"><i class="fa-solid fa-arrow-down"></i></button></span>
+                </li>
+            <?php endforeach; ?>
+            </ul>
+            <div class="form-hint" style="margin-top:8px;">Fica salvo só para o seu usuário. Cada pessoa da empresa pode ter a sua lista.</div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="salvarColunas(true)" title="Voltar às colunas originais"><i class="fa-solid fa-rotate-left"></i> Padrão</button>
+            <button type="button" class="btn btn-accent" onclick="salvarColunas(false)"><i class="fa-solid fa-floppy-disk"></i> Salvar colunas</button>
+        </div>
+    </div>
+</div>
+<style>
+.col-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.col-lista li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);cursor:grab;}
+.col-lista li:has(input:checked){border-color:var(--accent-border);background:var(--accent-soft);}
+.col-lista li.arrastando{opacity:.4;}
+.col-lista label{flex:1;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--text);cursor:pointer;margin:0;}
+.col-lista input{width:16px;height:16px;accent-color:var(--accent);}
+.col-grip{color:var(--text-subtle);}
+.col-setas{display:flex;gap:2px;}
+.col-setas button{width:26px;height:26px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text-muted);cursor:pointer;font-size:11px;}
+.col-setas button:hover{color:var(--accent-dark);border-color:var(--accent);}
+.td-id{font-weight:800;color:var(--accent-dark);white-space:nowrap;font-size:12.5px;}
+</style>
+
 <script>
 var tipoModal = '';
 
 /* ── Pesquisa de cliente / pagador (AdSearch) ── */
+function abrirColunas(){ AdModal.open('colModal'); }
+function moverCol(btn, dir){
+    var li=btn.closest('li'), alvo= dir<0 ? li.previousElementSibling : li.nextElementSibling;
+    if(!alvo) return; if(dir<0) li.parentNode.insertBefore(li, alvo); else li.parentNode.insertBefore(alvo, li);
+}
+(function(){
+    var lista=document.getElementById('colLista'), arr=null; if(!lista) return;
+    lista.addEventListener('dragstart', function(e){ arr=e.target.closest('li'); if(arr){ arr.classList.add('arrastando'); e.dataTransfer.effectAllowed='move'; } });
+    lista.addEventListener('dragend', function(){ if(arr) arr.classList.remove('arrastando'); arr=null; });
+    lista.addEventListener('dragover', function(e){ e.preventDefault(); var li=e.target.closest('li'); if(!arr||!li||li===arr) return;
+        var r=li.getBoundingClientRect(); lista.insertBefore(arr, (e.clientY-r.top) > r.height/2 ? li.nextSibling : li); });
+})();
+function salvarColunas(padrao){
+    var fd=new FormData(); fd.append('acao','salvarColunas');
+    if(padrao) fd.append('padrao','1');
+    else document.querySelectorAll('#colLista li').forEach(function(li){ if(li.querySelector('input').checked) fd.append('colunas[]', li.dataset.col); });
+    if(!padrao && !fd.getAll('colunas[]').length){ AdConfirm.open({variant:'accent',icon:'fa-circle-info',title:'Escolha as colunas',message:'Marque pelo menos uma coluna.',confirmText:'OK',cancelText:'Fechar'}); return; }
+    fetch('Pedidos', {method:'POST', body:fd, credentials:'same-origin'}).then(function(r){ return r.json(); })
+        .then(function(r){ if(r.ok) location.reload(); else AdConfirm.open({variant:'danger',icon:'fa-circle-xmark',title:'Erro',message:r.erro||'Falha ao salvar',confirmText:'OK',cancelText:'Fechar'}); });
+}
+
 function abrirModal(tipo) {
     tipoModal = tipo;
     AdSearch.open({
@@ -720,6 +843,19 @@ function abrirModal(tipo) {
 }
 
 function fecharModal() { if (window.AdSearch) AdSearch.close(); }
+
+var vendedoresFiltro = <?= json_encode(array_merge([['id'=>-1,'Nome'=>'Sem vendedor','Situacao'=>'Pedidos sem vendedor']], array_map(function($v){ return ['id'=>(int)$v['id'],'Nome'=>$v['Nome'],'Situacao'=>$v['Inativo']?'Inativo':'Ativo']; }, $listaVendedores)), JSON_UNESCAPED_UNICODE) ?>;
+function pesquisarVendedorFiltro() {
+    AdSearch.open({
+        title: 'Filtrar por vendedor', subtitle: 'Mostra apenas os pedidos do vendedor escolhido', icon: 'fa-user-tie',
+        placeholder: 'Buscar vendedor...', items: vendedoresFiltro,
+        columns: [{ key: 'Nome', label: 'Vendedor', main: true }, { key: 'Situacao', label: 'Situação', width: '150px' }],
+        searchKeys: ['Nome'],
+        onSelect: function (v) { document.getElementById('vendedor_id').value = v.id; document.getElementById('vendedor_nome').value = v.Nome; },
+        allowClear: true,
+        onClear: function () { document.getElementById('vendedor_id').value = ''; document.getElementById('vendedor_nome').value = ''; }
+    });
+}
 
 function selecionarCliente(id, nome) {
     if (tipoModal === 'cliente') {

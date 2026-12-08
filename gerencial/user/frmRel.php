@@ -22,7 +22,17 @@ $tipoRelatorio = $_GET['tipo'] ?? 'faturamento';
 // $mesSelecionado = $_GET['mes'] ?? date('m');
 $mesSelecionado = (int) ($_GET['mes'] ?? date('m'));
 
-$anoSelecionado = date('Y'); 
+$anoSelecionado = max(2020, min(2100, (int)($_GET['ano'] ?? date('Y'))));
+
+// ================= COMISSÃO DE VENDEDORES =================
+comissaoMigracao();
+$vendedorRelId = (int)($_GET['vendedorId'] ?? 0);
+$vendedoresRel = vendedoresLista($idEmpresa, false);
+$vendedorRelNome = '';
+foreach ($vendedoresRel as $__v) if ((int)$__v['id'] === $vendedorRelId) $vendedorRelNome = $__v['Nome'];
+$comissaoRel = ($tipoRelatorio === 'comissao') ? comissaoResumoMes($idEmpresa, $anoSelecionado, $mesSelecionado, $vendedorRelId) : ['linhas' => [], 'semVendedor' => ['pedidos' => 0, 'total' => 0]];
+$comissaoPedidosRel = ($tipoRelatorio === 'comissao' && $vendedorRelId) ? comissaoPedidosVendedor($idEmpresa, $anoSelecionado, $mesSelecionado, $vendedorRelId) : [];
+$comissaoCfgRel = comissaoConfig($idEmpresa);
 
 $totalFaturamento = 0;
 $totalPedidos = 0;
@@ -393,10 +403,11 @@ $tiposRel = [
     'lucro'          => ['fa-sack-dollar',       'Lucro',                'Faturamento, custo e margem', 'green'],
     'despesas'       => ['fa-file-invoice-dollar','Despesas',            'Gastos por categoria de despesa', 'red'],
     'servicosForcli' => ['fa-users',             'Serviços por Cliente', 'Volume e faturamento por cliente', 'info'],
+    'comissao'       => ['fa-hand-holding-dollar','Comissão / Metas',    'Vendas, meta e comissão por vendedor', 'green'],
 ];
 if (!isset($tiposRel[$tipoRelatorio])) { $tipoRelatorio = 'faturamento'; }
 $tipoAtual = $tiposRel[$tipoRelatorio];
-$periodoTxt = $tipoRelatorio === 'metas'
+$periodoTxt = in_array($tipoRelatorio, ['metas', 'comissao'], true)
     ? ($meses[$mesSelecionado] ?? '') . ' de ' . $anoSelecionado
     : date('d/m/Y', strtotime($dataInicial)) . ' a ' . date('d/m/Y', strtotime($dataFinal));
 ?>
@@ -411,7 +422,7 @@ $periodoTxt = $tipoRelatorio === 'metas'
     <div class="page-header">
         <div class="page-header-left">
             <h1><i class="fa-solid fa-chart-pie" style="color:var(--accent)"></i> Relatórios e Dashboards</h1>
-            <p>Analise faturamento, metas, lucro, despesas e desempenho por cliente.</p>
+            <p>Analise faturamento, metas, lucro, despesas, desempenho por cliente e comissão de vendedores.</p>
         </div>
         <div class="page-header-actions">
             <button type="button" class="btn btn-outline" id="btnPdfTop"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</button>
@@ -460,9 +471,28 @@ $periodoTxt = $tipoRelatorio === 'metas'
                     <label class="form-label">Mês de referência</label>
                     <select class="form-control" name="mes" id="mesSelect">
                         <?php foreach ($meses as $i => $nm): ?>
-                        <option value="<?= $i ?>" <?= $i == $mesSelecionado ? 'selected' : '' ?>><?= $nm ?> / <?= $anoSelecionado ?></option>
+                        <option value="<?= $i ?>" <?= $i == $mesSelecionado ? 'selected' : '' ?>><?= $nm ?></option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+
+                <div class="form-group col-3 rel-f-ano">
+                    <label class="form-label">Ano</label>
+                    <select class="form-control" name="ano" id="anoSelect">
+                        <?php for ($a = (int)date('Y') + 1; $a >= 2023; $a--): ?>
+                        <option value="<?= $a ?>" <?= $a == $anoSelecionado ? 'selected' : '' ?>><?= $a ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+
+                <div class="form-group col-3 rel-f-vendedor">
+                    <label class="form-label">Vendedor</label>
+                    <input type="hidden" name="vendedorId" id="vendedorId" value="<?= $vendedorRelId ?: '' ?>">
+                    <div class="ad-lookup">
+                        <input type="text" id="vendedorNome" name="vendedorNome" readonly value="<?= relH($vendedorRelNome) ?>" placeholder="Todos os vendedores" onclick="pesquisarVendedor()">
+                        <button type="button" title="Limpar" onclick="limparVendedor()"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarVendedor()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    </div>
                 </div>
 
                 <div class="form-group col-3 rel-f-produto" id="produtoContainer">
@@ -522,6 +552,7 @@ $periodoTxt = $tipoRelatorio === 'metas'
             <p><i class="fa-regular fa-calendar"></i> <?= relH($periodoTxt) ?>
                 <?php if ($produtoNome): ?><span class="badge rel-badge"><i class="fa-solid fa-box"></i> <?= relH($produtoNome) ?></span><?php endif; ?>
                 <?php if (($nomeGrupoProduto ?: $nomeGrupo) && in_array($tipoRelatorio, ['faturamento','metas','lucro'])): ?><span class="badge rel-badge"><i class="fa-solid fa-layer-group"></i> <?= relH($nomeGrupoProduto ?: $nomeGrupo) ?></span><?php endif; ?>
+                <?php if ($vendedorRelNome && $tipoRelatorio === 'comissao'): ?><span class="badge rel-badge"><i class="fa-solid fa-user-tie"></i> <?= relH($vendedorRelNome) ?></span><?php endif; ?>
                 <?php if ($nomeGrupoForcli && $tipoRelatorio === 'servicosForcli'): ?><span class="badge rel-badge"><i class="fa-solid fa-users"></i> <?= relH($nomeGrupoForcli) ?></span><?php endif; ?>
             </p>
         </div>
@@ -730,6 +761,81 @@ $periodoTxt = $tipoRelatorio === 'metas'
     </div>
     <?php endif; ?>
 
+    <!-- ============ COMISSÃO / METAS DE VENDEDORES ============ -->
+    <?php if ($tipoRelatorio == 'comissao'):
+        $cl = $comissaoRel['linhas'];
+        $cTotVend = array_sum(array_column($cl, 'total')); $cTotCom = array_sum(array_column($cl, 'comissao'));
+        $cTotMeta = array_sum(array_column($cl, 'meta')); $cTotPed = array_sum(array_column($cl, 'pedidos'));
+        $cBateram = count(array_filter($cl, fn($x) => $x['bateuMeta']));
+        $stNomes = implode(', ', array_map(fn($x) => COMISSAO_STATUS_NOMES[$x], $comissaoCfgRel['status']));
+    ?>
+    <div class="rel-kpis rel-kpis-4">
+        <div class="kpi-card"><div class="kpi-icon orange"><i class="fa-solid fa-sack-dollar"></i></div><div><div class="kpi-label">Total vendido</div><div class="kpi-value"><?= relMoeda($cTotVend) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon green"><i class="fa-solid fa-hand-holding-dollar"></i></div><div><div class="kpi-label">Total de comissões</div><div class="kpi-value pos"><?= relMoeda($cTotCom) ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon purple"><i class="fa-solid fa-bullseye"></i></div><div><div class="kpi-label">Atingimento geral</div><div class="kpi-value"><?= $cTotMeta > 0 ? number_format($cTotVend / $cTotMeta * 100, 1, ',', '.') . '%' : '—' ?></div></div></div>
+        <div class="kpi-card"><div class="kpi-icon info"><i class="fa-solid fa-trophy"></i></div><div><div class="kpi-label">Bateram a meta</div><div class="kpi-value"><?= $cBateram ?> / <?= count($cl) ?></div></div></div>
+    </div>
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-table-list"></i></div>
+            <div><h3>Comissão por vendedor</h3><p>Sobre o valor total dos pedidos · status: <?= relH($stNomes) ?> · pela <?= $comissaoCfgRel['dataBase'] === 'DataPgto' ? 'data de pagamento' : 'data do pedido' ?></p></div>
+            <div class="sc-actions"><a class="btn btn-outline btn-sm" href="/gerencial/Comissoes?mes=<?= $mesSelecionado ?>&ano=<?= $anoSelecionado ?>"><i class="fa-solid fa-gear"></i> Vendedores e metas</a></div>
+        </div>
+        <div class="table-wrapper rel-table">
+            <table class="data-table">
+                <thead><tr><th style="width:50px">#</th><th>Vendedor</th><th class="num">Pedidos</th><th class="num">Vendido</th><th class="num">Meta</th><th style="width:200px">% da meta</th><th class="num">% comissão</th><th class="num">Comissão</th></tr></thead>
+                <tbody>
+                <?php if (empty($cl)): ?>
+                    <tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-user-tie"></i><h3>Nenhum vendedor</h3><p>Cadastre vendedores em Comissões / Metas e informe o vendedor nos pedidos.</p></div></td></tr>
+                <?php endif; $pos = 0; foreach ($cl as $x): $pos++; $pc = $x['percMeta']; ?>
+                    <tr>
+                        <td><span class="rel-rank <?= $pos <= 3 && $x['total'] > 0 ? 'top' : '' ?>"><?= $pos ?></span></td>
+                        <td class="rel-name"><?= relH($x['Nome']) ?><?= $x['bateuMeta'] ? ' <span class="rel-pill pos"><i class="fa-solid fa-trophy"></i> meta</span>' : '' ?></td>
+                        <td class="num"><?= $x['pedidos'] ?></td>
+                        <td class="num"><?= relMoeda($x['total']) ?></td>
+                        <td class="num"><?= $x['meta'] > 0 ? relMoeda($x['meta']) : '—' ?></td>
+                        <td><?php if ($pc !== null): ?><div class="rel-progress <?= $pc >= 100 ? 'ok' : ($pc >= 60 ? 'mid' : 'low') ?>"><div class="bar"><span style="width:<?= min(100, $pc) ?>%"></span></div><b><?= number_format($pc, 1, ',', '.') ?>%</b></div><?php else: ?><span class="muted">sem meta</span><?php endif; ?></td>
+                        <td class="num"><?= number_format($x['percAplicado'], 2, ',', '.') ?>%</td>
+                        <td class="num pos"><?= relMoeda($x['comissao']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+                <?php if (!empty($cl)): ?>
+                <tfoot><tr><td></td><td>Total</td><td class="num"><?= $cTotPed ?></td><td class="num"><?= relMoeda($cTotVend) ?></td><td class="num"><?= relMoeda($cTotMeta) ?></td><td></td><td></td><td class="num pos"><?= relMoeda($cTotCom) ?></td></tr></tfoot>
+                <?php endif; ?>
+            </table>
+        </div>
+    </div>
+    <?php if (!$vendedorRelId && $comissaoRel['semVendedor']['pedidos'] > 0): ?>
+    <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i>
+        <div><b><?= $comissaoRel['semVendedor']['pedidos'] ?> pedido(s)</b> do período (<?= relMoeda($comissaoRel['semVendedor']['total']) ?>) estão sem vendedor e não entram na comissão.</div></div>
+    <?php endif; ?>
+    <?php if ($vendedorRelId): ?>
+    <div class="section-card">
+        <div class="section-card-header">
+            <div class="sc-icon"><i class="fa-solid fa-receipt"></i></div>
+            <div><h3>Pedidos de <?= relH($vendedorRelNome) ?></h3><p><?= count($comissaoPedidosRel) ?> pedido(s) que compõem a comissão</p></div>
+        </div>
+        <div class="table-wrapper rel-table">
+            <table class="data-table">
+                <thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Placa</th><th>Status</th><th class="num">Total</th></tr></thead>
+                <tbody>
+                <?php foreach ($comissaoPedidosRel as $pd): ?>
+                    <tr onclick="window.open('/gerencial/Pedido?id=<?= (int)$pd['id'] ?>','_blank')" style="cursor:pointer">
+                        <td><b>#<?= (int)$pd['id'] ?></b></td><td><?= date('d/m/Y', strtotime($pd['Data'])) ?></td>
+                        <td class="rel-name"><?= relH($pd['Cliente'] ?? '-') ?></td><td><?= relH($pd['PlacaVeiculo'] ?: '—') ?></td>
+                        <td><?= relH(COMISSAO_STATUS_NOMES[(int)$pd['Status']] ?? '') ?></td><td class="num"><?= relMoeda($pd['Total']) ?></td>
+                    </tr>
+                <?php endforeach; if (!$comissaoPedidosRel): ?>
+                    <tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-receipt"></i><h3>Sem pedidos</h3><p>Nenhum pedido deste vendedor no mês.</p></div></td></tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
+    <?php endif; ?>
+
 </div><!-- .page-content -->
 
 <script>
@@ -748,6 +854,17 @@ $periodoTxt = $tipoRelatorio === 'metas'
     function limparGrupo()       { setVal('grupoId', 'grupo_nome', 0, ''); }
     function limparGrupoForcli() { setVal('grupoIdForcli', 'grupo_nome_forcli', 0, ''); }
     function limparProduto()     { setVal('produtoId', 'produtoNome', 0, ''); }
+    function limparVendedor()    { setVal('vendedorId', 'vendedorNome', '', ''); }
+    const vendedoresRel = <?= json_encode(array_map(fn($v) => ['id' => (int)$v['id'], 'Nome' => $v['Nome'], 'Situacao' => $v['Inativo'] ? 'Inativo' : 'Ativo'], $vendedoresRel), JSON_UNESCAPED_UNICODE) ?>;
+    function pesquisarVendedor() {
+        AdSearch.open({
+            title: 'Selecionar vendedor', subtitle: 'Mostra a comissão e os pedidos de um vendedor', icon: 'fa-user-tie',
+            placeholder: 'Buscar vendedor...', avatar: false, items: vendedoresRel,
+            columns: [{ key: 'Nome', label: 'Vendedor', main: true }, { key: 'Situacao', label: 'Situação', width: '110px' }], searchKeys: ['Nome'],
+            onSelect: (v) => setVal('vendedorId', 'vendedorNome', v.id, v.Nome || ''),
+            allowClear: true, onClear: limparVendedor
+        });
+    }
 
     function pesquisarProduto() {
         AdSearch.open({
@@ -803,11 +920,12 @@ $periodoTxt = $tipoRelatorio === 'metas'
     /* VISIBILIDADE DOS FILTROS POR TIPO */
     const tipoInput = $id('tipoRelatorio');
     const regras = {
-        faturamento:    { datas: 1, mes: 0, produto: 0, grupo: 1, grupoforcli: 0 },
-        metas:          { datas: 0, mes: 1, produto: 1, grupo: 1, grupoforcli: 0 },
-        lucro:          { datas: 1, mes: 0, produto: 1, grupo: 1, grupoforcli: 0 },
-        despesas:       { datas: 1, mes: 0, produto: 0, grupo: 0, grupoforcli: 0 },
-        servicosForcli: { datas: 1, mes: 0, produto: 0, grupo: 0, grupoforcli: 1 }
+        faturamento:    { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 1, grupoforcli: 0, vendedor: 0 },
+        metas:          { datas: 0, mes: 1, ano: 1, produto: 1, grupo: 1, grupoforcli: 0, vendedor: 0 },
+        lucro:          { datas: 1, mes: 0, ano: 0, produto: 1, grupo: 1, grupoforcli: 0, vendedor: 0 },
+        despesas:       { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 0 },
+        servicosForcli: { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 1, vendedor: 0 },
+        comissao:       { datas: 0, mes: 1, ano: 1, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 1 }
     };
     function atualizarCampos() {
         const r = regras[tipoInput.value] || regras.faturamento;
@@ -822,6 +940,7 @@ $periodoTxt = $tipoRelatorio === 'metas'
         form.submit();
     }));
     $id('mesSelect').addEventListener('change', () => form.submit());
+    $id('anoSelect').addEventListener('change', () => form.submit());
 
     /* PDF */
     function gerarPdf(e) {
@@ -836,7 +955,8 @@ $periodoTxt = $tipoRelatorio === 'metas'
         add('dataFinal', form.querySelector('input[name="dataFinal"]').value);
         add('tipo', tipo);
         add('mostrarValores', $id('mostrarValores').checked ? 1 : 0);
-        if (tipo === 'metas') add('mes', $id('mesSelect').value);
+        if (tipo === 'metas' || tipo === 'comissao') { add('mes', $id('mesSelect').value); add('ano', $id('anoSelect').value); }
+        if (tipo === 'comissao') add('vendedorId', $id('vendedorId').value);
         if (tipo === 'metas' || tipo === 'lucro') {
             add('produtoId', $id('produtoId').value);
             add('produtoNome', $id('produtoNome').value);

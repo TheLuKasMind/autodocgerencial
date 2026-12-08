@@ -157,6 +157,11 @@ switch ($url) {
 
 
 
+    //COMISSÕES / METAS==============
+    case 'gerencial/Comissoes':
+        require 'user/frmComissao.php';
+        break;
+
     //CRM==============
     case 'gerencial/CRM':
         require 'user/frmCrm.php';

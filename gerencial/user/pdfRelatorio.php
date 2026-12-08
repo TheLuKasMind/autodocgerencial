@@ -37,7 +37,7 @@ $tipoRelatorio = $_POST['tipo'] ?? 'faturamento';
 $graficoBase64 = $_POST['graficoBase64'] ?? '';
 
 $mesSelecionado = $_POST['mes'] ?? date('m');
-$anoSelecionado = date('Y');
+$anoSelecionado = max(2020, min(2100, (int)($_POST['ano'] ?? date('Y'))));
 
 $produtoId = $_POST['produtoId'] ?? 0;
 
@@ -62,9 +62,10 @@ $titulosRelatorio = [
     'lucro'          => 'Relatório de Lucro',
     'despesas'       => 'Relatório de Despesas',
     'servicosForcli' => 'Serviços por Cliente',
+    'comissao'       => 'Comissão e Metas de Vendedores',
 ];
 
-if ($tipoRelatorio == 'metas') {
+if ($tipoRelatorio == 'metas' || $tipoRelatorio == 'comissao') {
     $mesesPt = [1=>'Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
     $periodo = ($mesesPt[(int)$mesSelecionado] ?? '').' de '.$anoSelecionado;
 } else {
@@ -450,6 +451,58 @@ if ($graficoBase64) {
         $pdf->Image('grafico.png', $pdf->GetX(), $pdf->GetY(), $wImg);
         $pdf->SetY($pdf->GetY() + $hImg + 4);
     }
+}
+
+/* ================= COMISSÃO / METAS DE VENDEDORES ================= */
+if ($tipoRelatorio == 'comissao') {
+    $idVendPdf = (int)($_POST['vendedorId'] ?? 0);
+    $res = comissaoResumoMes($idEmpresa, $anoSelecionado, (int)$mesSelecionado, $idVendPdf);
+    $cfgC = comissaoConfig($idEmpresa);
+    $cl = $res['linhas'];
+    $tv = array_sum(array_column($cl, 'total')); $tc = array_sum(array_column($cl, 'comissao')); $tm = array_sum(array_column($cl, 'meta'));
+    $pdf->kpis([
+        ['Total vendido', 'R$ '.number_format($tv,2,',','.'), 'text'],
+        ['Comissões', 'R$ '.number_format($tc,2,',','.'), 'success'],
+        ['Atingimento', $tm > 0 ? number_format($tv/$tm*100,1,',','.').'%' : '-', 'text'],
+        ['Bateram a meta', count(array_filter($cl, fn($x) => $x['bateuMeta'])).' / '.count($cl), 'text'],
+    ]);
+    $pdf->SetFont('Arial','I',8); $pdf->cor('muted');
+    $pdf->MultiCell(0,4.5,adPdfTxt('Comissão sobre o valor total dos pedidos. Status considerados: '.implode(', ', array_map(fn($x) => COMISSAO_STATUS_NOMES[$x], $cfgC['status'])).'. Mês pela '.($cfgC['dataBase']==='DataPgto'?'data de pagamento':'data do pedido').'.'));
+    $pdf->cor('text'); $pdf->Ln(2);
+
+    $pdf->secao('Comissão por vendedor');
+    $pdf->iniciaTabela([
+        ['Vendedor', 0, 'L'], ['Pedidos', 16, 'C'], ['Vendido', 28, 'R'], ['Meta', 28, 'R'],
+        ['% Meta', 17, 'C'], ['% Com.', 16, 'C'], ['Comissão', 28, 'R'],
+    ]);
+    foreach ($cl as $x) {
+        $pdf->linhaTabela([
+            $x['Nome'] . ($x['bateuMeta'] ? ' *' : ''), (string)$x['pedidos'], 'R$ '.number_format($x['total'],2,',','.'),
+            $x['meta'] > 0 ? 'R$ '.number_format($x['meta'],2,',','.') : '-',
+            $x['percMeta'] !== null ? number_format($x['percMeta'],1,',','.').'%' : '-',
+            number_format($x['percAplicado'],2,',','.').'%', 'R$ '.number_format($x['comissao'],2,',','.'),
+        ]);
+    }
+    if (!$cl) { $pdf->SetFont('Arial','I',9); $pdf->cor('muted'); $pdf->Cell(0,10,adPdfTxt('Nenhum vendedor encontrado.'),'B',1,'C'); $pdf->cor('text'); }
+    $pdf->totalTabela(['Total', (string)array_sum(array_column($cl,'pedidos')), 'R$ '.number_format($tv,2,',','.'), 'R$ '.number_format($tm,2,',','.'), '', '', 'R$ '.number_format($tc,2,',','.')]);
+    $pdf->fechaTabela();
+    if (array_filter($cl, fn($x) => $x['bateuMeta'])) { $pdf->SetFont('Arial','I',7.5); $pdf->cor('muted'); $pdf->Cell(0,5,adPdfTxt('* meta do mês atingida'),0,1,'L'); $pdf->cor('text'); }
+
+    if ($idVendPdf) {
+        $peds = comissaoPedidosVendedor($idEmpresa, $anoSelecionado, (int)$mesSelecionado, $idVendPdf);
+        $pdf->Ln(3);
+        $pdf->secao('Pedidos do vendedor');
+        $pdf->iniciaTabela([['Pedido', 18, 'C'], ['Data', 22, 'C'], ['Cliente', 0, 'L'], ['Placa', 24, 'C'], ['Status', 26, 'C'], ['Total', 28, 'R']]);
+        $tp = 0;
+        foreach ($peds as $pd) {
+            $tp += (float)$pd['Total'];
+            $pdf->linhaTabela(['#'.$pd['id'], dataBR($pd['Data']), $pd['Cliente'] ?? '-', $pd['PlacaVeiculo'] ?: '-', COMISSAO_STATUS_NOMES[(int)$pd['Status']] ?? '', 'R$ '.number_format($pd['Total'],2,',','.')]);
+        }
+        $pdf->totalTabela([count($peds).' ped.', '', '', '', '', 'R$ '.number_format($tp,2,',','.')]);
+        $pdf->fechaTabela();
+    }
+    $pdf->Ln(3);
+    $pdf->resumoDireita('Total de comissões', 'R$ '.number_format($tc,2,',','.'), 'success');
 }
 
 /* ================= SERVIÇOS POR CLIENTE ================= */

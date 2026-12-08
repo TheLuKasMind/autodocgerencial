@@ -238,9 +238,11 @@ table { border-collapse: collapse; width: 100%; }
     background: rgba(15,23,42,.45);
     z-index: 1500;
     opacity: 0;
-    transition: opacity .25s ease;
+    pointer-events: none;      /* invisível = não pode bloquear cliques (bug no celular) */
+    visibility: hidden;
+    transition: opacity .25s ease, visibility .25s;
 }
-.sidebar-overlay.show { opacity: 1; }
+.sidebar-overlay.show { opacity: 1; pointer-events: auto; visibility: visible; }
 
 /* Botão menu mobile */
 .mobile-menu-btn {
