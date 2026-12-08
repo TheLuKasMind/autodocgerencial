@@ -3,7 +3,8 @@
 require_once __DIR__ . '/gerencial/vendor/autoload.php';
 require_once __DIR__ . '/gerencial/base/verificaPlano.php';
 require_once __DIR__ . '/gerencial/base/ambiente.php';
-require_once __DIR__ . '/gerencial/base/connection.php';   
+require_once __DIR__ . '/gerencial/base/connection.php';
+require_once __DIR__ . '/gerencial/base/segredos.php';   
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -15,7 +16,7 @@ if (!isset($_SESSION['AdminGeral']) || $_SESSION['AdminGeral'] != 1) {
 }
 
 $client = new Google\Client();
-$client->setAuthConfig(__DIR__ . '/gerencial/admin/oauth-credentials.json');
+$client->setAuthConfig(arquivoCredenciaisDrive());
 $client->addScope(Google\Service\Drive::DRIVE);
 
 if ($DEBUG_LOCAL === 1){
@@ -26,12 +27,11 @@ if ($DEBUG_LOCAL === 1){
 
 $client->setAccessType('offline');
 
-$tokenPath = __DIR__ . '/gerencial/admin/token.json';
 
 if (isset($_GET['code'])) {
     try {
         $accessToken = $client->fetchAccessTokenWithAuthCode($_GET['code']);
-        file_put_contents($tokenPath, json_encode($accessToken, JSON_PRETTY_PRINT));
+        salvaTokenDrive($accessToken);
         
         // Salva o token no banco também (opcional)
         ExSqlNET("UPDATE config SET GoogleDriveLink = ?, GoogleDriveValidade = NOW() WHERE id = 1", 

@@ -8,7 +8,8 @@ $ambiente = $DEBUG_LOCAL;
 $tokenValido = false;
 $tokenExpiraEm = null;
 
-$arquivoToken = __DIR__ . '/token.json'; 
+require_once __DIR__ . '/../base/segredos.php';
+$arquivoToken = arquivoTokenDrive();
 
 if (file_exists($arquivoToken)) {
     $token = json_decode(file_get_contents($arquivoToken), true);

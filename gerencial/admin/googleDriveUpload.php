@@ -1,6 +1,7 @@
 <?php
 
 require_once './vendor/autoload.php';
+require_once __DIR__ . '/../base/segredos.php';
 
 function logBackup($mensagem)
 {
@@ -22,13 +23,13 @@ function enviarBackupGoogleDrive(string $arquivoZip): bool
         }
 
         $client = new Google\Client();
-        $client->setAuthConfig(__DIR__ . '/oauth-credentials.json');  // ← Mudado
+        $client->setAuthConfig(arquivoCredenciaisDrive());
         $client->addScope(Google\Service\Drive::DRIVE);
 
         // Carrega o token gerado
-        $tokenPath = __DIR__ . '/token.json';
+        $tokenPath = arquivoTokenDrive();
         if (!file_exists($tokenPath)) {
-            throw new Exception("token.json não encontrado. Rode o gerar-token.php primeiro.");
+            throw new Exception("Token do Google Drive não encontrado. Autentique na tela de Backup.");
         }
 
         $accessToken = json_decode(file_get_contents($tokenPath), true);
@@ -38,7 +39,7 @@ function enviarBackupGoogleDrive(string $arquivoZip): bool
         if ($client->isAccessTokenExpired()) {
             if ($client->getRefreshToken()) {
                 $client->fetchAccessTokenWithRefreshToken($client->getRefreshToken());
-                file_put_contents($tokenPath, json_encode($client->getAccessToken()));
+                salvaTokenDrive($client->getAccessToken());
             } else {
                 throw new Exception("Refresh token não disponível. Gere o token novamente.");
             }

@@ -1,0 +1,4 @@
+# Bloqueia acesso pela web a arquivos sensíveis (tokens, credenciais, logs, backups)
+<FilesMatch "\.(json|log|sql|zip|txt)$">
+    Require all denied
+</FilesMatch>

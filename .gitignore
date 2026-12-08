@@ -1,0 +1,8 @@
+# Segredos / dados sensíveis — nunca versionar
+gerencial/admin/token.json
+gerencial/admin/oauth-credentials.json
+gerencial/admin/backup_google_drive.log
+gerencial/admin/backups_temp/*
+!gerencial/admin/backups_temp/.htaccess
+gerencial/base/privado/
+gerencial/logs/*.txt
