@@ -318,7 +318,7 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
 .td-valor     { font-weight: 700; text-align: right; white-space: nowrap; }
 .td-lucro     { text-align: right; font-size: 12px; white-space: nowrap; }
 .td-itens     { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
-.td-obs       { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+.td-obs       { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
 
 /* Badge processo pulsando */
 @keyframes pulse-process { 0%,100%{ box-shadow: 0 0 0 0 rgba(217,119,6,.4); } 60%{ box-shadow: 0 0 0 6px rgba(217,119,6,0); } }
@@ -570,19 +570,18 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                 <thead>
                     <tr>
                         <th style="width:40px;"></th>
-                        <th style="width:60px;">#</th>
                         <th style="width:90px;">Data</th>
                         <th>Cliente</th>
                         <th>Pagador</th>
                         <th>Itens</th>
+                        <th style="width:240px;">Observação</th>
                         <th style="width:130px;">Veículo / Placa</th>
-                        <th style="text-align:center;width:100px;">Processo</th>
-                        <th style="text-align:center;width:100px;">Status</th>
+                        <th style="text-align:center;width:78px;">Processo</th>
+                        <th style="text-align:center;width:84px;">Status</th>
                         <th style="text-align:right;width:110px;">Valor</th>
                         <?php if (!$naoVerFinanceiro): ?>
                         <th style="text-align:right;width:90px;">Lucro</th>
                         <?php endif; ?>
-                        <th style="width:50px;"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -602,7 +601,6 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                                    onclick="event.stopPropagation(); atualizarSelecao();"
                                    style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;">
                         </td>
-                        <td style="font-size:12px;color:var(--text-muted);font-weight:600;"><?= $row['Codigo'] ?></td>
                         <td style="font-size:12px;white-space:nowrap;"><?= date('d/m/Y', strtotime($row['Data'])) ?></td>
                         <td>
                             <div class="td-cliente"><?= htmlspecialchars($row['ClienteNome']??'') ?></div>
@@ -614,6 +612,7 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                         <td class="td-itens" title="<?= htmlspecialchars($row['Itens']??'') ?>">
                             <?= htmlspecialchars($row['Itens']??'') ?>
                         </td>
+                        <td class="td-obs" title="<?= htmlspecialchars($row['Obs'] ?? '') ?>"><?= htmlspecialchars($row['Obs'] ?? '') ?: '<span style="color:var(--text-subtle);">—</span>' ?></td>
                         <td class="td-veiculo">
                             <?php if (!empty($row['PlacaVeiculo'])): ?>
                             <span style="font-family:monospace;font-weight:700;color:var(--text);letter-spacing:.5px;">
@@ -642,16 +641,11 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
                             R$&nbsp;<?= number_format($row['Lucro']??0,2,',','.') ?>
                         </td>
                         <?php endif; ?>
-                        <td onclick="event.stopPropagation()">
-                            <a href="Pedido?id=<?= $row['id'] ?>" class="btn btn-sm btn-ghost btn-icon" title="Abrir">
-                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                            </a>
-                        </td>
                     </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="<?= $naoVerFinanceiro ? 10 : 11 ?>">
+                        <td colspan="<?= $naoVerFinanceiro ? 9 : 10 ?>">
                             <div class="empty-state">
                                 <i class="fa-solid fa-cart-shopping"></i>
                                 <h3>Nenhum pedido encontrado</h3>
