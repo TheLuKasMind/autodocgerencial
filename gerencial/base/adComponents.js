@@ -278,7 +278,22 @@
 
     /* ── Modal genérico (.modal-backdrop) ── */
     w.AdModal = {
-        open: function (id) { var el = d.getElementById(id); if (el) { el.classList.add('show'); el.style.display = 'flex'; d.body.classList.add('ad-modal-open'); } },
+        open: function (id) {
+            var el = d.getElementById(id); if (!el) return;
+            el.classList.add('show'); el.style.display = 'flex'; d.body.classList.add('ad-modal-open');
+            if (!el.dataset.adFora) {   // clicar fora da caixa (no fundo escuro) fecha o modal
+                el.dataset.adFora = '1';
+                var inicioFora = false;  // só fecha se o clique começou E terminou no fundo (evita fechar ao arrastar seleção de texto)
+                el.addEventListener('mousedown', function (e) { inicioFora = (e.target === el); });
+                el.addEventListener('click', function (e) { if (e.target === el && inicioFora && el.dataset.fecharFora !== '0') w.AdModal.close(id); inicioFora = false; });
+            }
+        },
         close: function (id) { var el = d.getElementById(id); if (el) { el.classList.remove('show'); el.style.display = 'none'; d.body.classList.remove('ad-modal-open'); } }
     };
+    // Esc fecha o modal aberto
+    d.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        var abertos = d.querySelectorAll('.modal-backdrop.show');
+        if (abertos.length) { var ult = abertos[abertos.length - 1]; if (ult.id && ult.dataset.fecharFora !== '0') w.AdModal.close(ult.id); }
+    });
 })(window, document);
