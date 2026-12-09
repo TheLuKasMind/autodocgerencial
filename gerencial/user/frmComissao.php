@@ -327,7 +327,7 @@ $statusTxt = implode(', ', array_map(fn($s) => COMISSAO_STATUS_NOMES[$s], $cfgCo
                 </div>
                 <div class="cm-modal-sec"><i class="fa-solid fa-percent"></i> Comissão e meta</div>
                 <div class="form-grid">
-                    <div class="form-group col-4"><label class="form-label">Comissão *</label><div class="cm-input-ad"><input type="text" name="PercComissao" id="vPerc" class="form-control" inputmode="decimal" placeholder="5,00" data-mask="perc" required><span>%</span></div></div>
+                    <div class="form-group col-4"><label class="form-label">Comissão</label><div class="cm-input-ad"><input type="text" name="PercComissao" id="vPerc" class="form-control" inputmode="decimal" placeholder="Opcional" data-mask="perc"><span>%</span></div></div>
                     <div class="form-group col-4"><label class="form-label">Meta mensal padrão</label><div class="cm-input-ad cm-pre"><span>R$</span><input type="text" name="MetaMensal" id="vMeta" class="form-control" inputmode="numeric" placeholder="0,00" data-mask="moeda"></div></div>
                     <div class="form-group col-4"><label class="form-label">% ao bater a meta</label><div class="cm-input-ad"><input type="text" name="PercComissaoMeta" id="vPercMeta" class="form-control" inputmode="decimal" placeholder="Vazio = mesmo %" data-mask="perc"><span>%</span></div></div>
                     <div class="form-group col-12"><div class="form-hint" id="vSimula"></div></div>
@@ -451,7 +451,7 @@ function abrirVendedor(v){
     document.getElementById('vDoc').value = mascaraDoc(v.Documento || '');
     document.getElementById('vTel').value = mascaraTel(v.Telefone || '');
     document.getElementById('vEmail').value = v.Email || '';
-    document.getElementById('vPerc').value = v.id ? fmt(v.PercComissao) : '';
+    document.getElementById('vPerc').value = (v.id && Number(v.PercComissao) > 0) ? fmt(v.PercComissao).replace(/,00$/,'') : '';
     document.getElementById('vMeta').value = v.id && Number(v.MetaMensal) > 0 ? fmt(v.MetaMensal) : '';
     document.getElementById('vPercMeta').value = v.PercComissaoMeta != null ? fmt(v.PercComissaoMeta) : '';
     document.getElementById('vUser').value = v.idUser || '';
@@ -466,7 +466,7 @@ function abrirVendedor(v){
 function num(v){ v=String(v||'').trim(); if(!v) return null; if(v.indexOf(',')>=0) v=v.replace(/\./g,'').replace(',','.'); var n=parseFloat(v); return isNaN(n)?null:n; }
 function simular(){
     var p=num(document.getElementById('vPerc').value), m=num(document.getElementById('vMeta').value), pm=num(document.getElementById('vPercMeta').value), el=document.getElementById('vSimula');
-    if(p===null){ el.innerHTML=''; return; }
+    if(p===null){ el.innerHTML='<i class="fa-solid fa-circle-info"></i> Sem % padrão: a comissão será informada em cada pedido (em R$ ou %).'; return; }
     var ex = m || 10000, t = '<i class="fa-solid fa-calculator"></i> Exemplo: vendendo '+brl(ex)+' no mês, a comissão é <b>'+brl(ex*p/100)+'</b>';
     if(m && pm!==null) t += '; ao bater a meta de '+brl(m)+' passa a <b>'+pm.toLocaleString('pt-BR')+'%</b> sobre o total ('+brl(m*pm/100)+').';
     el.innerHTML = t + (m && pm!==null ? '' : '.');
