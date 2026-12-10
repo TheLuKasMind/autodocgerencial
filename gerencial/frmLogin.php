@@ -933,6 +933,13 @@ foreach ($slides as $i => $sl): ?>
 </script>
 
 
+<!-- ══ Loading: criando a empresa ══ -->
+<div id="loadingCadastro" style="position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(15,15,20,.65);backdrop-filter:blur(2px);color:#fff;text-align:center;">
+    <i class="fa-solid fa-circle-notch fa-spin" style="font-size:42px;color:var(--primary);"></i>
+    <div style="font-size:17px;font-weight:600;">Criando sua empresa...</div>
+    <div style="font-size:13px;opacity:.8;">Aguarde, você será levado ao sistema em instantes.</div>
+</div>
+
 <!-- ══ Modal PIX ══ -->
 <div id="modalPix" class="modal-backdrop" onclick="if(event.target===this)fecharPix()">
     <div class="modal-box pix-box" onclick="event.stopPropagation()">
@@ -1089,6 +1096,13 @@ function pixConfirmado() {
     st.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Pagamento confirmado!</span>';
 }
 
+/* ── Loading ao criar a empresa (cupom ou PIX pago) ── */
+function mostrarLoadingCadastro() {
+    var m = document.getElementById('modalPix'); if (m) m.classList.remove('show');
+    document.getElementById('loadingCadastro').style.display = 'flex';
+}
+window.addEventListener('pageshow', function(){ document.getElementById('loadingCadastro').style.display = 'none'; });
+
 /* ── Cupom de acesso: cadastro sem PIX ── */
 var cupomAplicado = null;
 function cupomMsg(txt, ok) {
@@ -1130,7 +1144,7 @@ function iniciarPagamento() {
         alert('Aceite os Termos de Uso para continuar.'); return;
     }
     if (!planoSelecionado) { alert('Selecione um plano.'); return; }
-    if (cupomAplicado) { document.getElementById('btnSubmitCadastro').click(); return; }
+    if (cupomAplicado) { mostrarLoadingCadastro(); document.getElementById('btnSubmitCadastro').click(); return; }
     document.getElementById('cupomCadastro').value = ''; // pagamento via PIX não leva cupom
 
     var dados = new FormData(form);
@@ -1175,7 +1189,7 @@ function iniciarConsulta() {
                 pixConfirmado();
                 idCobrancaPix = null;
                 setTimeout(function(){
-                    document.getElementById('modalPix').classList.remove('show');
+                    mostrarLoadingCadastro();
                     document.getElementById('btnSubmitCadastro').click();
                 }, 1200);
             }
