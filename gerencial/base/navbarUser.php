@@ -213,6 +213,8 @@ document.addEventListener('DOMContentLoaded', function(){
                 <i class="fa-solid fa-gauge-high"></i> Gerencial</a></li>
             <li data-nav="planos assinatura"><a href="/gerencial/Planos" class="<?= navActive(['gerencial/Planos'], $currentUrl) ?>">
                 <i class="fa-solid fa-credit-card"></i> Planos</a></li>
+            <li data-nav="cupons acesso cadastro"><a href="/gerencial/Cupons" class="<?= navActive(['gerencial/Cupons'], $currentUrl) ?>">
+                <i class="fa-solid fa-ticket"></i> Cupons</a></li>
             <li data-nav="backup banco dados"><a href="/gerencial/Backup" class="<?= navActive(['gerencial/Backup'], $currentUrl) ?>">
                 <i class="fa-solid fa-database"></i> Backup</a></li>
             <?php endif; ?>

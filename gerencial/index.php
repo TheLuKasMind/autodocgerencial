@@ -174,6 +174,10 @@ switch ($url) {
         break;
 
     //PLANOS==============
+    case 'gerencial/Cupons':
+        require 'admin/frmCupons.php';
+        break;
+
     case 'gerencial/Planos':
         require 'admin/frmPlanos.php';
         break;

@@ -2109,14 +2109,11 @@ function Asaas_ExcluirCliente($id)
         'body' => json_decode($response, true)
     ];
 }
-function LiberarSistema($idEmpresa, $idCobranca = null)
+function pagamentoPlanoCriaTabela()
 {
     global $dbGeralNET;
-    $idEmpresa = (int)$idEmpresa;
-    if ($idEmpresa <= 0) return "Empresa não informada";
-
-    try {
-        // Evita somar 2x a mesma cobrança (polling + webhook / várias abas)
+    static $ok = false;
+    if ($ok) return;
         $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS empresa_pagamento_plano (
             id INT AUTO_INCREMENT PRIMARY KEY,
             idEmpresa INT NOT NULL,
@@ -2126,6 +2123,18 @@ function LiberarSistema($idEmpresa, $idCobranca = null)
             DataCad DATETIME NOT NULL,
             UNIQUE KEY uk_cobranca (idCobranca)
         )");
+    $ok = true;
+}
+
+function LiberarSistema($idEmpresa, $idCobranca = null)
+{
+    global $dbGeralNET;
+    $idEmpresa = (int)$idEmpresa;
+    if ($idEmpresa <= 0) return "Empresa não informada";
+
+    try {
+        // Evita somar 2x a mesma cobrança (polling + webhook / várias abas)
+        pagamentoPlanoCriaTabela();
         if ($idCobranca) {
             $ja = ExSqlNET("SELECT id FROM empresa_pagamento_plano WHERE idCobranca = ? LIMIT 1", null, [$idCobranca]);
             if (!empty($ja)) return ""; // já liberado
@@ -2161,6 +2170,59 @@ function LiberarSistema($idEmpresa, $idCobranca = null)
         if ($e instanceof PDOException && $e->getCode() == '23000') return "";
         return $e->getMessage();
     }
+}
+
+//=====================================================================
+//  CUPONS DE ACESSO (cadastro sem PIX, acesso por X dias)
+//=====================================================================
+function cupomCriaTabelas()
+{
+    global $dbGeralNET;
+    static $ok = false;
+    if ($ok) return;
+    $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS cupom (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        Codigo VARCHAR(40) NOT NULL,
+        Dias INT NOT NULL,
+        LimiteUsos INT NULL,
+        Usos INT NOT NULL DEFAULT 0,
+        ValidoAte DATE NULL,
+        Ativo TINYINT(1) NOT NULL DEFAULT 1,
+        Descricao VARCHAR(150) NULL,
+        DataCad DATETIME NOT NULL,
+        UNIQUE KEY uk_codigo (Codigo)
+    )");
+    $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS cupom_uso (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        idCupom INT NOT NULL,
+        idEmpresa INT NOT NULL,
+        Codigo VARCHAR(40) NOT NULL,
+        Dias INT NOT NULL,
+        DataUso DATETIME NOT NULL,
+        KEY ix_cupom (idCupom)
+    )");
+    $ok = true;
+}
+
+function cupomNormaliza($codigo)
+{
+    return strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', (string)$codigo));
+}
+
+/** Retorna ['ok'=>true,'cupom'=>[...]] ou ['ok'=>false,'mensagem'=>'...']. $travar = SELECT ... FOR UPDATE (usar dentro de transação) */
+function cupomValida($codigo, $travar = false)
+{
+    cupomCriaTabelas();
+    $codigo = cupomNormaliza($codigo);
+    if ($codigo === '') return ['ok' => false, 'mensagem' => 'Informe o cupom.'];
+    $c = ExSqlNET("SELECT * FROM cupom WHERE Codigo = ? LIMIT 1" . ($travar ? " FOR UPDATE" : ""), null, [$codigo]);
+    if (empty($c)) return ['ok' => false, 'mensagem' => 'Cupom inválido.'];
+    $c = $c[0];
+    if ((int)$c['Ativo'] !== 1) return ['ok' => false, 'mensagem' => 'Cupom inativo.'];
+    if (!empty($c['ValidoAte']) && $c['ValidoAte'] < date('Y-m-d')) return ['ok' => false, 'mensagem' => 'Cupom expirado.'];
+    if ($c['LimiteUsos'] !== null && $c['LimiteUsos'] !== '' && (int)$c['Usos'] >= (int)$c['LimiteUsos']) return ['ok' => false, 'mensagem' => 'Cupom esgotado.'];
+    $c['Dias'] = max(1, min(30, (int)$c['Dias']));
+    return ['ok' => true, 'cupom' => $c];
 }
 
 //=====================================================================

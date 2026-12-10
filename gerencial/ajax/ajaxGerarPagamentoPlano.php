@@ -50,6 +50,15 @@ $valorAdicional = ($totalUsuarios - 1) * $valorUsuarioAdicional;
 
 $valorPlano = $plano['Valor'] + $valorAdicional;
 
+$modoCadastro = (($_POST['modo'] ?? '') === 'cadastro');
+
+// Conta ADMIN (AdminGeral) com empresa já cadastrada e vencida: PIX de R$ 5,00
+// (flag definida no servidor pelo frmLogin; não vem do navegador)
+if (!$modoCadastro && !empty($_SESSION['renovacaoAdmin']) && !empty($_SESSION['idEmpresa'])
+    && (int)$_SESSION['renovacaoAdmin'] === (int)$_SESSION['idEmpresa']) {
+    $valorPlano = 5.00;
+}
+
 
 if (isset($_POST['id_Asaas']) && $_POST['id_Asaas'] <> '' ) {
     $cliente['body']['id'] = $_POST['id_Asaas'];
@@ -78,11 +87,22 @@ $cobranca = Asaas_CriaCobranca(
     $valorPlano,
     "PIX",
     "PAGAMENTO MENSALIDADE AUTODOC",
-    !empty($_SESSION['idEmpresa']) ? 'EMP-' . (int)$_SESSION['idEmpresa'] : null
+    (!$modoCadastro && !empty($_SESSION['idEmpresa'])) ? 'EMP-' . (int)$_SESSION['idEmpresa'] : null
 );
 
 // Pra excluir depois, caso o usuário cancele a cobrança
 $_SESSION['id_CobrancaAsaasQrCode'] = $cobranca['body']['id'];
+
+// Cadastro novo: guarda no servidor o que foi cobrado, para o frmLogin conferir o pagamento
+if ($modoCadastro) {
+    $_SESSION['cadastroPix'] = [
+        'idCobranca'    => $cobranca['body']['id'] ?? '',
+        'idPlano'       => (int)$plano['id'],
+        'totalUsuarios' => $totalUsuarios,
+        'valor'         => round((float)$valorPlano, 2),
+        'customer'      => $cliente['body']['id'] ?? '',
+    ];
+}
 
 // qr code
 $qrCode = Asaas_CobrancaQrCode(

@@ -144,10 +144,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$modoCadastro) {
                         if (!empty($usuario['idEmpresa'])) {
                             $_SESSION['idEmpresa'] = $usuario['idEmpresa'];
                         }
+                        // Admin: renovação da empresa vencida sai por R$ 5,00 (ajaxGerarPagamentoPlano)
+                        if ((int)$usuario['AdminGeral'] === 1) {
+                            $_SESSION['renovacaoAdmin'] = (int)$usuario['idEmpresa'];
+                        } else {
+                            unset($_SESSION['renovacaoAdmin']);
+                        }
  
                     } else {
 
                         /* ===== LOGIN OK ===== */
+                        unset($_SESSION['renovacaoAdmin']);
 
                         $_SESSION['usuario_id']   = $usuario['id'];
                         $_SESSION['usuario_nome'] = $usuario['nome'];
@@ -244,6 +251,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $modoCadastro) {
     $cidadeEmpresa = trim($_POST['cidadeNome'] ?? '');
 
     $id_Asaas = trim($_POST['id_Asaas'] ?? '');
+    $cupomCodigo = cupomNormaliza($_POST['cupom'] ?? '');
+    $cobrancaCadastro = null;
+    if ($cupomCodigo !== '') {
+        $rc = cupomValida($cupomCodigo);
+        if (!$rc['ok']) $erro = $rc['mensagem'];
+    } else {
+        // Sem cupom: só cadastra com PIX pago e confirmado no Asaas
+        $pix = $_SESSION['cadastroPix'] ?? null;
+        if (empty($pix['idCobranca'])) {
+            $erro = 'Pagamento não encontrado. Gere o PIX e conclua o pagamento para cadastrar.';
+        } elseif ($DEBUG_LOCAL != 1) {
+            $rp = Asaas_PagamentoStatus($pix['idCobranca']);
+            $pg = $rp['body'] ?? [];
+            if (!in_array($pg['status'] ?? '', ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'], true)) {
+                $erro = 'O pagamento ainda não foi confirmado. Aguarde a confirmação do PIX.';
+            } elseif (round((float)($pg['value'] ?? 0), 2) < $pix['valor'] || (!empty($pix['customer']) && ($pg['customer'] ?? '') !== $pix['customer'])) {
+                $erro = 'Pagamento não confere com o plano escolhido. Contate o suporte.';
+            }
+        }
+        if ($erro === '') pagamentoPlanoCriaTabela();
+        if ($erro === '' && !empty(ExSqlNET("SELECT id FROM empresa_pagamento_plano WHERE idCobranca = ? LIMIT 1", null, [$pix['idCobranca']]))) {
+            $erro = 'Este pagamento já foi usado em um cadastro.';
+        }
+        if ($erro === '') {
+            $cobrancaCadastro = $pix;
+            // plano, usuários e cliente Asaas valem o que foi PAGO, não o que veio no formulário
+            $plano = $cobrancaCadastro['idPlano'];
+            $_POST['totalUsuarios'] = $cobrancaCadastro['totalUsuarios'];
+            if (!empty($cobrancaCadastro['customer'])) $id_Asaas = $cobrancaCadastro['customer'];
+        }
+    }
 
     $documentoVerificar = preg_replace('/\D/', '', $_POST['documento'] ?? '');
     if (!empty($documentoVerificar)) {
@@ -286,12 +324,22 @@ $sqlVerifica = "SELECT id FROM empresa WHERE REPLACE(REPLACE(REPLACE(REPLACE(doc
         if ($erro == '') {
 
             $senhaHash = password_hash($senhaUser, PASSWORD_DEFAULT);
+            if ($cupomCodigo !== '') cupomCriaTabelas(); // DDL fora da transação
+            else pagamentoPlanoCriaTabela();
 
             try {
 
                 $dbGeralNET->beginTransaction();
 
                 $validade = date('Y-m-d', strtotime('+1 month'));
+                $cupomUsado = null;
+                if ($cupomCodigo !== '') {
+                    // revalida travando a linha (evita estourar o limite de usos com cadastros simultâneos)
+                    $rc = cupomValida($cupomCodigo, true);
+                    if (!$rc['ok']) throw new Exception($rc['mensagem']);
+                    $cupomUsado = $rc['cupom'];
+                    $validade = date('Y-m-d', strtotime('+' . (int)$cupomUsado['Dias'] . ' days'));
+                }
                 // $totalUsuariosEmpresa =  max(1, (int)($_POST['totalUsuarios'] ?? 1));
                 $totalUsuariosEmpresa =  (int) $_POST['totalUsuarios'] ?? $config['limite_usuarios'];
 
@@ -317,6 +365,17 @@ $sqlVerifica = "SELECT id FROM empresa WHERE REPLACE(REPLACE(REPLACE(REPLACE(doc
 
                 $idEmpresa = $dbGeralNET->lastInsertId();
 
+                if ($cobrancaCadastro) {
+                    // marca a cobrança como usada (UNIQUE: não serve para outro cadastro nem para renovar)
+                    $dbGeralNET->prepare("INSERT INTO empresa_pagamento_plano (idEmpresa, idCobranca, ValidadeAnterior, ValidadeNova, DataCad) VALUES (?, ?, NULL, ?, NOW())")
+                        ->execute([$idEmpresa, $cobrancaCadastro['idCobranca'], $validade]);
+                }
+                if ($cupomUsado) {
+                    $dbGeralNET->prepare("UPDATE cupom SET Usos = Usos + 1 WHERE id = ?")->execute([$cupomUsado['id']]);
+                    $dbGeralNET->prepare("INSERT INTO cupom_uso (idCupom, idEmpresa, Codigo, Dias, DataUso) VALUES (?, ?, ?, ?, NOW())")
+                        ->execute([$cupomUsado['id'], $idEmpresa, $cupomUsado['Codigo'], (int)$cupomUsado['Dias']]);
+                }
+
                 // INSERE USUÁRIO ADMIN
                 $stmt = $dbGeralNET->prepare("
                     INSERT INTO user 
@@ -332,6 +391,7 @@ $sqlVerifica = "SELECT id FROM empresa WHERE REPLACE(REPLACE(REPLACE(REPLACE(doc
                 ]);
 
                 $dbGeralNET->commit();
+                unset($_SESSION['cadastroPix']);
 
                 enviaEmailBoasVindas($emailUser);
                 
@@ -350,8 +410,10 @@ $sqlVerifica = "SELECT id FROM empresa WHERE REPLACE(REPLACE(REPLACE(REPLACE(doc
 
             } catch (Exception $e) {
 
-                $dbGeralNET->rollBack();
-                $erro = "Erro ao cadastrar, contato o adminstrador. Erro:" . $e;
+                if ($dbGeralNET->inTransaction()) $dbGeralNET->rollBack();
+                $erro = ($cupomCodigo !== '' && strpos($e->getMessage(), 'Cupom') === 0)
+                    ? $e->getMessage()
+                    : "Erro ao cadastrar, contato o adminstrador. Erro:" . $e;
             }
         }
     }
@@ -729,6 +791,21 @@ html,body{min-height:100vh;}
 
                     <input type="hidden" name="id_Asaas" id="id_Asaas_cad">
 
+                    <!-- Cupom de acesso -->
+                    <div class="form-group">
+                        <label class="form-label-login">Cupom de acesso <span style="font-weight:400;color:var(--text-muted);">(opcional)</span></label>
+                        <div style="display:flex;gap:8px;">
+                            <div class="input-icon" style="flex:1;">
+                                <i class="fa-solid fa-ticket"></i>
+                                <input type="text" name="cupom" id="cupomCadastro" class="form-control" maxlength="40"
+                                       placeholder="Tem um cupom? Digite aqui" style="text-transform:uppercase;"
+                                       oninput="cupomAlterado()">
+                            </div>
+                            <button type="button" class="btn btn-outline" id="btnAplicarCupom" onclick="aplicarCupom()">Aplicar</button>
+                        </div>
+                        <div id="cupomMsg" style="font-size:12px;margin-top:6px;display:none;"></div>
+                    </div>
+
                     <!-- Contrato -->
                     <div style="margin-bottom:16px;">
                         <label class="form-check" style="font-size:12px;color:var(--text-muted);cursor:pointer;">
@@ -741,7 +818,7 @@ html,body{min-height:100vh;}
                         </label>
                     </div>
 
-                    <button type="button" class="btn-login" onclick="iniciarPagamento()">
+                    <button type="button" class="btn-login" id="btnContinuarCadastro" onclick="iniciarPagamento()">
                         <i class="fa-solid fa-qrcode"></i> Continuar — Pagar via PIX
                     </button>
 
@@ -1012,6 +1089,40 @@ function pixConfirmado() {
     st.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Pagamento confirmado!</span>';
 }
 
+/* ── Cupom de acesso: cadastro sem PIX ── */
+var cupomAplicado = null;
+function cupomMsg(txt, ok) {
+    var el = document.getElementById('cupomMsg');
+    el.style.display = txt ? 'block' : 'none';
+    el.style.color = ok ? 'var(--success, #16a34a)' : 'var(--danger, #dc2626)';
+    el.innerHTML = txt ? '<i class="fa-solid ' + (ok ? 'fa-circle-check' : 'fa-circle-exclamation') + '"></i> <span>' + txt + '</span>' : '';
+}
+function atualizarBotaoCadastro() {
+    var b = document.getElementById('btnContinuarCadastro');
+    b.innerHTML = cupomAplicado
+        ? '<i class="fa-solid fa-ticket"></i> Criar conta com cupom (' + cupomAplicado.dias + ' dias grátis)'
+        : '<i class="fa-solid fa-qrcode"></i> Continuar — Pagar via PIX';
+}
+function cupomAlterado() {
+    if (cupomAplicado) { cupomAplicado = null; atualizarBotaoCadastro(); }
+    cupomMsg('', true);
+}
+function aplicarCupom() {
+    var cod = document.getElementById('cupomCadastro').value.trim();
+    if (!cod) { cupomMsg('Digite o cupom.', false); return; }
+    var dados = new FormData(); dados.append('cupom', cod);
+    fetch('ajax/ajaxValidarCupom.php', { method:'POST', body:dados })
+        .then(function(r){ return r.json(); })
+        .then(function(ret){
+            if (!ret.ok) { cupomAplicado = null; atualizarBotaoCadastro(); cupomMsg(ret.mensagem || 'Cupom inválido.', false); return; }
+            cupomAplicado = ret;
+            document.getElementById('cupomCadastro').value = ret.codigo;
+            cupomMsg('Cupom aplicado: acesso por ' + ret.dias + ' dias (até ' + ret.validade + '), sem pagamento agora.', true);
+            atualizarBotaoCadastro();
+        })
+        .catch(function(){ cupomMsg('Erro ao validar o cupom.', false); });
+}
+
 function iniciarPagamento() {
     var form = document.getElementById('formCadastro');
     if (!form.checkValidity()) { form.reportValidity(); return; }
@@ -1019,9 +1130,12 @@ function iniciarPagamento() {
         alert('Aceite os Termos de Uso para continuar.'); return;
     }
     if (!planoSelecionado) { alert('Selecione um plano.'); return; }
+    if (cupomAplicado) { document.getElementById('btnSubmitCadastro').click(); return; }
+    document.getElementById('cupomCadastro').value = ''; // pagamento via PIX não leva cupom
 
     var dados = new FormData(form);
     dados.set('idPlano', planoSelecionado);
+    dados.set('modo', 'cadastro');
 
     fetch('ajax/ajaxGerarPagamentoPlano.php', { method:'POST', body:dados })
         .then(function(r){ return r.json(); })
