@@ -1069,6 +1069,53 @@ function iniciarConsulta() {
     }, 5000);
 }
 
+/* ── Plano vencido: gera o PIX da mensalidade automaticamente após o login ── */
+<?php if ($planoVencido && !empty($empresa)): ?>
+var empresaVencida = <?= json_encode([
+    'idPlano' => $empresa['idPlano'] ?? '', 'totalUsuarios' => max(1, (int)($empresa['LimiteUsuarios'] ?? 1)),
+    'id_Asaas' => $empresa['id_Asaas'] ?? '', 'nome' => $empresa['nome'] ?? '', 'documento' => $empresa['documento'] ?? '', 'email' => $empresa['email'] ?? '',
+], JSON_UNESCAPED_UNICODE) ?>;
+var planoNome = <?= json_encode(($empresa['Plano'] ?? '') ?: 'Plano AutoDoc', JSON_UNESCAPED_UNICODE) ?>;
+function gerarPagamentoPlanoVencido() {
+    var dados = new FormData();
+    for (var k in empresaVencida) dados.append(k, empresaVencida[k]);
+    fetch('ajax/ajaxGerarPagamentoPlano.php', { method:'POST', body:dados, credentials:'same-origin' })
+        .then(function(r){ return r.json(); })
+        .then(function(ret){
+            if (!ret.sucesso) { alert('Não foi possível gerar o PIX: ' + (ret.mensagem || 'contate o suporte.')); return; }
+            idCobrancaPix = ret.idCobranca;
+            document.getElementById('qrValor').textContent = 'R$ ' + ret.valor;
+            var sub = document.querySelector('#modalPix .modal-subtitle'); if (sub) sub.textContent = 'Renovação — ' + planoNome;
+            preencherPix(ret);
+            document.getElementById('modalPix').classList.add('show');
+            iniciarContador();
+            consultarPagamentoVencido();
+        })
+        .catch(function(e){ alert('Erro ao gerar o PIX: ' + e.message); });
+}
+function consultarPagamentoVencido() {
+    clearInterval(intervPag);
+    intervPag = setInterval(function(){
+        fetch('ajax/ajaxStatusPagamento.php', { method:'POST', credentials:'same-origin',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'id='+encodeURIComponent(idCobrancaPix) })
+        .then(function(r){ return r.json(); }).then(function(ret){
+            if (ret.status==='RECEIVED'||ret.status==='CONFIRMED') {
+                clearInterval(intervPag); clearInterval(intervContador);
+                // libera o plano (o servidor confere de novo o pagamento no Asaas)
+                fetch('ajax/ajaxStatusPagamento.php', { method:'POST', credentials:'same-origin',
+                    headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'id='+encodeURIComponent(idCobrancaPix)+'&liberarSistema=1' })
+                .then(function(){
+                    pixConfirmado(); idCobrancaPix = null;
+                    setTimeout(function(){ document.getElementById('modalPix').classList.remove('show');
+                        alert('Pagamento confirmado! Seu plano foi renovado. Faça login novamente.'); location.href = 'Login'; }, 1200);
+                });
+            }
+        }).catch(function(){});
+    }, 5000);
+}
+document.addEventListener('DOMContentLoaded', function(){ setTimeout(gerarPagamentoPlanoVencido, 400); });
+<?php endif; ?>
+
 function fecharPix() {
     document.getElementById('modalPix').classList.remove('show');
     clearInterval(intervPag); clearInterval(intervContador);
