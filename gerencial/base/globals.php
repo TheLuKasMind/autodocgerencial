@@ -18,6 +18,9 @@ $GLOBALS['APP_CHAVE_CRIPTO'] = 'dacfda2ea78e57d766fd9c2aa948260be2f70b89a3d419c4
 /* Token de verificação do Webhook do WhatsApp (colocar o MESMO valor no painel da Meta) */
 $GLOBALS['WHATS_WEBHOOK_TOKEN'] = 'autodoc_wh_d4db0c3d81ff08c7d4c7cd50';
 
+/* Token do Webhook do Asaas (colocar o MESMO valor no campo "Token de autenticação" do webhook no painel do Asaas) */
+$GLOBALS['ASAAS_WEBHOOK_TOKEN'] = 'autodoc_asaas_b91a0878b0f809f839a9baf0';
+
 $config = ExSqlNET("
     SELECT *
     FROM config

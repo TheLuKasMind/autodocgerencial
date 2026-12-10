@@ -2109,25 +2109,57 @@ function Asaas_ExcluirCliente($id)
         'body' => json_decode($response, true)
     ];
 }
-function LiberarSistema($idEmpresa)
+function LiberarSistema($idEmpresa, $idCobranca = null)
 {
     global $dbGeralNET;
-    $validade = date('Y-m-d', strtotime('+1 month'));
-    $dataAlt = date('Y-m-d H:i:s');
-
-    $sql = "UPDATE `empresa`
-        SET ValidadePlano = :ValidadePlano
-        WHERE id = :idEmpresa";
+    $idEmpresa = (int)$idEmpresa;
+    if ($idEmpresa <= 0) return "Empresa não informada";
 
     try {
-        $stmt = $dbGeralNET->prepare($sql);
-        $stmt->execute([
-            ':ValidadePlano'  => $validade,
-            ':idEmpresa'  => $idEmpresa,
-        ]);
-        return ""; 
-    }catch (PDOException $e) {
-        return $e; 
+        // Evita somar 2x a mesma cobrança (polling + webhook / várias abas)
+        $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS empresa_pagamento_plano (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            idEmpresa INT NOT NULL,
+            idCobranca VARCHAR(60) NOT NULL,
+            ValidadeAnterior DATE NULL,
+            ValidadeNova DATE NOT NULL,
+            DataCad DATETIME NOT NULL,
+            UNIQUE KEY uk_cobranca (idCobranca)
+        )");
+        if ($idCobranca) {
+            $ja = ExSqlNET("SELECT id FROM empresa_pagamento_plano WHERE idCobranca = ? LIMIT 1", null, [$idCobranca]);
+            if (!empty($ja)) return ""; // já liberado
+        }
+
+        $emp = ExSqlNET("SELECT e.ValidadePlano, p.Periodo FROM empresa e LEFT JOIN planos p ON p.id = e.Plano WHERE e.id = ? LIMIT 1", null, [$idEmpresa]);
+        if (empty($emp)) return "Empresa não encontrada";
+        $atual = $emp[0]['ValidadePlano'] ?? null;
+
+        // Base = a maior entre hoje e a validade atual (quem paga adiantado não perde dias)
+        $hoje = date('Y-m-d');
+        $base = (!empty($atual) && $atual !== '0000-00-00' && $atual > $hoje) ? $atual : $hoje;
+
+        switch (strtoupper((string)($emp[0]['Periodo'] ?? 'MENSAL'))) {
+            case 'TRIMESTRAL': $inc = '+3 months'; break;
+            case 'ANUAL':      $inc = '+1 year';   break;
+            default:           $inc = '+1 month';
+        }
+        $validade = date('Y-m-d', strtotime($base . ' ' . $inc));
+
+        $dbGeralNET->beginTransaction();
+        if ($idCobranca) {
+            $ins = $dbGeralNET->prepare("INSERT INTO empresa_pagamento_plano (idEmpresa, idCobranca, ValidadeAnterior, ValidadeNova, DataCad) VALUES (?, ?, ?, ?, NOW())");
+            $ins->execute([$idEmpresa, $idCobranca, ($atual && $atual !== '0000-00-00') ? $atual : null, $validade]);
+        }
+        $stmt = $dbGeralNET->prepare("UPDATE empresa SET ValidadePlano = :ValidadePlano WHERE id = :idEmpresa");
+        $stmt->execute([':ValidadePlano' => $validade, ':idEmpresa' => $idEmpresa]);
+        $dbGeralNET->commit();
+        return "";
+    } catch (Throwable $e) {
+        if ($dbGeralNET && $dbGeralNET->inTransaction()) $dbGeralNET->rollBack();
+        // corrida: outra requisição já gravou esta cobrança
+        if ($e instanceof PDOException && $e->getCode() == '23000') return "";
+        return $e->getMessage();
     }
 }
 

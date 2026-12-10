@@ -1104,11 +1104,17 @@ function consultarPagamentoVencido() {
                 // libera o plano (o servidor confere de novo o pagamento no Asaas)
                 fetch('ajax/ajaxStatusPagamento.php', { method:'POST', credentials:'same-origin',
                     headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'id='+encodeURIComponent(idCobrancaPix)+'&liberarSistema=1' })
-                .then(function(){
+                .then(function(r){ return r.json(); })
+                .then(function(lib){
+                    if (lib.status !== 'true') {
+                        alert('Pagamento recebido, mas houve erro ao liberar o acesso: ' + (lib.mensagem || '') + '\nEntre em contato com o suporte.');
+                        return;
+                    }
                     pixConfirmado(); idCobrancaPix = null;
                     setTimeout(function(){ document.getElementById('modalPix').classList.remove('show');
-                        alert('Pagamento confirmado! Seu plano foi renovado. Faça login novamente.'); location.href = 'Login'; }, 1200);
-                });
+                        alert('Pagamento confirmado! Seu plano foi renovado' + (lib.validade ? ' até ' + lib.validade.split('-').reverse().join('/') : '') + '. Faça login novamente.'); location.href = 'Login'; }, 1200);
+                })
+                .catch(function(e){ alert('Pagamento recebido, mas houve erro ao liberar o acesso. Contate o suporte.'); });
             }
         }).catch(function(){});
     }, 5000);
@@ -1120,7 +1126,20 @@ function fecharPix() {
     document.getElementById('modalPix').classList.remove('show');
     clearInterval(intervPag); clearInterval(intervContador);
     if (idCobrancaPix) {
-        fetch('ajax/ajaxCancelarPagamento.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCobrancaPix)+'&naoExcluirCliente=1'});
+        var idCanc = idCobrancaPix;
+        // confere antes: nunca cancelar uma cobrança que já foi paga
+        fetch('ajax/ajaxStatusPagamento.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCanc)})
+        .then(function(r){ return r.json(); }).then(function(ret){
+            if (ret.status==='RECEIVED'||ret.status==='CONFIRMED') {
+                // pago (ex.: o tempo acabou logo depois do pagamento): libera em vez de cancelar
+                if (typeof empresaVencida !== 'undefined') {
+                    fetch('ajax/ajaxStatusPagamento.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCanc)+'&liberarSistema=1'})
+                    .then(function(r){ return r.json(); }).then(function(lib){ if (lib.status==='true') { alert('Pagamento confirmado! Seu plano foi renovado. Faça login novamente.'); location.href='Login'; } });
+                }
+                return;
+            }
+            fetch('ajax/ajaxCancelarPagamento.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+encodeURIComponent(idCanc)+'&naoExcluirCliente=1'});
+        }).catch(function(){});
     }
 }
 </script>

@@ -76,7 +76,9 @@ if (isset($_POST['id_Asaas']) && $_POST['id_Asaas'] <> '' ) {
 $cobranca = Asaas_CriaCobranca(
     $cliente['body']['id'],
     $valorPlano,
-    "PIX"
+    "PIX",
+    "PAGAMENTO MENSALIDADE AUTODOC",
+    !empty($_SESSION['idEmpresa']) ? 'EMP-' . (int)$_SESSION['idEmpresa'] : null
 );
 
 // Pra excluir depois, caso o usuário cancele a cobrança
