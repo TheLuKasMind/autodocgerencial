@@ -484,7 +484,7 @@ if(isset($_POST['marcar_pago']) && !empty($_POST['pedidos'])){
             <p>Registre, consulte e acompanhe os pedidos da sua empresa.</p>
         </div>
         <div class="page-header-actions">
-            <a href="Pedidos/ImprimirLista?<?= http_build_query(array_filter(['dataInicial'=>$dataInicial,'dataFinal'=>$dataFinal,'status'=>$statusFiltro,'cliente'=>$clienteFiltro,'repasse'=>$repasseFiltro,'CondPgto'=>$condicaoFiltro,'pedido'=>$pedidoFiltro,'placa'=>$placaFiltro])) ?>"
+            <a href="Pedidos/ImprimirLista?<?= http_build_query(array_filter(['dataInicial'=>$dataInicial,'dataFinal'=>$dataFinal,'status'=>$statusFiltro,'statusProcesso'=>$statusProcessoFiltro,'cliente'=>$clienteFiltro,'repasse'=>$repasseFiltro,'CondPgto'=>$condicaoFiltro,'pedido'=>$pedidoFiltro,'placa'=>$placaFiltro,'vendedor'=>$vendedorFiltro], fn($v) => $v !== '' && $v !== null)) ?>"
                target="_blank" class="btn btn-outline">
                 <i class="fa-solid fa-print"></i> Imprimir
             </a>

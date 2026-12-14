@@ -355,10 +355,13 @@ if (!empty($empresa['ValidadePlano'])) {
         </div>
     </div>
 
-    <?php if (!$naoVerFinanceiro): ?>
-
-    <!-- ── Painel de novidades ── -->
-    <?php $anoNovo = (int)date('n') >= 11 ? (int)date('Y') + 1 : (int)date('Y'); ?>
+    <!-- ── Painel de novidades (visível para todos até 04/01) ── -->
+    <?php
+    $hojeMD  = date('m-d');
+    $mostrarNovidades = ($hojeMD >= '11-01' || $hojeMD <= '01-04');
+    $anoNovo = (int)date('n') >= 11 ? (int)date('Y') + 1 : (int)date('Y');
+    if ($mostrarNovidades):
+    ?>
     <section class="nov-hero fechado" id="painelNovidades">
         <div class="nov-hero-head" onclick="toggleNovidades()" role="button" title="Ver novidades">
             <div class="nov-hero-ico"><i class="fa-solid fa-gift"></i></div>
@@ -404,6 +407,9 @@ if (!empty($empresa['ValidadePlano'])) {
     function toggleNovidades(){ var p=document.getElementById('painelNovidades'); p.classList.toggle('fechado');
         p.querySelector('.nov-dica').textContent = p.classList.contains('fechado') ? 'Clique para ver o que chegou' : 'Clique para recolher'; }
     </script>
+    <?php endif; ?>
+
+    <?php if (!$naoVerFinanceiro): ?>
 
     <!-- ── KPI Cards ── -->
     <div class="grid-auto mb-6">

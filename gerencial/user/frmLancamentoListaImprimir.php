@@ -85,6 +85,13 @@ if ($statusProcessoFiltro  !== '' && $statusProcessoFiltro  !== null && $statusP
     $where .= " AND p.StatusProcesso = '$statusProcessoFiltro '";    
 }
 
+$vendedorFiltro = (int)($_GET['vendedor'] ?? 0);
+if ($vendedorFiltro > 0) {
+    $where .= " AND p.idVendedor = " . $vendedorFiltro;
+} elseif ($vendedorFiltro === -1) {
+    $where .= " AND p.idVendedor IS NULL";
+}
+
 $pedidoFiltro = $_GET['pedido'] ?? '';
 if (!empty($pedidoFiltro)) {
     $pedidos = explode(',', $pedidoFiltro);
