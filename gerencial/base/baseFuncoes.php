@@ -3803,4 +3803,81 @@ function comissaoPedidosVendedor($idEmpresa, $ano, $mes, $idVendedor)
                      WHERE $where AND m.idVendedor = ? ORDER BY m.Data DESC, m.id DESC", null, $p);
 }
 
+/**
+ * Comissão por período livre (data inicial/final).
+ * O % aplicado a cada pedido é o do mês do pedido (meta batida no mês inteiro ou não).
+ * Retorna ['linhas' => [...mesmo formato do resumo mensal], 'pedidos' => [... com Comissao e PercAplicado],
+ *          'semVendedor' => [...], 'inicio', 'fim']
+ */
+function comissaoPeriodo($idEmpresa, $ini, $fim, $idVendedor = 0)
+{
+    comissaoMigracao();
+    if ($fim < $ini) { $t = $ini; $ini = $fim; $fim = $t; }
+    $cfg = comissaoConfig($idEmpresa);
+    $campoData = $cfg['dataBase'] === 'DataPgto' ? 'm.DataPgto' : 'm.Data';
+
+    // resumo de cada mês do período (define meta e % aplicado por vendedor/mês)
+    $resumos = []; $mesesQtd = 0;
+    for ($d = date('Y-m-01', strtotime($ini)); $d <= $fim; $d = date('Y-m-01', strtotime($d . ' +1 month'))) {
+        $mesesQtd++;
+        $r = comissaoResumoMes($idEmpresa, (int)date('Y', strtotime($d)), (int)date('n', strtotime($d)), 0);
+        foreach ($r['linhas'] as $l) $resumos[substr($d, 0, 7)][$l['id']] = $l;
+    }
+
+    $where = comissaoWherePedidos($idEmpresa, $ini, $fim, $p);
+    $sqlVend = '';
+    if ($idVendedor) { $sqlVend = ' AND m.idVendedor = ?'; $p[] = (int)$idVendedor; }
+    $pedidos = ExSqlNET("SELECT m.id, m.Data, m.DataPgto, m.Status, m.PlacaVeiculo, m.ComissaoValor, m.idVendedor, f.Nome AS Cliente,
+                                DATE_FORMAT($campoData, '%Y-%m') AS Ref,
+                                COALESCE((SELECT SUM(mi.TotalItem) FROM movimentoitem mi WHERE mi.ControleMovimento = m.id),0) AS Total
+                         FROM movimento m LEFT JOIN forcli f ON f.id = m.Forcli
+                         WHERE $where AND m.idVendedor IS NOT NULL $sqlVend
+                         ORDER BY m.Data DESC, m.id DESC", null, $p) ?: [];
+
+    $agg = [];
+    foreach ($pedidos as &$pd) {
+        $idV  = (int)$pd['idVendedor'];
+        $perc = (float)($resumos[$pd['Ref']][$idV]['percAplicado'] ?? 0);
+        $manual = $pd['ComissaoValor'] !== null;
+        $pd['PercAplicado'] = $manual ? null : $perc;
+        $pd['Comissao'] = $manual ? round((float)$pd['ComissaoValor'], 2) : round((float)$pd['Total'] * $perc / 100, 2);
+        $agg[$idV]['pedidos'] = ($agg[$idV]['pedidos'] ?? 0) + 1;
+        $agg[$idV]['total']   = ($agg[$idV]['total'] ?? 0) + (float)$pd['Total'];
+        $agg[$idV]['comissao'] = ($agg[$idV]['comissao'] ?? 0) + $pd['Comissao'];
+        $agg[$idV]['qtdManual'] = ($agg[$idV]['qtdManual'] ?? 0) + ($manual ? 1 : 0);
+    }
+    unset($pd);
+
+    $linhas = [];
+    foreach (vendedoresLista($idEmpresa, false) as $v) {
+        $id = (int)$v['id'];
+        if ($idVendedor && $id !== (int)$idVendedor) continue;
+        if ($v['Inativo'] && empty($agg[$id])) continue;
+        $meta = 0; $percs = [];
+        foreach ($resumos as $mesRes) {
+            if (!isset($mesRes[$id])) continue;
+            $meta += $mesRes[$id]['meta'];
+            $percs[] = $mesRes[$id]['percAplicado'];
+        }
+        $total = (float)($agg[$id]['total'] ?? 0);
+        $com   = round((float)($agg[$id]['comissao'] ?? 0), 2);
+        $percApl = count(array_unique($percs)) === 1 ? (float)$percs[0] : ($total > 0 ? $com / $total * 100 : 0);
+        $linhas[] = [
+            'id' => $id, 'Nome' => $v['Nome'], 'Inativo' => (int)$v['Inativo'],
+            'pedidos' => (int)($agg[$id]['pedidos'] ?? 0), 'total' => $total,
+            'meta' => $meta, 'percMeta' => $meta > 0 ? $total / $meta * 100 : null, 'falta' => max(0, $meta - $total),
+            'bateuMeta' => $meta > 0 && $total >= $meta, 'percAplicado' => $percApl,
+            'comissao' => $com, 'qtdManual' => (int)($agg[$id]['qtdManual'] ?? 0), 'meses' => $mesesQtd,
+        ];
+    }
+    usort($linhas, fn($a, $b) => $b['total'] <=> $a['total']);
+
+    $where = comissaoWherePedidos($idEmpresa, $ini, $fim, $p2);
+    $sem = ExSqlNET("SELECT COUNT(*) pedidos, SUM(COALESCE((SELECT SUM(mi.TotalItem) FROM movimentoitem mi WHERE mi.ControleMovimento = m.id),0)) total
+                     FROM movimento m WHERE $where AND m.idVendedor IS NULL", null, $p2)[0] ?? [];
+    return ['linhas' => $linhas, 'pedidos' => $pedidos,
+            'semVendedor' => ['pedidos' => (int)($sem['pedidos'] ?? 0), 'total' => (float)($sem['total'] ?? 0)],
+            'inicio' => $ini, 'fim' => $fim];
+}
+
 ?>

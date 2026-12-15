@@ -30,8 +30,9 @@ $vendedorRelId = (int)($_GET['vendedorId'] ?? 0);
 $vendedoresRel = vendedoresLista($idEmpresa, false);
 $vendedorRelNome = '';
 foreach ($vendedoresRel as $__v) if ((int)$__v['id'] === $vendedorRelId) $vendedorRelNome = $__v['Nome'];
-$comissaoRel = ($tipoRelatorio === 'comissao') ? comissaoResumoMes($idEmpresa, $anoSelecionado, $mesSelecionado, $vendedorRelId) : ['linhas' => [], 'semVendedor' => ['pedidos' => 0, 'total' => 0]];
-$comissaoPedidosRel = ($tipoRelatorio === 'comissao' && $vendedorRelId) ? comissaoPedidosVendedor($idEmpresa, $anoSelecionado, $mesSelecionado, $vendedorRelId) : [];
+// comissão agora usa o período (data inicial / final) em vez de mês/ano
+$comissaoRel = ($tipoRelatorio === 'comissao') ? comissaoPeriodo($idEmpresa, $dataInicial, $dataFinal, $vendedorRelId) : ['linhas' => [], 'pedidos' => [], 'semVendedor' => ['pedidos' => 0, 'total' => 0]];
+$comissaoPedidosRel = ($tipoRelatorio === 'comissao' && $vendedorRelId) ? $comissaoRel['pedidos'] : [];
 $comissaoCfgRel = comissaoConfig($idEmpresa);
 
 $totalFaturamento = 0;
@@ -407,7 +408,7 @@ $tiposRel = [
 ];
 if (!isset($tiposRel[$tipoRelatorio])) { $tipoRelatorio = 'faturamento'; }
 $tipoAtual = $tiposRel[$tipoRelatorio];
-$periodoTxt = in_array($tipoRelatorio, ['metas', 'comissao'], true)
+$periodoTxt = in_array($tipoRelatorio, ['metas'], true)
     ? ($meses[$mesSelecionado] ?? '') . ' de ' . $anoSelecionado
     : date('d/m/Y', strtotime($dataInicial)) . ' a ' . date('d/m/Y', strtotime($dataFinal));
 ?>
@@ -779,7 +780,7 @@ $periodoTxt = in_array($tipoRelatorio, ['metas', 'comissao'], true)
         <div class="section-card-header">
             <div class="sc-icon"><i class="fa-solid fa-table-list"></i></div>
             <div><h3>Comissão por vendedor</h3><p>Sobre o valor total dos pedidos · status: <?= relH($stNomes) ?> · pela <?= $comissaoCfgRel['dataBase'] === 'DataPgto' ? 'data de pagamento' : 'data do pedido' ?></p></div>
-            <div class="sc-actions"><a class="btn btn-outline btn-sm" href="/gerencial/Comissoes?mes=<?= $mesSelecionado ?>&ano=<?= $anoSelecionado ?>"><i class="fa-solid fa-gear"></i> Vendedores e metas</a></div>
+            <div class="sc-actions"><a class="btn btn-outline btn-sm" href="/gerencial/Comissoes?mes=<?= (int)date('n', strtotime($dataInicial)) ?>&ano=<?= (int)date('Y', strtotime($dataInicial)) ?>"><i class="fa-solid fa-gear"></i> Vendedores e metas</a></div>
         </div>
         <div class="table-wrapper rel-table">
             <table class="data-table">
@@ -818,16 +819,20 @@ $periodoTxt = in_array($tipoRelatorio, ['metas', 'comissao'], true)
         </div>
         <div class="table-wrapper rel-table">
             <table class="data-table">
-                <thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Placa</th><th>Status</th><th class="num">Total</th></tr></thead>
+                <thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Placa</th><th>Status</th><th class="num">Total do pedido</th><th class="num">% com.</th><th class="num">Comissão</th></tr></thead>
                 <tbody>
                 <?php foreach ($comissaoPedidosRel as $pd): ?>
                     <tr onclick="window.open('/gerencial/Pedido?id=<?= (int)$pd['id'] ?>','_blank')" style="cursor:pointer">
                         <td><b>#<?= (int)$pd['id'] ?></b></td><td><?= date('d/m/Y', strtotime($pd['Data'])) ?></td>
                         <td class="rel-name"><?= relH($pd['Cliente'] ?? '-') ?></td><td><?= relH($pd['PlacaVeiculo'] ?: '—') ?></td>
-                        <td><?= relH(COMISSAO_STATUS_NOMES[(int)$pd['Status']] ?? '') ?></td><td class="num"><?= relMoeda($pd['Total']) ?></td>
+                        <td><?= relH(COMISSAO_STATUS_NOMES[(int)$pd['Status']] ?? '') ?></td><td class="num muted"><?= relMoeda($pd['Total']) ?></td>
+                        <td class="num"><?= $pd['PercAplicado'] === null ? 'manual' : number_format($pd['PercAplicado'], 2, ',', '.') . '%' ?></td>
+                        <td class="num pos"><b><?= relMoeda($pd['Comissao']) ?></b></td>
                     </tr>
                 <?php endforeach; if (!$comissaoPedidosRel): ?>
-                    <tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-receipt"></i><h3>Sem pedidos</h3><p>Nenhum pedido deste vendedor no mês.</p></div></td></tr>
+                    <tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-receipt"></i><h3>Sem pedidos</h3><p>Nenhum pedido deste vendedor no período.</p></div></td></tr>
+                <?php else: ?>
+                    <tr style="font-weight:700"><td colspan="7" style="text-align:right">Total de comissões</td><td class="num pos"><?= relMoeda(array_sum(array_column($comissaoPedidosRel, 'Comissao'))) ?></td></tr>
                 <?php endif; ?>
                 </tbody>
             </table>
@@ -925,7 +930,7 @@ $periodoTxt = in_array($tipoRelatorio, ['metas', 'comissao'], true)
         lucro:          { datas: 1, mes: 0, ano: 0, produto: 1, grupo: 1, grupoforcli: 0, vendedor: 0 },
         despesas:       { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 0 },
         servicosForcli: { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 1, vendedor: 0 },
-        comissao:       { datas: 0, mes: 1, ano: 1, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 1 }
+        comissao:       { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 1 }
     };
     function atualizarCampos() {
         const r = regras[tipoInput.value] || regras.faturamento;
@@ -955,7 +960,7 @@ $periodoTxt = in_array($tipoRelatorio, ['metas', 'comissao'], true)
         add('dataFinal', form.querySelector('input[name="dataFinal"]').value);
         add('tipo', tipo);
         add('mostrarValores', $id('mostrarValores').checked ? 1 : 0);
-        if (tipo === 'metas' || tipo === 'comissao') { add('mes', $id('mesSelect').value); add('ano', $id('anoSelect').value); }
+        if (tipo === 'metas') { add('mes', $id('mesSelect').value); add('ano', $id('anoSelect').value); }
         if (tipo === 'comissao') add('vendedorId', $id('vendedorId').value);
         if (tipo === 'metas' || tipo === 'lucro') {
             add('produtoId', $id('produtoId').value);

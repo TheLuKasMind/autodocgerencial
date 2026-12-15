@@ -535,19 +535,40 @@ function verPedidos(id, nome){
     document.getElementById('cmPedTit').textContent = nome;
     var body=document.getElementById('cmPedBody');
     body.innerHTML='<div class="cm-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Carregando pedidos...</div>';
-    AdModal.open('cmPedModal');
+    CM_PED.lista=[]; AdModal.open('cmPedModal');
     var fd=new FormData(); fd.append('acao','pedidosVendedor'); fd.append('id',id); fd.append('mes',CM.mes); fd.append('ano',CM.ano);
     cmPost(fd).then(function(r){
         if(!r.ok){ body.textContent=r.erro; return; }
         if(!r.pedidos.length){ body.innerHTML='<div class="empty-state"><i class="fa-solid fa-receipt"></i><h3>Nenhum pedido no mês</h3><p>Os pedidos com este vendedor aparecem aqui.</p></div>'; return; }
-        var tot=0, cls={0:'badge-warning',1:'badge-success',2:'badge-muted',3:'badge-danger',4:'badge-info'};
-        var h='<div class="table-wrapper"><table class="data-table"><thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Placa</th><th>Status</th><th class="num">Total</th><th class="num">Comissão</th></tr></thead><tbody>';
-        r.pedidos.forEach(function(p){ tot+=p.total;
-            h+='<tr onclick="window.open(\'/gerencial/Pedido?id='+p.id+'\',\'_blank\')" style="cursor:pointer"><td><b>#'+p.id+'</b></td><td>'+p.data+'</td><td>'+esc(p.cliente)+'</td><td class="mono">'+esc(p.placa||'—')+'</td><td><span class="badge '+(cls[p.st]||'badge-muted')+'">'+esc(p.status)+'</span></td><td class="num">'+(CM.naoVerFin?'•••':brl(p.total))+'</td><td class="num">'+(p.manual===null?'<span class="muted">auto</span>':(CM.naoVerFin?'•••':'<b>'+brl(p.manual)+'</b> <span class="badge badge-accent">manual</span>'))+'</td></tr>'; });
-        h+='</tbody>'+(CM.naoVerFin?'':'<tfoot><tr><td colspan="5">'+r.pedidos.length+' pedido(s)</td><td class="num">'+brl(tot)+'</td><td></td></tr></tfoot>')+'</table></div>';
-        body.innerHTML=h;
+        CM_PED.lista=r.pedidos; CM_PED.pag=0; cmPedRender();
     });
 }
+var CM_PED={lista:[], pag:0, porPag:10};
+function cmPedPag(d){ var tp=Math.ceil(CM_PED.lista.length/CM_PED.porPag); CM_PED.pag=Math.max(0,Math.min(tp-1,CM_PED.pag+d)); cmPedRender(); }
+function cmPedRender(){
+    var body=document.getElementById('cmPedBody'), r={pedidos:CM_PED.lista};
+    var tp=Math.ceil(r.pedidos.length/CM_PED.porPag), ini=CM_PED.pag*CM_PED.porPag, fim=Math.min(ini+CM_PED.porPag, r.pedidos.length);
+    var tot=0, cls={0:'badge-warning',1:'badge-success',2:'badge-muted',3:'badge-danger',4:'badge-info'};
+    r.pedidos.forEach(function(p){ tot+=p.total; });
+    var h='<div class="table-wrapper cm-ped-scroll"><table class="data-table"><thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Placa</th><th>Status</th><th class="num">Total</th><th class="num">Comissão</th></tr></thead><tbody>';
+        r.pedidos.slice(ini,fim).forEach(function(p){
+            h+='<tr onclick="window.open(\'/gerencial/Pedido?id='+p.id+'\',\'_blank\')" style="cursor:pointer"><td><b>#'+p.id+'</b></td><td>'+p.data+'</td><td>'+esc(p.cliente)+'</td><td class="mono">'+esc(p.placa||'—')+'</td><td><span class="badge '+(cls[p.st]||'badge-muted')+'">'+esc(p.status)+'</span></td><td class="num">'+(CM.naoVerFin?'•••':brl(p.total))+'</td><td class="num">'+(p.manual===null?'<span class="muted">auto</span>':(CM.naoVerFin?'•••':'<b>'+brl(p.manual)+'</b> <span class="badge badge-accent">manual</span>'))+'</td></tr>'; });
+        h+='</tbody>'+(CM.naoVerFin?'':'<tfoot><tr><td colspan="5">'+r.pedidos.length+' pedido(s)</td><td class="num">'+brl(tot)+'</td><td></td></tr></tfoot>')+'</table></div>';
+    if(tp>1){
+        h+='<div class="cm-ped-pag">'
+          +'<button type="button" class="btn btn-outline btn-sm" onclick="cmPedPag(-'+tp+')" '+(CM_PED.pag===0?'disabled':'')+' title="Primeira"><i class="fa-solid fa-angles-left"></i></button>'
+          +'<button type="button" class="btn btn-outline btn-sm" onclick="cmPedPag(-1)" '+(CM_PED.pag===0?'disabled':'')+' title="Anterior"><i class="fa-solid fa-chevron-left"></i></button>'
+          +'<span>'+(ini+1)+'–'+fim+' de '+r.pedidos.length+' · página '+(CM_PED.pag+1)+'/'+tp+'</span>'
+          +'<button type="button" class="btn btn-outline btn-sm" onclick="cmPedPag(1)" '+(CM_PED.pag>=tp-1?'disabled':'')+' title="Próxima"><i class="fa-solid fa-chevron-right"></i></button>'
+          +'<button type="button" class="btn btn-outline btn-sm" onclick="cmPedPag('+tp+')" '+(CM_PED.pag>=tp-1?'disabled':'')+' title="Última"><i class="fa-solid fa-angles-right"></i></button>'
+          +'</div>';
+    }
+    body.innerHTML=h;
+}
+document.addEventListener('keydown', function(e){
+    var m=document.getElementById('cmPedModal'); if(!m || !m.classList.contains('open') || !CM_PED.lista.length) return;
+    if(e.key==='ArrowRight') cmPedPag(1); else if(e.key==='ArrowLeft') cmPedPag(-1);
+});
 </script>
 
 <?php require_once __DIR__ . '/../base/footer.php'; ?>
