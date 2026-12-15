@@ -3618,6 +3618,8 @@ function comissaoMigracao()
     dbAddColunaSeFaltar('movimento', 'ComissaoValor', "DECIMAL(12,2) NULL DEFAULT NULL");
     // quando a comissão manual foi informada em %, guarda o % (o valor em R$ fica em ComissaoValor)
     dbAddColunaSeFaltar('movimento', 'ComissaoPerc', "DECIMAL(6,2) NULL DEFAULT NULL");
+    // tipo de despesa usado para lançar a comissão como saída no boletim de caixa (NULL = não lança)
+    dbAddColunaSeFaltar('vendedor', 'idTipoDespesa', "INT NULL DEFAULT NULL");
     try { $dbGeralNET->exec("CREATE INDEX idx_mov_vendedor ON movimento (idEmpresa, idVendedor)"); } catch (\Throwable $e) {}
     configEmpresaCriaTabela();
     dbAddColunaSeFaltar('config_empresa', 'ComissaoStatus', "VARCHAR(30) NOT NULL DEFAULT '0,1,3,4'");
@@ -3651,7 +3653,7 @@ function comissaoSalvaConfig($idEmpresa, array $status, $dataBase)
 function vendedoresLista($idEmpresa, $somenteAtivos = true)
 {
     comissaoMigracao();
-    return ExSqlNET("SELECT v.*, u.Nome AS UsuarioNome FROM vendedor v LEFT JOIN user u ON u.id = v.idUser
+    return ExSqlNET("SELECT v.*, u.Nome AS UsuarioNome, td.Descricao AS TipoDespesaNome FROM vendedor v LEFT JOIN user u ON u.id = v.idUser LEFT JOIN tipodespesa td ON td.id = v.idTipoDespesa AND td.idEmpresa = v.idEmpresa
                      WHERE v.idEmpresa=? " . ($somenteAtivos ? "AND v.Inativo=0" : "") . " ORDER BY v.Inativo, v.Nome", null, [(int)$idEmpresa]);
 }
 
@@ -3687,15 +3689,17 @@ function vendedorSalva($idEmpresa, array $d)
         $dono = ExSqlNET("SELECT id FROM vendedor WHERE idEmpresa=? AND idUser=? AND id<>? AND Inativo=0", null, [(int)$idEmpresa, $idUser, (int)($d['id'] ?? 0)]);
         if ($dono) return ['ok' => false, 'erro' => 'Este usuário já está vinculado a outro vendedor.'];
     }
+    $idTipoDesp = (int)($d['idTipoDespesa'] ?? 0) ?: null;
+    if ($idTipoDesp && !ExSqlNET("SELECT id FROM tipodespesa WHERE id=? AND idEmpresa=?", null, [$idTipoDesp, (int)$idEmpresa])) $idTipoDesp = null;
     $campos = [$nome, trim($d['Documento'] ?? '') ?: null, trim($d['Telefone'] ?? '') ?: null, trim($d['Email'] ?? '') ?: null,
-               $perc, $meta, $percMeta, $idUser, trim($d['Obs'] ?? '') ?: null, !empty($d['Inativo']) ? 1 : 0];
+               $perc, $meta, $percMeta, $idUser, trim($d['Obs'] ?? '') ?: null, !empty($d['Inativo']) ? 1 : 0, $idTipoDesp];
     if (!empty($d['id'])) {
-        $dbGeralNET->prepare("UPDATE vendedor SET Nome=?, Documento=?, Telefone=?, Email=?, PercComissao=?, MetaMensal=?, PercComissaoMeta=?, idUser=?, Obs=?, Inativo=?
+        $dbGeralNET->prepare("UPDATE vendedor SET Nome=?, Documento=?, Telefone=?, Email=?, PercComissao=?, MetaMensal=?, PercComissaoMeta=?, idUser=?, Obs=?, Inativo=?, idTipoDespesa=?
                               WHERE id=? AND idEmpresa=?")->execute(array_merge($campos, [(int)$d['id'], (int)$idEmpresa]));
         return ['ok' => true, 'id' => (int)$d['id']];
     }
-    $dbGeralNET->prepare("INSERT INTO vendedor (Nome, Documento, Telefone, Email, PercComissao, MetaMensal, PercComissaoMeta, idUser, Obs, Inativo, idEmpresa)
-                          VALUES (?,?,?,?,?,?,?,?,?,?,?)")->execute(array_merge($campos, [(int)$idEmpresa]));
+    $dbGeralNET->prepare("INSERT INTO vendedor (Nome, Documento, Telefone, Email, PercComissao, MetaMensal, PercComissaoMeta, idUser, Obs, Inativo, idTipoDespesa, idEmpresa)
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")->execute(array_merge($campos, [(int)$idEmpresa]));
     return ['ok' => true, 'id' => (int)$dbGeralNET->lastInsertId()];
 }
 
@@ -3801,6 +3805,48 @@ function comissaoPedidosVendedor($idEmpresa, $ano, $mes, $idVendedor)
                             COALESCE((SELECT SUM(mi.TotalItem) FROM movimentoitem mi WHERE mi.ControleMovimento = m.id),0) AS Total
                      FROM movimento m LEFT JOIN forcli f ON f.id = m.Forcli
                      WHERE $where AND m.idVendedor = ? ORDER BY m.Data DESC, m.id DESC", null, $p);
+}
+
+/**
+ * Lança a comissão do pedido como SAÍDA no boletim de caixa (movimentocc), vinculada ao pedido (ControleOrigem).
+ * Só lança se o vendedor do pedido tiver tipo de despesa configurado e o status do pedido entrar na comissão.
+ * Chamar DEPOIS de MovimentoCC(...,"EXCLUIR") na alteração — o EXCLUIR já remove o lançamento anterior.
+ * Retorna "" em caso de sucesso/nada a fazer, ou a mensagem de erro.
+ */
+function comissaoLancaCaixa($idEmpresa, $idPedido, $idUser, $valorCampo = null)
+{
+    comissaoMigracao();
+    $ped = ExSqlNET("SELECT m.id, m.Data, m.DataPgto, m.Status, m.idVendedor, m.ComissaoValor, v.Nome AS Vendedor, v.idTipoDespesa,
+                            COALESCE((SELECT SUM(mi.TotalItem) FROM movimentoitem mi WHERE mi.ControleMovimento = m.id),0) AS Total
+                     FROM movimento m JOIN vendedor v ON v.id = m.idVendedor AND v.idEmpresa = m.idEmpresa
+                     WHERE m.id = ? AND m.idEmpresa = ?", null, [(int)$idPedido, (int)$idEmpresa])[0] ?? null;
+    if (!$ped || empty($ped['idTipoDespesa'])) return "";
+    $cfg = comissaoConfig($idEmpresa);
+    if (!in_array((int)$ped['Status'], array_map('intval', $cfg['status']), true)) return "";
+
+    if ($valorCampo !== null) {
+        $valor = (float)$valorCampo;          // valor do campo Comissão da tela (vazio/zero = não lança)
+    } elseif ($ped['ComissaoValor'] !== null) {
+        $valor = (float)$ped['ComissaoValor'];
+    } else {
+        // % do mês do pedido (considera a meta já atingida até este pedido)
+        $dataRef = ($cfg['dataBase'] === 'DataPgto' && !empty($ped['DataPgto'])) ? $ped['DataPgto'] : $ped['Data'];
+        $res = comissaoResumoMes($idEmpresa, (int)date('Y', strtotime($dataRef)), (int)date('n', strtotime($dataRef)), (int)$ped['idVendedor']);
+        $perc = (float)($res['linhas'][0]['percAplicado'] ?? 0);
+        $valor = (float)$ped['Total'] * $perc / 100;
+    }
+    $valor = round($valor, 2);
+    if ($valor <= 0) return "";
+
+    $data = date('Y-m-d', strtotime($ped['Data'])) . ' ' . date('H:i:s');
+    $r = MovimentoCC([
+        'idEmpresa' => (int)$idEmpresa, 'TipoDespesa' => (int)$ped['idTipoDespesa'],
+        'Descricao' => 'COMISSÃO ' . mb_strtoupper($ped['Vendedor'], 'UTF-8') . ' - PEDIDO ' . $ped['id'],
+        'Valor' => $valor, 'Data' => $data, 'idForcli' => 0, 'idServProd' => 0,
+        'DataPgto' => $data, 'ValorPgto' => $valor, 'UserAlt' => (int)$idUser, 'TipoMov' => 'SAIDA',
+        'CaixaGeral' => 0, 'ControleOrigem' => (int)$ped['id'], 'idUser' => (int)$idUser,
+    ], "CADASTRAR");
+    return $r === "" ? "" : ($r instanceof Throwable ? $r->getMessage() : (string)$r);
 }
 
 /**

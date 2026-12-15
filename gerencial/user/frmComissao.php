@@ -64,6 +64,7 @@ $mesesNome = [1=>'Janeiro',2=>'Fevereiro',3=>'Março',4=>'Abril',5=>'Maio',6=>'J
 $cfgCom      = comissaoConfig($idEmpresa);
 $resumo      = comissaoResumoMes($idEmpresa, $ano, $mes);
 $vendedores  = vendedoresLista($idEmpresa, false);
+$tiposDespesa = ExSqlNET("SELECT id, Descricao, Acao FROM tipodespesa WHERE inativo = 0 AND idEmpresa = ? ORDER BY Descricao", null, [$idEmpresa]) ?: [];
 $usuarios    = ExSqlNET("SELECT id, Nome FROM user WHERE idEmpresa=? AND COALESCE(Inativo,0)=0 ORDER BY Nome", null, [$idEmpresa]);
 $metasMes    = [];
 foreach (ExSqlNET("SELECT * FROM vendedor_meta WHERE idEmpresa=? AND Ano=? AND Mes=?", null, [$idEmpresa, $ano, $mes]) as $m) $metasMes[(int)$m['idVendedor']] = $m;
@@ -310,7 +311,7 @@ $statusTxt = implode(', ', array_map(fn($s) => COMISSAO_STATUS_NOMES[$s], $cfgCo
 
 <!-- ══ Modal: vendedor ══ -->
 <div class="modal-backdrop" id="cmVendModal">
-    <div class="modal-box modal-lg">
+    <div class="modal-box modal-lg cm-vend-box">
         <button type="button" class="modal-close" onclick="AdModal.close('cmVendModal')"><i class="fa-solid fa-xmark"></i></button>
         <div class="modal-header">
             <div class="modal-icon"><i class="fa-solid fa-user-tie"></i></div>
@@ -331,6 +332,19 @@ $statusTxt = implode(', ', array_map(fn($s) => COMISSAO_STATUS_NOMES[$s], $cfgCo
                     <div class="form-group col-4"><label class="form-label">Meta mensal padrão</label><div class="cm-input-ad cm-pre"><span>R$</span><input type="text" name="MetaMensal" id="vMeta" class="form-control" inputmode="numeric" placeholder="0,00" data-mask="moeda"></div></div>
                     <div class="form-group col-4"><label class="form-label">% ao bater a meta</label><div class="cm-input-ad"><input type="text" name="PercComissaoMeta" id="vPercMeta" class="form-control" inputmode="decimal" placeholder="Vazio = mesmo %" data-mask="perc"><span>%</span></div></div>
                     <div class="form-group col-12"><div class="form-hint" id="vSimula"></div></div>
+                </div>
+                <div class="cm-modal-sec"><i class="fa-solid fa-cash-register"></i> Lançamento no caixa</div>
+                <div class="form-grid">
+                    <div class="form-group col-12">
+                        <label class="form-label">Tipo de despesa da comissão</label>
+                        <input type="hidden" name="idTipoDespesa" id="vTipoDesp">
+                        <div class="ad-lookup">
+                            <input type="text" id="vTipoDespNome" readonly placeholder="Nenhum (não lança no caixa)" onclick="pesquisarTipoDespesa()">
+                            <button type="button" title="Limpar" onclick="limparTipoDespesa()"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarTipoDespesa()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                        <div class="form-hint">Se informado, cada pedido deste vendedor lança a comissão como <b>saída</b> no boletim de caixa, vinculada ao pedido.</div>
+                    </div>
                 </div>
                 <div class="cm-modal-sec"><i class="fa-solid fa-link"></i> Vínculo com usuário</div>
                 <div class="form-grid">
@@ -372,6 +386,7 @@ $statusTxt = implode(', ', array_map(fn($s) => COMISSAO_STATUS_NOMES[$s], $cfgCo
 
 <script>
 var CM = { mes: <?= $mes ?>, ano: <?= $ano ?>, naoVerFin: <?= $naoVerFin ? 'true' : 'false' ?> };
+var tiposDespesaData = <?= json_encode(array_map(fn($t) => ['id' => (int)$t['id'], 'Descricao' => $t['Descricao'], 'Acao' => (int)$t['Acao']], $tiposDespesa), JSON_UNESCAPED_UNICODE) ?>;
 var usuariosData = <?= json_encode(array_map(fn($u) => ['id' => (int)$u['id'], 'Nome' => $u['Nome']], $usuarios ?: []), JSON_UNESCAPED_UNICODE) ?>;
 function brl(v){ return 'R$ ' + Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function esc(t){ return (window.AdSearch && AdSearch.esc) ? AdSearch.esc(t) : String(t||'').replace(/[&<>"]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
@@ -456,7 +471,9 @@ function abrirVendedor(v){
     document.getElementById('vPercMeta').value = v.PercComissaoMeta != null ? fmt(v.PercComissaoMeta) : '';
     document.getElementById('vUser').value = v.idUser || '';
     document.getElementById('vUserNome').value = v.UsuarioNome || '';
-    document.getElementById('vInativo').value = v.Inativo ? '1' : '0';
+    document.getElementById('vTipoDesp').value = v.idTipoDespesa || '';
+    document.getElementById('vTipoDespNome').value = v.TipoDespesaNome || '';
+    document.getElementById('vInativo').value = Number(v.Inativo) ? '1' : '0';   // vem do banco como "0"/"1" (string "0" é truthy no JS)
     document.getElementById('vObs').value = v.Obs || '';
     document.getElementById('vMsg').className='crm-cfg-msg'; document.getElementById('vMsg').textContent='';
     simular();
@@ -472,6 +489,15 @@ function simular(){
     el.innerHTML = t + (m && pm!==null ? '' : '.');
 }
 ['vPerc','vMeta','vPercMeta'].forEach(function(id){ document.getElementById(id).addEventListener('input', simular); });
+function limparTipoDespesa(){ document.getElementById('vTipoDesp').value=''; document.getElementById('vTipoDespNome').value=''; }
+function pesquisarTipoDespesa(){
+    AdSearch.open({ title:'Tipo de despesa da comissão', subtitle:'Conta usada para lançar a comissão no boletim de caixa', icon:'fa-file-invoice-dollar',
+        placeholder:'Pesquisar conta...', avatar:false, items: tiposDespesaData, searchKeys:['Descricao'],
+        columns:[{key:'Descricao',label:'Conta',main:true},
+                 {key:'Acao',label:'Tipo',width:'110px',align:'center',render:function(a){ return a===-1?'<span class="badge badge-danger">Saída</span>':(a===1?'<span class="badge badge-success">Entrada</span>':'<span class="badge badge-muted">Ajuste</span>'); }}],
+        allowClear: !!document.getElementById('vTipoDesp').value, onClear: limparTipoDespesa,
+        onSelect:function(t){ document.getElementById('vTipoDesp').value=t.id; document.getElementById('vTipoDespNome').value=t.Descricao; } });
+}
 function pesquisarUsuario(){
     AdSearch.open({ title:'Vincular usuário', subtitle:'Usuário do sistema que é este vendedor', icon:'fa-user',
         items: usuariosData, columns:[{key:'Nome',label:'Usuário',main:true}], searchKeys:['Nome'],

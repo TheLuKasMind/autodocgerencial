@@ -162,7 +162,7 @@ if ($tipoPesquisa == 1) {
             m.DataPgto
         FROM movimento m
         LEFT JOIN movimentocc 
-            ON movimentocc.ControleOrigem = m.id
+            ON movimentocc.ControleOrigem = m.id AND movimentocc.idEmpresa = m.idEmpresa AND movimentocc.TipoMov = 'ENTRADA'
         LEFT JOIN forcli f 
             ON f.id = m.Forcli
         $where
@@ -285,7 +285,7 @@ if ($tipoPesquisa == 1) {
             m.id as ControleMovimento
         FROM movimento m
         LEFT JOIN movimentocc 
-            ON movimentocc.ControleOrigem = m.id
+            ON movimentocc.ControleOrigem = m.id AND movimentocc.idEmpresa = m.idEmpresa AND movimentocc.TipoMov = 'ENTRADA'
         LEFT JOIN forcli f 
             ON f.id = m.Forcli
         $where

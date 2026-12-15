@@ -27,6 +27,8 @@ $anoSelecionado = max(2020, min(2100, (int)($_GET['ano'] ?? date('Y'))));
 // ================= COMISSÃO DE VENDEDORES =================
 comissaoMigracao();
 $vendedorRelId = (int)($_GET['vendedorId'] ?? 0);
+// opcional: desconta do lucro a saída de comissão lançada no caixa pelo pedido
+$descontarComissao = !empty($_GET['descontarComissao']);
 $vendedoresRel = vendedoresLista($idEmpresa, false);
 $vendedorRelNome = '';
 foreach ($vendedoresRel as $__v) if ((int)$__v['id'] === $vendedorRelId) $vendedorRelNome = $__v['Nome'];
@@ -197,7 +199,12 @@ $lucroProdutos = ExSqlNET("
 
         SUM(mi.Qtd * mi.ValorCusto) AS custoTotal,
 
-        SUM(mi.TotalItem - (mi.Qtd * mi.ValorCusto)) AS lucro
+        SUM(mi.TotalItem - (mi.Qtd * mi.ValorCusto)) AS lucro,
+
+        SUM(
+            COALESCE((SELECT SUM(mcx.Valor) FROM movimentocc mcx WHERE mcx.ControleOrigem = m.id AND mcx.idEmpresa = m.idEmpresa AND mcx.TipoMov = 'SAIDA'), 0)
+            * mi.TotalItem / NULLIF((SELECT SUM(mix.TotalItem) FROM movimentoitem mix WHERE mix.ControleMovimento = m.id), 0)
+        ) AS comissao
 
     FROM movimentoitem mi
 
@@ -222,6 +229,11 @@ $lucroProdutos = ExSqlNET("
     $dataInicial,
     $dataFinal
 ], $paramsProd));
+foreach ($lucroProdutos as &$__l) {
+    $__l['comissao'] = round((float)($__l['comissao'] ?? 0), 2);
+    if ($descontarComissao) $__l['lucro'] = (float)$__l['lucro'] - $__l['comissao'];
+}
+unset($__l);
 
 $nomeGrupo = '';
 
@@ -359,7 +371,7 @@ $servicosForcli = ExSqlNET("
 
         SUM(
             (
-                SELECT COALESCE(SUM(mc2.Valor), 0)
+                SELECT COALESCE(SUM(CASE WHEN mc2.TipoMov = 'SAIDA' THEN " . ($descontarComissao ? "-mc2.Valor" : "0") . " ELSE mc2.Valor END), 0)
                 FROM movimentocc mc2
                 WHERE mc2.ControleOrigem = m.id
                   AND mc2.idEmpresa = m.idEmpresa
@@ -537,6 +549,10 @@ $periodoTxt = in_array($tipoRelatorio, ['metas'], true)
                 <input type="checkbox" id="mostrarValores" name="mostrarValores" value="1" <?= isset($_GET['mostrarValores']) ? 'checked' : '' ?>>
                 <span>Incluir valores financeiros no PDF <small>(faturamento, custo e lucro)</small></span>
             </label>
+            <label class="rel-check rel-f-desccom">
+                <input type="checkbox" id="descontarComissao" name="descontarComissao" value="1" <?= $descontarComissao ? 'checked' : '' ?>>
+                <span>Descontar comissão do lucro <small>(saída de comissão lançada no caixa pelo pedido)</small></span>
+            </label>
             <div class="rel-footer-actions">
                 <a href="Relatorios?tipo=<?= relH($tipoRelatorio) ?>" class="btn btn-outline"><i class="fa-solid fa-eraser"></i> Limpar</a>
                 <button type="button" class="btn btn-outline" id="btnPdf"><i class="fa-solid fa-file-pdf"></i> Imprimir PDF</button>
@@ -642,7 +658,7 @@ $periodoTxt = in_array($tipoRelatorio, ['metas'], true)
     <div class="section-card">
         <div class="section-card-header">
             <div class="sc-icon"><i class="fa-solid fa-table-list"></i></div>
-            <div><h3>Lucro por produto</h3><p><?= count($lucroProdutos) ?> produto(s) — pedidos cancelados não entram no cálculo</p></div>
+            <div><h3>Lucro por produto</h3><p><?= count($lucroProdutos) ?> produto(s) — pedidos cancelados não entram no cálculo · lucro = faturamento − custo<?= $descontarComissao ? ' − comissão (' . relMoeda(array_sum(array_column($lucroProdutos, 'comissao'))) . ')' : '' ?></p></div>
         </div>
         <div class="table-wrapper rel-table">
             <table class="data-table">
@@ -925,12 +941,12 @@ $periodoTxt = in_array($tipoRelatorio, ['metas'], true)
     /* VISIBILIDADE DOS FILTROS POR TIPO */
     const tipoInput = $id('tipoRelatorio');
     const regras = {
-        faturamento:    { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 1, grupoforcli: 0, vendedor: 0 },
-        metas:          { datas: 0, mes: 1, ano: 1, produto: 1, grupo: 1, grupoforcli: 0, vendedor: 0 },
-        lucro:          { datas: 1, mes: 0, ano: 0, produto: 1, grupo: 1, grupoforcli: 0, vendedor: 0 },
-        despesas:       { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 0 },
-        servicosForcli: { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 1, vendedor: 0 },
-        comissao:       { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 1 }
+        faturamento:    { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 1, grupoforcli: 0, vendedor: 0, desccom: 0 },
+        metas:          { datas: 0, mes: 1, ano: 1, produto: 1, grupo: 1, grupoforcli: 0, vendedor: 0, desccom: 0 },
+        lucro:          { datas: 1, mes: 0, ano: 0, produto: 1, grupo: 1, grupoforcli: 0, vendedor: 0, desccom: 1 },
+        despesas:       { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 0, desccom: 0 },
+        servicosForcli: { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 1, vendedor: 0, desccom: 1 },
+        comissao:       { datas: 1, mes: 0, ano: 0, produto: 0, grupo: 0, grupoforcli: 0, vendedor: 1, desccom: 0 }
     };
     function atualizarCampos() {
         const r = regras[tipoInput.value] || regras.faturamento;
@@ -960,6 +976,7 @@ $periodoTxt = in_array($tipoRelatorio, ['metas'], true)
         add('dataFinal', form.querySelector('input[name="dataFinal"]').value);
         add('tipo', tipo);
         add('mostrarValores', $id('mostrarValores').checked ? 1 : 0);
+        add('descontarComissao', $id('descontarComissao').checked ? 1 : 0);
         if (tipo === 'metas') { add('mes', $id('mesSelect').value); add('ano', $id('anoSelect').value); }
         if (tipo === 'comissao') add('vendedorId', $id('vendedorId').value);
         if (tipo === 'metas' || tipo === 'lucro') {

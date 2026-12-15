@@ -303,6 +303,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
                 exit;
             }
 
+            // Comissão do vendedor como saída no boletim de caixa (se o vendedor tiver tipo de despesa)
+            $erroCom = comissaoLancaCaixa($idEmpresa, $idGerado, $_SESSION['usuario_id'] ?? 0, isset($_POST['comissaoCaixa']) && $_POST['comissaoCaixa'] !== '' ? (float)$_POST['comissaoCaixa'] : null);
+            if ($erroCom !== "") $_SESSION['mensagem_erro'] = "Pedido salvo, mas houve erro ao lançar a comissão no caixa: " . $erroCom;
+
             // Se chegou aqui → sucesso
             if ($retorno === "") {
 
@@ -429,6 +433,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
                 // }
 
             }
+
+            // Comissão do vendedor como saída no boletim de caixa (o EXCLUIR acima já removeu a anterior)
+            $erroCom = comissaoLancaCaixa($idEmpresa, $id, $_SESSION['usuario_id'] ?? 0, isset($_POST['comissaoCaixa']) && $_POST['comissaoCaixa'] !== '' ? (float)$_POST['comissaoCaixa'] : null);
+            if ($erroCom !== "") $_SESSION['mensagem_erro'] = "Pedido salvo, mas houve erro ao lançar a comissão no caixa: " . $erroCom;
 
             if ($retorno === "") {
 
@@ -836,6 +844,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
                     <div class="ped-com-info" id="comInfo"></div>
                     <input type="hidden" name="comissaoValor" id="comissaoValor">
                     <input type="hidden" name="comissaoPerc" id="comissaoPerc">
+                    <input type="hidden" name="comissaoCaixa" id="comissaoCaixa"><!-- R$ exibido no campo: é o que vai para o boletim de caixa -->
                 </div>
 
                 <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
@@ -984,7 +993,7 @@ function comDigitou(){
     var e=document.getElementById('comEntrada');
     if(COM.tipo==='reais'){ var d=e.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,11); if(d){ while(d.length<3) d='0'+d; e.value=d.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+d.slice(-2);} else e.value=''; }
     else { var v=e.value.replace(/\./g,',').replace(/[^\d,]/g,''), p=v.split(','); v=p[0].slice(0,3)+(p.length>1?','+p.slice(1).join('').slice(0,2):''); if(comNum(v)>100) v='100'; e.value=v; }
-    COM.manual = e.value!=='';
+    COM.manual = true;   // apagou o campo = sem comissão (não volta para a automática sozinho)
     comAtualiza(true);
 }
 function comVoltarAuto(){ COM.manual=false; COM.tipo='perc'; document.getElementById('comEntrada').value=''; comAtualiza(); }
@@ -994,7 +1003,7 @@ function comAtualiza(digitando){
     box.querySelectorAll('.ped-com-seg button').forEach(function(b){ b.classList.toggle('on', b.dataset.t===COM.tipo); });
     document.getElementById('comPrefixo').textContent = COM.tipo==='reais' ? 'R$' : '%';
     e.disabled = !v; box.classList.toggle('off', !v); box.classList.toggle('manual', COM.manual && !!v);
-    if(!v){ document.getElementById('comConv').textContent='—'; e.value=''; info.innerHTML='Escolha o vendedor para informar a comissão.'; document.getElementById('comissaoValor').value=''; document.getElementById('comissaoPerc').value=''; return; }
+    if(!v){ document.getElementById('comConv').textContent='—'; e.value=''; info.innerHTML='Escolha o vendedor para informar a comissão.'; document.getElementById('comissaoValor').value=''; document.getElementById('comissaoPerc').value=''; document.getElementById('comissaoCaixa').value=''; return; }
     if(!COM.manual && !digitando){ // sugere o % do cadastro do vendedor
         e.value = COM.tipo==='perc' ? comFmt(v.PercNum).replace(/,00$/,'') : comFmt(tot*v.PercNum/100);
     }
@@ -1008,9 +1017,11 @@ function comAtualiza(digitando){
         document.getElementById('comissaoValor').value=''; document.getElementById('comissaoPerc').value='';
     } else {
         info.innerHTML = 'Valor manual. <a onclick="comVoltarAuto()">Usar automática</a>';
-        document.getElementById('comissaoValor').value = reais!==null ? reais.toFixed(2) : '';
+        document.getElementById('comissaoValor').value = reais!==null ? reais.toFixed(2) : '0.00';
         document.getElementById('comissaoPerc').value  = (COM.tipo==='perc' && perc!==null) ? perc.toFixed(2) : '';
+        if(n===null) info.innerHTML = 'Sem comissão neste pedido (nada será lançado no caixa). <a onclick="comVoltarAuto()">Usar automática</a>';
     }
+    document.getElementById('comissaoCaixa').value = reais!==null ? reais.toFixed(2) : '0.00';
 }
 document.addEventListener('DOMContentLoaded', function(){
     var e=document.getElementById('comEntrada'); if(!e) return;

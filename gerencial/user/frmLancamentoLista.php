@@ -298,7 +298,7 @@ FROM movimento p
 LEFT JOIN vendedor vd ON vd.id = p.idVendedor AND vd.idEmpresa = p.idEmpresa
 LEFT JOIN forcli c ON c.Id = p.Forcli
 LEFT JOIN forcli r ON r.Id = p.ForcliRepasse
-LEFT JOIN movimentocc on movimentocc.ControleOrigem = p.id
+LEFT JOIN movimentocc on movimentocc.ControleOrigem = p.id AND movimentocc.idEmpresa = p.idEmpresa AND movimentocc.TipoMov = 'ENTRADA'  -- só o lucro (a comissão é SAIDA com o mesmo ControleOrigem)
 $where
 ORDER BY p.Id DESC
 ");

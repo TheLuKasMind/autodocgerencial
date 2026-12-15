@@ -28,6 +28,7 @@ function texto($str) {
 /* ================= VARIÁVEIS ================= */
 
 $mostrarValores = $_POST['mostrarValores'] ?? 0;
+$descontarComissao = !empty($_POST['descontarComissao']);
 $idEmpresa = $_SESSION['idEmpresa'];
 
 $dataInicial   = $_POST['dataInicial'] ?? date('Y-m-01');
@@ -235,7 +236,12 @@ if ($tipoRelatorio == 'metas') {
 
             SUM(mi.Qtd * mi.ValorCusto) AS custoTotal,
 
-            SUM(mi.TotalItem - (mi.Qtd * mi.ValorCusto)) AS lucro
+            SUM(mi.TotalItem - (mi.Qtd * mi.ValorCusto)) AS lucro,
+
+        SUM(
+            COALESCE((SELECT SUM(mcx.Valor) FROM movimentocc mcx WHERE mcx.ControleOrigem = m.id AND mcx.idEmpresa = m.idEmpresa AND mcx.TipoMov = 'SAIDA'), 0)
+            * mi.TotalItem / NULLIF((SELECT SUM(mix.TotalItem) FROM movimentoitem mix WHERE mix.ControleMovimento = m.id), 0)
+        ) AS comissao
 
         FROM movimentoitem mi
 
@@ -255,6 +261,10 @@ if ($tipoRelatorio == 'metas') {
         GROUP BY mi.ServProd, sp.Nome
         ORDER BY nome ASC
     ", null, $paramsLucro);
+    foreach ($lucroProdutos as &$__l) {
+        if ($descontarComissao) $__l['lucro'] = (float)$__l['lucro'] - round((float)($__l['comissao'] ?? 0), 2);
+    }
+    unset($__l);
 
     $totalFaturamento = 0;
     $totalCusto = 0;
@@ -328,6 +338,7 @@ if ($tipoRelatorio == 'metas') {
     $pdf->fechaTabela();
 
     $pdf->Ln(3);
+    if ($descontarComissao) { $pdf->SetFont('Arial','I',8); $pdf->cor('muted'); $pdf->Cell(0,5,adPdfTxt('Lucro com desconto da comissão dos vendedores.'),0,1,'R'); $pdf->cor('text'); }
     $pdf->resumoDireita('Lucro Total', 'R$ '.number_format($totalLucro,2,',','.'), $totalLucro >= 0 ? 'success' : 'danger');
     $pdf->Ln(3);
 
@@ -546,7 +557,7 @@ if ($tipoRelatorio == 'servicosForcli') {
 
             SUM(
                 (
-                    SELECT COALESCE(SUM(mc2.Valor), 0)
+                    SELECT COALESCE(SUM(CASE WHEN mc2.TipoMov = 'SAIDA' THEN " . ($descontarComissao ? "-mc2.Valor" : "0") . " ELSE mc2.Valor END), 0)
                     FROM movimentocc mc2
                     WHERE mc2.ControleOrigem = m.id
                     AND mc2.idEmpresa = m.idEmpresa
