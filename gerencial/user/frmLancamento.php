@@ -70,6 +70,18 @@ if (!isset($_SESSION['usuario_id'])) {
     exit;
 }
 
+/* ── Enviar pedido por WhatsApp ou e-mail (registra no CRM + PDF do pedido) ── */
+if (in_array($_POST['acao'] ?? '', ['whatsPedido', 'emailPedido'], true)) {
+    header('Content-Type: application/json; charset=utf-8');
+    try {
+        $idE = (int)$_SESSION['idEmpresa']; $idU = (int)$_SESSION['usuario_id']; $idM = (int)($_POST['id'] ?? 0);
+        $r = ($_POST['acao'] === 'whatsPedido')
+            ? pedidoEnviaWhats($idE, $idU, $idM, $_POST['mensagem'] ?? '', !empty($_POST['anexarPdf']), $_POST['destino'] ?? '')
+            : pedidoEnviaEmail($idE, $idU, $idM, $_POST['assunto'] ?? '', $_POST['mensagem'] ?? '', !empty($_POST['anexarPdf']), $_POST['destino'] ?? '');
+    } catch (\Throwable $e) { $r = ['ok' => false, 'erro' => 'Erro: ' . $e->getMessage()]; }
+    echo json_encode($r, JSON_UNESCAPED_UNICODE); exit;
+}
+
 $id = $_GET['id'] ?? null;
 
 /* Vendedores (comissão) */
@@ -118,6 +130,35 @@ if ($id) {
 
 } else {
     $Alterando = false;
+}
+
+/* Envio do pedido (WhatsApp / e-mail): só com pedido salvo e o canal configurado no CRM */
+$waPedidoOk = false; $emPedidoOk = false; $envModelos = ['whatsapp' => [], 'email' => []]; $waVars = []; $waTelefone = ''; $emDestino = '';
+if ($Alterando && !empty($dados)) {
+    try {
+        $cfgEnv = configEmpresa($_SESSION['idEmpresa']);
+        $waPedidoOk = whatsEmpresaConfigurado($cfgEnv);
+        $emPedidoOk = emailEmpresaConfigurado($cfgEnv);
+        if ($waPedidoOk || $emPedidoOk) {
+            foreach (ExSqlNET("SELECT id, Nome, Canal, Assunto, Mensagem FROM crm_modelos
+                                WHERE (idEmpresa=? OR ModeloSistema=1 OR Publico=1) AND Inativo=0
+                                ORDER BY (idEmpresa=?) DESC, Nome", null, [$_SESSION['idEmpresa'], $_SESSION['idEmpresa']]) as $m) {
+                $item = ['id' => (int)$m['id'], 'nome' => trim($m['Nome']), 'assunto' => (string)$m['Assunto'], 'msg' => (string)$m['Mensagem']];
+                if (in_array($m['Canal'], ['whatsapp', 'ambos'], true)) $envModelos['whatsapp'][] = $item;
+                if (in_array($m['Canal'], ['email', 'ambos'], true))    $envModelos['email'][]    = $item;
+            }
+            $pv  = pedidoVariaveis($_SESSION['idEmpresa'], $dados['idMovimento']);
+            $cli = crmDadosClientes($_SESSION['idEmpresa'], [(int)$dados['ForcliId']])[(int)$dados['ForcliId']] ?? [];
+            $emp = ExSqlNET("SELECT Nome FROM empresa WHERE id=?", null, [$_SESSION['idEmpresa']])[0]['Nome'] ?? '';
+            $waTelefone = (string)($cli['Telefone'] ?? '');
+            $emDestino  = (string)($cli['Email'] ?? '');
+            $waVars = ($pv['mapa'] ?? []) + [
+                '{{nome}}' => (string)($cli['Nome'] ?? ''), '{{primeiro_nome}}' => trim(explode(' ', trim($cli['Nome'] ?? ''))[0] ?? ''),
+                '{{empresa}}' => (string)$emp, '{{documento}}' => (string)($cli['Documento'] ?? ''),
+                '{{telefone}}' => $waTelefone, '{{email}}' => $emDestino,
+            ];
+        }
+    } catch (\Throwable $e) { $waPedidoOk = $emPedidoOk = false; }
 }
 
 $msgRetorno =  '';
@@ -595,6 +636,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
             <a href="Pedido/Imprimir?id=<?= $id ?>" target="_blank" class="btn btn-outline">
                 <i class="fa-solid fa-print"></i> Gerar PDF
             </a>
+            <?php endif; /* botões de envio: visíveis também no cadastro, desabilitados até salvar */ ?>
+            <button type="button" <?= $Alterando ? '' : 'disabled title="Salve o pedido para poder enviar"' ?> class="btn btn-email-ped" onclick="abrirEnvioPedido('email')">
+                <i class="fa-solid fa-envelope"></i> Enviar por e-mail
+            </button>
+            <button type="button" <?= $Alterando ? '' : 'disabled title="Salve o pedido para poder enviar"' ?> class="btn btn-whats" onclick="abrirEnvioPedido('whatsapp')">
+                <i class="fa-brands fa-whatsapp"></i> Enviar por WhatsApp
+            </button>
+            <?php if ($Alterando): ?>
             <button type="button" class="btn btn-danger" onclick="confirmarExclusaoPedido()">
                 <i class="fa-solid fa-trash"></i> Excluir
             </button>
@@ -862,7 +911,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar']) || isset($_
                 <a href="Pedido/Imprimir?id=<?= $id ?>" target="_blank" class="btn btn-outline btn-block">
                     <i class="fa-solid fa-print"></i> Gerar PDF
                 </a>
-                <?php endif; ?>
+                <?php endif; /* botões de envio: visíveis também no cadastro, desabilitados até salvar */ ?>
+                <button type="button" <?= $Alterando ? '' : 'disabled title="Salve o pedido para poder enviar"' ?> class="btn btn-block btn-whats btn-whats-destaque" style="margin-top:8px;" onclick="abrirEnvioPedido('whatsapp')">
+                    <i class="fa-brands fa-whatsapp"></i> Enviar pedido no WhatsApp
+                </button>
+                <button type="button" <?= $Alterando ? '' : 'disabled title="Salve o pedido para poder enviar"' ?> class="btn btn-block btn-email-ped" style="margin-top:8px;" onclick="abrirEnvioPedido('email')">
+                    <i class="fa-solid fa-envelope"></i> Enviar por e-mail
+                </button>
             </div>
         </div><!-- /coluna direita -->
 
@@ -1514,6 +1569,171 @@ function pesquisarVendedor() {
     }
 
 </script>
+
+
+<!-- Estilo dos botões de envio aqui na própria página: não depende de cache do CSS -->
+<style>
+    .btn.btn-whats { background:#25D366; border:1px solid #25D366; color:#fff; font-weight:700; box-shadow:0 4px 14px rgba(37,211,102,.35); }
+    .btn.btn-whats i { color:#fff; font-size:1.15em; }
+    .btn.btn-whats:hover, .btn.btn-whats:focus { background:#1EBE5A; border-color:#1EBE5A; color:#fff; box-shadow:0 6px 18px rgba(37,211,102,.45); }
+    .btn.btn-whats:disabled, .btn.btn-email-ped:disabled { opacity:.55; cursor:not-allowed; box-shadow:none; animation:none; }
+    .btn-whats-destaque { padding-top:12px; padding-bottom:12px; font-size:15px; animation: waPulse 2.4s ease-out 3; }
+    @keyframes waPulse { 0%{box-shadow:0 0 0 0 rgba(37,211,102,.55);} 70%{box-shadow:0 0 0 12px rgba(37,211,102,0);} 100%{box-shadow:0 0 0 0 rgba(37,211,102,0);} }
+    .btn.btn-email-ped { background:var(--card,#fff); border:1px solid var(--border); color:var(--text,inherit); }
+    .btn.btn-email-ped i { color:var(--accent); }
+    .btn.btn-email-ped:hover { border-color:var(--accent); }
+    #envPedidoModal .modal-icon.wa, #envPedCfgModal .modal-icon.wa { background:#25D366; color:#fff; }
+    .env-ped-grid { display:grid; grid-template-columns:1fr 240px; gap:12px; }
+    .env-ped-check { display:flex; align-items:center; gap:8px; margin-top:12px; font-weight:600; cursor:pointer; }
+    .env-ped-check i { color:var(--danger,#dc2626); }
+    .env-ped-info { margin-top:12px; font-size:13px; }
+    #envPedMsg { font-family:inherit; resize:vertical; }
+    .env-ped-ret { display:none; margin-top:14px; padding:12px 14px; border-radius:10px; font-size:13px; font-weight:600; border:1px solid; }
+    .env-ped-ret.ok { display:block; background:var(--success-soft); color:var(--success); border-color:var(--success-border); }
+    .env-ped-ret.err { display:block; background:var(--danger-soft); color:var(--danger); border-color:var(--danger-border); }
+    .env-ped-ret a { color:inherit; text-decoration:underline; }
+    @media (max-width:640px){ .env-ped-grid{ grid-template-columns:1fr; } }
+</style>
+<?php if ($Alterando && !empty($dados)): ?>
+
+<!-- ══ Modal: canal de envio ainda não configurado ══ -->
+<div class="modal-backdrop" id="envPedCfgModal">
+    <div class="modal-box">
+        <button type="button" class="modal-close" onclick="AdModal.close('envPedCfgModal')"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-header">
+            <div class="modal-icon" id="envCfgIcone"><i class="fa-brands fa-whatsapp"></i></div>
+            <div><div class="modal-title" id="envCfgTitulo">Configure o WhatsApp</div>
+                 <div class="modal-subtitle">Falta só um passo para enviar pedidos aos seus clientes</div></div>
+        </div>
+        <div class="modal-body">
+            <p id="envCfgTexto" style="margin:0 0 12px;"></p>
+            <div class="alert alert-info env-ped-info"><i class="fa-solid fa-headset"></i>
+                <span>Precisa de ajuda? Fale com o suporte AutoDoc:
+                    <a href="https://wa.me/5551995392177" target="_blank"><b>WhatsApp (51) 99539-2177</b></a> ou
+                    <a href="mailto:autodocva@gmail.com"><b>autodocva@gmail.com</b></a>.</span></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="AdModal.close('envPedCfgModal')">Fechar</button>
+            <a href="CRM" class="btn btn-accent" id="envCfgBtn"><i class="fa-solid fa-gear"></i> Configurar agora</a>
+        </div>
+    </div>
+</div>
+
+<!-- ══ Modal: enviar pedido (WhatsApp ou e-mail) ══ -->
+<div class="modal-backdrop" id="envPedidoModal">
+    <div class="modal-box modal-lg">
+        <button type="button" class="modal-close" onclick="AdModal.close('envPedidoModal')"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-header">
+            <div class="modal-icon" id="envPedIcone"><i class="fa-brands fa-whatsapp"></i></div>
+            <div><div class="modal-title" id="envPedTitulo">Enviar pedido por WhatsApp</div>
+                 <div class="modal-subtitle">Pedido nº <?= (int)$dados['idMovimento'] ?> · <?= htmlspecialchars($dados['ForcliNome'] ?? '') ?></div></div>
+        </div>
+        <div class="modal-body">
+            <div class="env-ped-grid">
+                <div>
+                    <label class="form-label">Modelo do CRM</label>
+                    <select class="form-control" id="envPedModelo" onchange="envPedAplicaModelo()"></select>
+                </div>
+                <div>
+                    <label class="form-label" id="envPedDestinoLbl">WhatsApp do cliente</label>
+                    <input type="text" class="form-control" id="envPedDestino">
+                </div>
+            </div>
+            <div id="envPedAssuntoBox" style="display:none;margin-top:12px;">
+                <label class="form-label">Assunto</label>
+                <input type="text" class="form-control" id="envPedAssunto">
+            </div>
+            <label class="form-label" style="margin-top:12px;">Mensagem</label>
+            <textarea class="form-control" id="envPedMsg" rows="9"></textarea>
+            <div class="form-hint">Variáveis do pedido: {{pedido}}, {{data_pedido}}, {{total}}, {{itens}}, {{placa}}, {{veiculo}}, {{status_pedido}} · do cliente: {{primeiro_nome}}, {{nome}}, {{empresa}}</div>
+            <label class="env-ped-check"><input type="checkbox" id="envPedPdf" checked> <i class="fa-solid fa-file-pdf"></i> Anexar o PDF do pedido</label>
+            <div class="alert alert-info env-ped-info"><i class="fa-solid fa-circle-info"></i> <span id="envPedInfo"></span></div>
+            <div class="env-ped-ret" id="envPedRet"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="AdModal.close('envPedidoModal')">Cancelar</button>
+            <button type="button" class="btn btn-whats" id="envPedBtn" onclick="enviarPedido()"><i class="fa-brands fa-whatsapp"></i> Enviar</button>
+        </div>
+    </div>
+</div>
+<script>
+    var ENV_PED = {
+        modelos: <?= json_encode($envModelos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>,
+        vars:    <?= json_encode($waVars, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>,
+        destino: { whatsapp: <?= json_encode($waTelefone, JSON_HEX_TAG) ?>, email: <?= json_encode($emDestino, JSON_HEX_TAG) ?> },
+        padrao: {
+            whatsapp: { assunto: '', msg: 'Olá {{primeiro_nome}}! Segue o seu pedido nº {{pedido}} de {{data_pedido}}:\n\n{{itens}}\n\n*Total: {{total}}*\n\nQualquer dúvida, é só responder esta mensagem. Equipe {{empresa}}.' },
+            email:    { assunto: 'Pedido nº {{pedido}} — {{empresa}}', msg: 'Olá {{primeiro_nome}}!\n\nSegue o seu pedido nº {{pedido}} de {{data_pedido}}:\n\n{{itens}}\n\nTotal: {{total}}\n\nO PDF do pedido está em anexo. Qualquer dúvida, é só responder este e-mail.\n\nAtenciosamente,\nEquipe {{empresa}}' }
+        },
+        ok: { whatsapp: <?= $waPedidoOk ? 'true' : 'false' ?>, email: <?= $emPedidoOk ? 'true' : 'false' ?> },
+        canal: 'whatsapp', estado: {}
+    };
+    function envPedRender(t){ return String(t||'').replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, function(m,k){ var v=ENV_PED.vars['{{'+k.toLowerCase()+'}}']; return v!=null?v:m; }); }
+    function envPedAplicaModelo(){
+        var c=ENV_PED.canal, id=document.getElementById('envPedModelo').value, m=null;
+        (ENV_PED.modelos[c]||[]).forEach(function(x){ if(String(x.id)===id) m=x; });
+        var base = m ? {assunto:m.assunto, msg:m.msg} : ENV_PED.padrao[c];
+        document.getElementById('envPedMsg').value = envPedRender(base.msg);
+        document.getElementById('envPedAssunto').value = envPedRender(base.assunto || ENV_PED.padrao.email.assunto);
+    }
+    function abrirEnvioPedido(canal){
+        var wa = canal==='whatsapp', $=function(i){return document.getElementById(i);};
+        if (!ENV_PED.ok[canal]) {
+            $('envCfgTitulo').textContent = wa ? 'Configure o WhatsApp' : 'Configure o e-mail';
+            $('envCfgIcone').className = 'modal-icon' + (wa ? ' wa' : '');
+            $('envCfgIcone').innerHTML = wa ? '<i class="fa-brands fa-whatsapp"></i>' : '<i class="fa-solid fa-envelope"></i>';
+            $('envCfgTexto').textContent = wa
+                ? 'Para enviar o pedido com o PDF direto no WhatsApp do cliente, conecte o WhatsApp da sua empresa em CRM → Configurações → WhatsApp.'
+                : 'Para enviar o pedido com o PDF por e-mail, configure o e-mail da sua empresa em CRM → Configurações → E-mail.';
+            $('envCfgBtn').href = 'CRM?config=' + (wa ? 'whats' : 'email');
+            AdModal.open('envPedCfgModal');
+            return;
+        }
+        ENV_PED.canal = canal;
+        $('envPedTitulo').textContent = wa ? 'Enviar pedido por WhatsApp' : 'Enviar pedido por e-mail';
+        $('envPedIcone').className = 'modal-icon' + (wa ? ' wa' : '');
+        $('envPedIcone').innerHTML = wa ? '<i class="fa-brands fa-whatsapp"></i>' : '<i class="fa-solid fa-envelope"></i>';
+        $('envPedDestinoLbl').textContent = wa ? 'WhatsApp do cliente' : 'E-mail do cliente';
+        $('envPedDestino').placeholder = wa ? '(00) 00000-0000' : 'cliente@email.com';
+        $('envPedDestino').type = wa ? 'text' : 'email';
+        $('envPedDestino').value = ENV_PED.destino[canal] || '';
+        $('envPedAssuntoBox').style.display = wa ? 'none' : '';
+        $('envPedInfo').textContent = wa
+            ? 'Mensagem livre: a Meta só entrega se o cliente conversou com a empresa nas últimas 24h. O envio fica registrado no CRM → Histórico de Envios.'
+            : 'O e-mail sai pela conta configurada no CRM, com o PDF em anexo. O envio fica registrado no CRM → Histórico de Envios.';
+        $('envPedBtn').className = wa ? 'btn btn-whats' : 'btn btn-accent';
+        $('envPedBtn').innerHTML = wa ? '<i class="fa-brands fa-whatsapp"></i> Enviar' : '<i class="fa-solid fa-paper-plane"></i> Enviar';
+        var sel=$('envPedModelo'), h='<option value="">— Mensagem padrão do pedido —</option>';
+        (ENV_PED.modelos[canal]||[]).forEach(function(m){ h+='<option value="'+m.id+'">'+AdSearch.esc(m.nome)+'</option>'; });
+        sel.innerHTML=h; sel.value='';
+        envPedAplicaModelo();
+        $('envPedRet').className='env-ped-ret'; $('envPedRet').textContent='';
+        AdModal.open('envPedidoModal');
+        setTimeout(function(){ $('envPedMsg').focus(); }, 50);
+    }
+    function enviarPedido(){
+        var $=function(i){return document.getElementById(i);}, btn=$('envPedBtn'), box=$('envPedRet'), wa=ENV_PED.canal==='whatsapp';
+        var fd=new FormData();
+        fd.append('acao', wa ? 'whatsPedido' : 'emailPedido'); fd.append('id','<?= (int)$dados['idMovimento'] ?>');
+        fd.append('mensagem',$('envPedMsg').value); fd.append('assunto',$('envPedAssunto').value);
+        fd.append('destino',$('envPedDestino').value);
+        if($('envPedPdf').checked) fd.append('anexarPdf','1');
+        var txt=btn.innerHTML; btn.disabled=true; btn.innerHTML='<i class="fa-solid fa-circle-notch fa-spin"></i> Enviando...';
+        box.className='env-ped-ret'; box.textContent='';
+        fetch(location.href,{method:'POST',body:fd,credentials:'same-origin'})
+            .then(function(r){ if(/\/Login/i.test(r.url)) throw new Error('Sua sessão expirou. Entre novamente no sistema.'); return r.json(); })
+            .then(function(r){
+                btn.disabled=false; btn.innerHTML=txt;
+                var ok=r.ok && !r.aviso;
+                box.className='env-ped-ret '+(ok?'ok':'err');
+                var msg=r.ok ? ('Enviado para '+r.destino+'. '+(r.aviso||'Acompanhe no CRM → Histórico de Envios.')) : r.erro;
+                box.innerHTML='<i class="fa-solid '+(ok?'fa-circle-check':'fa-circle-xmark')+'"></i> '+AdSearch.esc(msg)
+                    +(r.idLote?' <a href="CRM?aba=historico&lote='+r.idLote+'" target="_blank">Ver no histórico</a>':'');
+            })
+            .catch(function(e){ btn.disabled=false; btn.innerHTML=txt; box.className='env-ped-ret err'; box.textContent='Erro de comunicação: '+e.message; });
+    }
+</script>
+<?php endif; ?>
 
 </body>
 

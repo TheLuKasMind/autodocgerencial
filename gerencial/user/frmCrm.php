@@ -1057,7 +1057,8 @@ if ($filtroGrupo > 0 && !empty($listaGrupos)) {
                                         'read'=>['Lida','badge-success','fa-eye'],'failed'=>['Falhou','badge-danger','fa-xmark']][$it['Entrega'] ?? ''] ?? null; ?>
                             <td><?php if ($ent): ?><span class="badge <?= $ent[1] ?>" title="<?= !empty($it['DataEntrega']) ? date('d/m/Y H:i', strtotime($it['DataEntrega'])) : '' ?>"><i class="fa-solid <?= $ent[2] ?>"></i> <?= $ent[0] ?></span><?php else: ?><span class="muted">—</span><?php endif; ?></td>
                             <?php endif; ?>
-                            <td class="muted crm-small"><?= htmlspecialchars($it['Erro'] ?? ($it['Status']==='ENVIADO' ? ($L['Canal']==='whatsapp' ? 'Aceita pela Meta' . (!empty($it['MsgId']) ? '' : '') : 'Entregue ao servidor de e-mail') : '')) ?></td>
+                            <?php $det = $it['Erro'] ?? ($it['Status']==='ENVIADO' ? ($L['Canal']==='whatsapp' ? 'Aceita pela Meta' : 'Entregue ao servidor de e-mail') : ''); ?>
+                            <td class="muted crm-detalhe" title="<?= htmlspecialchars($det) ?>"><?= htmlspecialchars($det) ?></td>
                             <td class="muted crm-nowrap"><?= date('d/m/Y H:i:s', strtotime($it['DataEnvio'])) ?></td>
                         </tr>
                     <?php endforeach; endif; ?>
@@ -1826,6 +1827,16 @@ function pesquisarTemplate(alvo){
         }
     });
 }
+/* Sugere a variável de cada {{n}} pelo texto que vem antes ("Somos a {{1}}" = empresa que envia) */
+function sugereVarTemplate(t,i){
+    var c=t.corpo||'', rot=(t.nomesParams&&t.nomesParams[i-1])||String(i);
+    if(/empresa|loja|despachante/i.test(rot)) return '{{empresa}}';
+    if(/nome|cliente/i.test(rot)) return '{{primeiro_nome}}';
+    var p=c.indexOf('{{'+rot+'}}'); var antes=p>=0?c.slice(Math.max(0,p-40),p):'';
+    if(/(somos|aqui [ée]|equipe|atenciosamente|da empresa|do despachante)\s*(a|o|da|do)?\s*$/i.test(antes)) return '{{empresa}}';
+    if(/(ol[áa]|oi|prezad[oa]|bom dia|boa tarde|boa noite)[,!]?\s*$/i.test(antes)) return '{{primeiro_nome}}';
+    return '';
+}
 function aplicarTemplate(alvo, t, valores){
     waSel[alvo]=t;
     var nomeEl=document.getElementById(alvo==='envio'?'waTplNome':'waTplNomeModelo'); if(nomeEl) nomeEl.value=t.nome+' ('+t.idioma+')';
@@ -1833,7 +1844,7 @@ function aplicarTemplate(alvo, t, valores){
     var box=document.getElementById('waTplParams-'+alvo), html='';
     if(t.corpo) html+='<div class="crm-wa-corpo">'+AdSearch.esc(t.corpo).replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g,'<mark>{{$1}}</mark>').replace(/\n/g,'<br>')+'</div>';
     for(var i=1;i<=t.qtdParams;i++){
-        var v=(valores&&valores[i-1]!=null)?valores[i-1]:(i===1?'{{primeiro_nome}}':'');
+        var v=(valores&&valores[i-1]!=null)?valores[i-1]:sugereVarTemplate(t,i);
         var rot=(t.nomesParams&&t.nomesParams[i-1])||i;
         html+='<div class="crm-wa-param"><span>{{'+rot+'}}</span><input type="text" class="form-control" data-alvo="'+alvo+'" value="'+AdSearch.esc(v)+'" placeholder="Variável ou texto fixo" list="waVarsList" oninput="syncParams(\''+alvo+'\')"></div>';
     }
@@ -1961,6 +1972,9 @@ function inserirVarForm(v){
     el.value=el.value.substring(0,s)+v+el.value.substring(e);
     el.selectionStart=el.selectionEnd=s+v.length;el.focus();
 }
+
+/* Link direto para as configurações (ex.: vindo do pedido): CRM?config=whats|email */
+(function(){ var c=new URLSearchParams(location.search).get('config'); if(c==='whats'||c==='email'){ window.addEventListener('load',function(){ abrirConfig(c); }); } })();
 </script>
 </body>
 </html>

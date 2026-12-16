@@ -2609,6 +2609,7 @@ function crmProcessaLote($idEmpresa, $idLote, $limite = 15)
                 'responderPara' => $respPara,
                 'responderNome' => $empresa['Nome'] ?? '',
                 'textoPuro'     => $texto,
+                'anexos'        => $GLOBALS['CRM_ANEXOS_LOTE'][(int)$idLote] ?? [],   // ex.: PDF do pedido (pedidoEnviaEmail)
             ]);
             if ($r['ok']) {
                 $up->execute(['ENVIADO', null, date('Y-m-d H:i:s'), $it['id']]);
@@ -3925,5 +3926,177 @@ function comissaoPeriodo($idEmpresa, $ini, $fim, $idVendedor = 0)
             'semVendedor' => ['pedidos' => (int)($sem['pedidos'] ?? 0), 'total' => (float)($sem['total'] ?? 0)],
             'inicio' => $ini, 'fim' => $fim];
 }
+
+/* ══════════════ WhatsApp: envio de documento (PDF) ══════════════ */
+
+/** Sobe um arquivo para a Meta (/media) e devolve o id da mídia */
+function whatsSobeMidia($cfg, $bytes, $nomeArquivo, $mime = 'application/pdf')
+{
+    $token = $cfg['WhatsToken'] ?? '';
+    if ($token === '') return ['ok' => false, 'erro' => 'Token do WhatsApp não configurado', 'codigo' => 0];
+    $tmp = tempnam(sys_get_temp_dir(), 'wam');
+    file_put_contents($tmp, $bytes);
+    $ch = curl_init('https://graph.facebook.com/' . WHATS_GRAPH_VERSAO . '/' . $cfg['WhatsPhoneNumberId'] . '/media');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $token],
+        CURLOPT_POSTFIELDS     => ['messaging_product' => 'whatsapp', 'type' => $mime,
+                                   'file' => new CURLFile($tmp, $mime, $nomeArquivo)],
+    ]);
+    $resp = curl_exec($ch); $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $errC = curl_error($ch); curl_close($ch);
+    @unlink($tmp);
+    if ($resp === false) return ['ok' => false, 'erro' => 'Falha de conexão com a Meta: ' . $errC, 'codigo' => 0];
+    $d = json_decode($resp, true) ?: [];
+    if ($http >= 200 && $http < 300 && !empty($d['id'])) return ['ok' => true, 'id' => $d['id']];
+    $e = $d['error'] ?? []; $cod = (int)($e['code'] ?? 0);
+    return ['ok' => false, 'erro' => whatsTraduzErro($cod, $e['message'] ?? "HTTP $http"), 'codigo' => $cod];
+}
+
+/** Envia um documento (PDF) — mensagem livre: só dentro da janela de 24h da conversa */
+function whatsEnviaDocumento($cfg, $numero, $bytes, $nomeArquivo, $legenda = '')
+{
+    $num = whatsNormalizaNumero($numero);
+    if ($num === '') return ['ok' => false, 'erro' => 'Número de telefone inválido', 'codigo' => 131026];
+    $m = whatsSobeMidia($cfg, $bytes, $nomeArquivo);
+    if (!$m['ok']) return $m;
+    $doc = ['id' => $m['id'], 'filename' => $nomeArquivo];
+    if ($legenda !== '') $doc['caption'] = mb_substr($legenda, 0, 1024);
+    $r = whatsApi($cfg, 'POST', $cfg['WhatsPhoneNumberId'] . '/messages', [
+        'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $num,
+        'type' => 'document', 'document' => $doc,
+    ]);
+    return $r['ok'] ? ['ok' => true, 'msgId' => $r['dados']['messages'][0]['id'] ?? '', 'erro' => '']
+                    : ['ok' => false, 'erro' => $r['erro'], 'codigo' => $r['codigo']];
+}
+
+/* ══════════════ Pedido → WhatsApp (tela frmLancamento) ══════════════ */
+
+/** Variáveis do pedido para os modelos do CRM: {{pedido}}, {{data_pedido}}, {{total}}, {{itens}}, {{placa}}, {{veiculo}}, {{status_pedido}} */
+function pedidoVariaveis($idEmpresa, $idMov)
+{
+    $m = ExSqlNET("SELECT * FROM movimento WHERE id=? AND idEmpresa=?", null, [(int)$idMov, (int)$idEmpresa])[0] ?? null;
+    if (!$m) return null;
+    $itens = ExSqlNET("SELECT Descricao, Qtd, TotalItem FROM movimentoitem WHERE ControleMovimento=? AND idEmpresa=? ORDER BY id",
+                      null, [(int)$idMov, (int)$idEmpresa]);
+    $total = 0; $linhas = [];
+    foreach ($itens as $i) {
+        $total += (float)$i['TotalItem'];
+        $q = (float)$i['Qtd'];
+        $linhas[] = '• ' . trim($i['Descricao']) . ($q != 1 ? ' (x' . rtrim(rtrim(number_format($q, 2, ',', ''), '0'), ',') . ')' : '')
+                  . ' — R$ ' . number_format((float)$i['TotalItem'], 2, ',', '.');
+    }
+    $status = [0 => 'Em aberto', 1 => 'Pago', 2 => 'Orçamento', 3 => 'Débito', 4 => 'Débito pago'][(int)$m['Status']] ?? '';
+    $veic = trim(($m['ModeloVeiculo'] ?? '') . ' ' . ($m['CorVeiculo'] ?? ''));
+    return [
+        'movimento' => $m,
+        'mapa' => [
+            '{{pedido}}'        => (string)$m['id'],
+            '{{data_pedido}}'   => $m['Data'] ? date('d/m/Y', strtotime($m['Data'])) : '',
+            '{{total}}'         => 'R$ ' . number_format($total, 2, ',', '.'),
+            '{{itens}}'         => implode("\n", $linhas),
+            '{{placa}}'         => (string)($m['PlacaVeiculo'] ?? ''),
+            '{{veiculo}}'       => $veic,
+            '{{status_pedido}}' => $status,
+        ],
+    ];
+}
+
+/** Gera o PDF do pedido (o mesmo do botão "Gerar PDF") em memória: ['bytes','nome'] ou null */
+function pedidoPdfBytes($idMov)
+{
+    $GLOBALS['PEDIDO_PDF_RETORNAR'] = 1; $GLOBALS['PEDIDO_PDF_BYTES'] = null;
+    $bkp = $_GET['id'] ?? null; $_GET['id'] = (int)$idMov;
+    try { (function () { include __DIR__ . '/../user/frmLancamentoImprimir.php'; })(); }
+    finally { $_GET['id'] = $bkp; unset($GLOBALS['PEDIDO_PDF_RETORNAR']); }
+    if (empty($GLOBALS['PEDIDO_PDF_BYTES'])) return null;
+    return ['bytes' => $GLOBALS['PEDIDO_PDF_BYTES'], 'nome' => $GLOBALS['PEDIDO_PDF_NOME'] ?? ('Pedido_' . (int)$idMov . '.pdf')];
+}
+
+/**
+ * Envia o pedido por e-mail (mesmo fluxo do WhatsApp): registra no CRM e anexa o PDF do pedido.
+ */
+function pedidoEnviaEmail($idEmpresa, $idUser, $idMov, $assunto, $mensagem, $anexarPdf, $email = '')
+{
+    global $dbGeralNET;
+    $cfg = configEmpresa($idEmpresa);
+    if (!emailEmpresaConfigurado($cfg)) return ['ok' => false, 'erro' => 'O e-mail não está configurado. Configure em CRM → Configurações.'];
+    $pv = pedidoVariaveis($idEmpresa, $idMov);
+    if (!$pv) return ['ok' => false, 'erro' => 'Pedido não encontrado.'];
+    $idCli = (int)$pv['movimento']['Forcli'];
+    if (!$idCli) return ['ok' => false, 'erro' => 'O pedido não tem cliente.'];
+    $mensagem = trim(strtr((string)$mensagem, $pv['mapa']));
+    $assunto  = trim(strtr((string)$assunto, $pv['mapa'])) ?: ('Pedido nº ' . (int)$idMov . ' — {{empresa}}');
+    if ($mensagem === '') return ['ok' => false, 'erro' => 'Escreva a mensagem.'];
+    $email = trim((string)$email);
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'erro' => 'E-mail de destino inválido.'];
+
+    $r = crmCriaLote($idEmpresa, $idUser, [$idCli], ['canal' => 'email', 'assunto' => $assunto, 'mensagem' => $mensagem]);
+    if (!$r['ok']) return $r;
+    $idLote = (int)$r['idLote'];
+    if ($email !== '') {
+        $dbGeralNET->prepare("UPDATE crm_lote_itens SET Destino=?, Status='PENDENTE', Erro=NULL WHERE idLote=?")->execute([$email, $idLote]);
+        crmAtualizaTotaisLote($idLote);
+    }
+    $tmp = null; $aviso = '';
+    if ($anexarPdf) {
+        $pdf = pedidoPdfBytes($idMov);
+        if ($pdf) {
+            $tmp = tempnam(sys_get_temp_dir(), 'ped');
+            file_put_contents($tmp, $pdf['bytes']);
+            $GLOBALS['CRM_ANEXOS_LOTE'][$idLote] = [$tmp => $pdf['nome']];
+        } else $aviso = 'Não foi possível gerar o PDF; o e-mail foi sem anexo.';
+    }
+    try { crmProcessaLote($idEmpresa, $idLote, 1); }
+    finally { if ($tmp) @unlink($tmp); unset($GLOBALS['CRM_ANEXOS_LOTE'][$idLote]); }
+    $it = ExSqlNET("SELECT * FROM crm_lote_itens WHERE idLote=? LIMIT 1", null, [$idLote])[0] ?? [];
+    if (($it['Status'] ?? '') !== 'ENVIADO') return ['ok' => false, 'idLote' => $idLote, 'erro' => $it['Erro'] ?: 'Não foi possível enviar.'];
+    return ['ok' => true, 'idLote' => $idLote, 'destino' => $it['Destino'], 'aviso' => $aviso];
+}
+
+/**
+ * Envia o pedido por WhatsApp e registra no CRM (aparece no Histórico de Envios).
+ * Mensagem livre (texto + PDF): a Meta só entrega se o cliente falou com a empresa nas últimas 24h.
+ */
+function pedidoEnviaWhats($idEmpresa, $idUser, $idMov, $mensagem, $anexarPdf, $telefone = '')
+{
+    global $dbGeralNET;
+    $cfg = configEmpresa($idEmpresa);
+    if (!whatsEmpresaConfigurado($cfg)) return ['ok' => false, 'erro' => 'O WhatsApp não está configurado. Configure em CRM → Configurações.'];
+    $pv = pedidoVariaveis($idEmpresa, $idMov);
+    if (!$pv) return ['ok' => false, 'erro' => 'Pedido não encontrado.'];
+    $idCli = (int)$pv['movimento']['Forcli'];
+    if (!$idCli) return ['ok' => false, 'erro' => 'O pedido não tem cliente.'];
+    $mensagem = trim(strtr((string)$mensagem, $pv['mapa']));
+    if ($mensagem === '') return ['ok' => false, 'erro' => 'Escreva a mensagem.'];
+
+    $r = crmCriaLote($idEmpresa, $idUser, [$idCli], ['canal' => 'whatsapp', 'mensagem' => $mensagem]);
+    if (!$r['ok']) return $r;
+    $idLote = (int)$r['idLote'];
+    $dbGeralNET->prepare("UPDATE crm_lotes SET Assunto=? WHERE id=?")->execute(['Pedido nº ' . (int)$idMov, $idLote]);
+
+    $tel = whatsNormalizaNumero($telefone);
+    if ($tel !== '') {   // número digitado na tela (sobrepõe o do cadastro)
+        $dbGeralNET->prepare("UPDATE crm_lote_itens SET Destino=?, Status='PENDENTE', Erro=NULL WHERE idLote=?")->execute([$tel, $idLote]);
+        crmAtualizaTotaisLote($idLote);
+    }
+    $p = crmProcessaLote($idEmpresa, $idLote, 1);
+    $it = ExSqlNET("SELECT * FROM crm_lote_itens WHERE idLote=? LIMIT 1", null, [$idLote])[0] ?? [];
+    if (($it['Status'] ?? '') !== 'ENVIADO') {
+        return ['ok' => false, 'idLote' => $idLote, 'semCredito' => !empty($p['semCredito']),
+                'erro' => !empty($p['semCredito']) ? 'Créditos de WhatsApp insuficientes. Recarregue no CRM → Créditos.'
+                                                    : ($it['Erro'] ?: 'Não foi possível enviar.')];
+    }
+    $aviso = '';
+    if ($anexarPdf) {
+        $pdf = pedidoPdfBytes($idMov);
+        $d = $pdf ? whatsEnviaDocumento($cfg, $it['Destino'], $pdf['bytes'], $pdf['nome']) : ['ok' => false, 'erro' => 'Não foi possível gerar o PDF do pedido.'];
+        if (!$d['ok']) {
+            $aviso = 'A mensagem foi enviada, mas o PDF não: ' . $d['erro'];
+            $dbGeralNET->prepare("UPDATE crm_lote_itens SET Erro=? WHERE id=?")->execute([mb_substr('PDF não enviado: ' . $d['erro'], 0, 480), $it['id']]);
+        }
+    }
+    return ['ok' => true, 'idLote' => $idLote, 'destino' => $it['Destino'], 'aviso' => $aviso];
+}
+
 
 ?>

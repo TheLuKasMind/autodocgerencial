@@ -169,6 +169,8 @@
 .crm-hist-msg p{font-size:13px;color:var(--text);max-height:120px;overflow:auto;margin:0;}
 .crm-hist-table{border:0;border-top:1px solid var(--border);border-radius:0;box-shadow:none;}
 .crm-hist-table .badge i{font-size:10px;}
+/* Detalhe do log: quebra a linha e mostra o texto inteiro (erros da Meta são longos) */
+.crm-detalhe{font-size:12px;white-space:normal;overflow-wrap:anywhere;min-width:220px;max-width:460px;line-height:1.4;}
 @media(max-width:1100px){.crm-hist-layout{grid-template-columns:1fr;}.crm-hist-kpis{grid-template-columns:repeat(3,1fr);}}
 
 /* ── Modal de progresso ── */

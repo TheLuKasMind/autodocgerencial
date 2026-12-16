@@ -18,7 +18,7 @@ if (!isset($_SESSION['usuario_id'])) {
 $id = $_GET['id'] ?? 0;
 
 if (!$id) {
-    die("ID inválido");
+    if (!empty($GLOBALS['PEDIDO_PDF_RETORNAR'])) return; die("ID inválido");
 }
 
 /* ================= BUSCAR MOVIMENTO ================= */
@@ -43,7 +43,7 @@ $dados = ExSqlNET(
 $dados = $dados[0] ?? null;
 
 if (!$dados) {
-    die("Registro não encontrado");
+    if (!empty($GLOBALS['PEDIDO_PDF_RETORNAR'])) return; die("Registro não encontrado");
 }
 
 /* ================= BUSCAR ITENS ================= */
@@ -167,6 +167,13 @@ $pdf->Cell(0, 5, adPdfTxt('Obrigado pela preferência!'), 0, 1, 'C');
 /* ================= SAÍDA ================= */
 
 ob_end_clean();
+
+/* Modo "retornar": usado pelo envio por WhatsApp (pedidoPdfBytes) — devolve o PDF em memória */
+if (!empty($GLOBALS['PEDIDO_PDF_RETORNAR'])) {
+    $GLOBALS['PEDIDO_PDF_BYTES'] = $pdf->Output('S');
+    $GLOBALS['PEDIDO_PDF_NOME']  = (($dados['Status'] == 2) ? 'Orcamento' : 'Pedido') . '_' . $dados['idMovimento'] . '.pdf';
+    return;
+}
 
 $pdf->Output('I', 'pedido.pdf');
 
