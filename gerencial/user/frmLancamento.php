@@ -1579,9 +1579,9 @@ function pesquisarVendedor() {
     .btn.btn-whats:disabled, .btn.btn-email-ped:disabled { opacity:.55; cursor:not-allowed; box-shadow:none; animation:none; }
     .btn-whats-destaque { padding-top:12px; padding-bottom:12px; font-size:15px; animation: waPulse 2.4s ease-out 3; }
     @keyframes waPulse { 0%{box-shadow:0 0 0 0 rgba(37,211,102,.55);} 70%{box-shadow:0 0 0 12px rgba(37,211,102,0);} 100%{box-shadow:0 0 0 0 rgba(37,211,102,0);} }
-    .btn.btn-email-ped { background:var(--card,#fff); border:1px solid var(--border); color:var(--text,inherit); }
+    .btn.btn-email-ped { background:var(--surface); border:1px solid var(--border); color:var(--text); }
     .btn.btn-email-ped i { color:var(--accent); }
-    .btn.btn-email-ped:hover { border-color:var(--accent); }
+    .btn.btn-email-ped:hover { border-color:var(--accent); background:var(--primary-soft); color:var(--text); }
     #envPedidoModal .modal-icon.wa, #envPedCfgModal .modal-icon.wa { background:#25D366; color:#fff; }
     .env-ped-grid { display:grid; grid-template-columns:1fr 240px; gap:12px; }
     .env-ped-check { display:flex; align-items:center; gap:8px; margin-top:12px; font-weight:600; cursor:pointer; }
