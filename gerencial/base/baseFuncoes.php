@@ -2580,7 +2580,17 @@ function crmProcessaLote($idEmpresa, $idLote, $limite = 15)
                     $params = array_map(fn($p) => crmAplicaVariaveis($p, $cli, $empresa), $waParams);
                     $r = whatsEnviaTemplate($cfgEmp, $it['Destino'], $lote['WhatsTemplate'], $lote['WhatsIdioma'] ?: 'pt_BR', $params);
                 } else {
-                    $r = whatsEnviaTexto($cfgEmp, $it['Destino'], crmAplicaVariaveis($lote['Mensagem'], $cli, $empresa));
+                    // Texto livre: se a conversa (janela de 24h) não está aberta, pede confirmação ao cliente
+                    // com o template de convite e entrega a mensagem quando ele responder (webhook).
+                    $r = whatsJanelaAberta($idEmpresa, $it['Destino'])
+                        ? whatsEnviaTexto($cfgEmp, $it['Destino'], crmAplicaVariaveis($lote['Mensagem'], $cli, $empresa))
+                        : ['ok' => false, 'codigo' => 131047, 'erro' => 'Fora da janela de 24h'];
+                    if (!$r['ok'] && (int)($r['codigo'] ?? 0) === 131047) {
+                        $c = crmWhatsPedeConfirmacao($idEmpresa, $cfgEmp, $empresa, $it, $idLote);
+                        if ($c['semCredito'] ?? false) { $semCredito = true; break; }
+                        if ($c['ok']) { usleep(60000); continue; }
+                        $r = ['ok' => false, 'erro' => $c['erro'], 'codigo' => $c['codigo'] ?? 0];
+                    }
                 }
                 if ($r['ok']) {
                     $upWa->execute(['ENVIADO', null, date('Y-m-d H:i:s'), $r['msgId'], 'sent', $it['id']]);
@@ -2637,7 +2647,7 @@ function crmProcessaLote($idEmpresa, $idLote, $limite = 15)
 function crmAtualizaTotaisLote($idLote)
 {
     global $dbGeralNET;
-    $c = ['ENVIADO' => 0, 'FALHA' => 0, 'INVALIDO' => 0, 'SEM_CONTATO' => 0, 'PENDENTE' => 0, 'PENDENTE_API' => 0];
+    $c = ['ENVIADO' => 0, 'FALHA' => 0, 'INVALIDO' => 0, 'SEM_CONTATO' => 0, 'PENDENTE' => 0, 'PENDENTE_API' => 0, 'AGUARDANDO' => 0];
     foreach (ExSqlNET("SELECT Status, COUNT(*) n FROM crm_lote_itens WHERE idLote=? GROUP BY Status", null, [(int)$idLote]) as $r) {
         $c[$r['Status']] = (int)$r['n'];
     }
@@ -2648,6 +2658,7 @@ function crmAtualizaTotaisLote($idLote)
     return [
         'total' => $total, 'enviados' => $c['ENVIADO'], 'falhas' => $c['FALHA'], 'invalidos' => $c['INVALIDO'],
         'semContato' => $c['SEM_CONTATO'], 'pendenteApi' => $c['PENDENTE_API'], 'restantes' => $c['PENDENTE'],
+        'aguardando' => $c['AGUARDANDO'],
     ];
 }
 
@@ -2830,7 +2841,15 @@ function whatsMigracao()
     dbAddColunaSeFaltar('config_empresa', 'WhatsTestadoEm', "datetime DEFAULT NULL");
     dbAddColunaSeFaltar('config_empresa', 'WhatsNomeVerificado', "varchar(200) DEFAULT NULL");
     dbAddColunaSeFaltar('config_empresa', 'WhatsAppSecret', "text");
+    dbAddColunaSeFaltar('config_empresa', 'WhatsTemplateConfirmacao', "varchar(200) DEFAULT NULL");  // template usado para abrir a conversa
+    dbAddColunaSeFaltar('crm_lote_itens', 'Pendente', "text");             // JSON do que falta entregar (ex.: PDF) quando o cliente responder
     global $dbGeralNET;
+    $dbGeralNET->exec("CREATE TABLE IF NOT EXISTS crm_whats_janela (
+        idEmpresa INT NOT NULL,
+        Numero VARCHAR(30) NOT NULL,
+        UltimaRecebida DATETIME NOT NULL,
+        PRIMARY KEY (idEmpresa, Numero)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     try { $dbGeralNET->exec("CREATE INDEX idx_msgid ON crm_lote_itens (MsgId)"); } catch (\Throwable $e) {}
     $feito = true;
 }
@@ -3082,6 +3101,18 @@ function whatsProcessaWebhook(array $payload)
     $ordem = ['sent' => 1, 'delivered' => 2, 'read' => 3, 'failed' => 4];
     foreach ($payload['entry'] ?? [] as $entry) {
         foreach ($entry['changes'] ?? [] as $ch) {
+            // Mensagens RECEBIDAS: abrem a janela de 24h e liberam o que estava aguardando confirmação
+            if (!empty($ch['value']['messages'])) {
+                $pid = $ch['value']['metadata']['phone_number_id'] ?? '';
+                $emp = $pid !== '' ? (ExSqlNET("SELECT idEmpresa FROM config_empresa WHERE WhatsPhoneNumberId=? LIMIT 1", null, [$pid])[0]['idEmpresa'] ?? 0) : 0;
+                foreach ($ch['value']['messages'] as $m) {
+                    $de = whatsNormalizaNumero($m['from'] ?? '');
+                    if (!$emp || $de === '') continue;
+                    $dbGeralNET->prepare("INSERT INTO crm_whats_janela (idEmpresa, Numero, UltimaRecebida) VALUES (?,?,NOW())
+                                          ON DUPLICATE KEY UPDATE UltimaRecebida=NOW()")->execute([(int)$emp, $de]);
+                    $atualizados += crmWhatsEntregaPendentes((int)$emp, $de);
+                }
+            }
             foreach ($ch['value']['statuses'] ?? [] as $st) {
                 $id = $st['id'] ?? ''; $status = $st['status'] ?? '';
                 if ($id === '' || !isset($ordem[$status])) continue;
@@ -3116,6 +3147,90 @@ function whatsProcessaWebhook(array $payload)
 //  créditos (R$) via PIX Asaas e cada mensagem enviada debita
 //  custoMeta × (1 + margem%). Preços ficam na tabela global `config`.
 //=====================================================================
+
+/** A conversa com o número está aberta (cliente mandou mensagem nas últimas 24h)? */
+function whatsJanelaAberta($idEmpresa, $numero)
+{
+    whatsMigracao();
+    $num = whatsNormalizaNumero($numero);
+    if ($num === '') return false;
+    return (bool)(ExSqlNET("SELECT 1 FROM crm_whats_janela WHERE idEmpresa=? AND Numero=? AND UltimaRecebida > NOW() - INTERVAL 23 HOUR",
+                           null, [(int)$idEmpresa, $num])[0] ?? null);
+}
+
+/** Template usado para pedir a confirmação do cliente (abre a conversa). Padrão: convite_atualizacoes */
+function whatsTemplateConfirmacao($cfg)
+{
+    $pref = array_filter([trim($cfg['WhatsTemplateConfirmacao'] ?? ''), 'convite_atualizacoes', 'aviso_atendimento']);
+    foreach ($pref as $nome) {
+        $t = whatsInfoTemplate($cfg, $nome, 'pt_BR');
+        if ($t) return $t;
+    }
+    return null;
+}
+
+/**
+ * Texto livre fora da janela de 24h: envia o template de confirmação (com o nome da empresa)
+ * e deixa o item AGUARDANDO. Quando o cliente responder, crmWhatsEntregaPendentes() entrega a mensagem.
+ */
+function crmWhatsPedeConfirmacao($idEmpresa, $cfg, $empresa, $item, $idLote, array $pendente = [])
+{
+    global $dbGeralNET;
+    $tpl = whatsTemplateConfirmacao($cfg);
+    if (!$tpl) return ['ok' => false, 'codigo' => 131047,
+                       'erro' => 'O cliente não falou com você nas últimas 24h e não há template de confirmação aprovado (ex.: convite_atualizacoes).'];
+    $preco = crmPrecoMensagem($tpl['categoria'] ?? 'MARKETING');
+    if ($preco > 0 && crmSaldoCreditos($idEmpresa) + 0.0001 < $preco) return ['ok' => false, 'semCredito' => true, 'erro' => 'Créditos insuficientes'];
+    $nomeEmp = trim(($cfg['WhatsNomeVerificado'] ?? '') ?: ($empresa['Nome'] ?? '')) ?: 'nossa empresa';
+    $nomeEmp = trim($empresa['Nome'] ?? '') ?: $nomeEmp;
+    $params = (int)($tpl['qtdParams'] ?? 0) > 0 ? [$nomeEmp] : [];
+    $r = whatsEnviaTemplate($cfg, $item['Destino'], $tpl['nome'], $tpl['idioma'] ?: 'pt_BR', $params);
+    if (!$r['ok']) return $r;
+    $dbGeralNET->prepare("UPDATE crm_lote_itens SET Status='AGUARDANDO', Erro=?, DataEnvio=?, MsgId=?, Entrega='sent', Pendente=? WHERE id=?")
+        ->execute(['Aguardando o cliente responder a confirmação — a mensagem será entregue automaticamente',
+                   date('Y-m-d H:i:s'), $r['msgId'], $pendente ? json_encode($pendente, JSON_UNESCAPED_UNICODE) : null, (int)$item['id']]);
+    crmDebitaMensagem($idEmpresa, $idLote, $item['id'], $preco);
+    return ['ok' => true, 'aguardando' => true];
+}
+
+/** O cliente respondeu: entrega as mensagens (e PDFs) que estavam AGUARDANDO para esse número */
+function crmWhatsEntregaPendentes($idEmpresa, $numero)
+{
+    global $dbGeralNET;
+    $itens = ExSqlNET("SELECT i.*, l.Mensagem FROM crm_lote_itens i JOIN crm_lotes l ON l.id = i.idLote
+                       WHERE i.idEmpresa=? AND i.Destino=? AND i.Status='AGUARDANDO' AND i.DataEnvio > NOW() - INTERVAL 30 DAY
+                       ORDER BY i.id", null, [(int)$idEmpresa, $numero]);
+    if (!$itens) return 0;
+    $cfg = configEmpresa($idEmpresa);
+    $empresa = ExSqlNET("SELECT id, Nome, Email, Telefone FROM empresa WHERE id=?", null, [(int)$idEmpresa])[0] ?? ['Nome' => 'AutoDoc'];
+    $clientes = crmDadosClientes($idEmpresa, array_map(fn($i) => (int)$i['idForcli'], $itens));
+    $n = 0;
+    foreach ($itens as $it) {
+        // trava o item (evita envio duplicado se a Meta reenviar o webhook)
+        $tr = $dbGeralNET->prepare("UPDATE crm_lote_itens SET Status='ENVIANDO' WHERE id=? AND Status='AGUARDANDO'");
+        $tr->execute([(int)$it['id']]);
+        if ($tr->rowCount() !== 1) continue;
+        $cli = $clientes[(int)$it['idForcli']] ?? ['Nome' => $it['NomeCliente']];
+        $r = whatsEnviaTexto($cfg, $numero, crmAplicaVariaveis($it['Mensagem'], $cli, $empresa));
+        if ($r['ok']) {
+            $erro = null;
+            $pend = json_decode($it['Pendente'] ?? '', true) ?: [];
+            if (!empty($pend['pdf']) && is_file($pend['pdf'])) {
+                $d = whatsEnviaDocumento($cfg, $numero, file_get_contents($pend['pdf']), $pend['nomePdf'] ?? 'Pedido.pdf');
+                if (!$d['ok']) $erro = mb_substr('PDF não enviado: ' . $d['erro'], 0, 480);
+                @unlink($pend['pdf']);
+            }
+            $dbGeralNET->prepare("UPDATE crm_lote_itens SET Status='ENVIADO', Erro=?, DataEnvio=?, MsgId=?, Entrega='sent', Pendente=NULL WHERE id=?")
+                ->execute([$erro, date('Y-m-d H:i:s'), $r['msgId'], (int)$it['id']]);
+        } else {
+            $dbGeralNET->prepare("UPDATE crm_lote_itens SET Status='FALHA', Erro=?, DataEnvio=? WHERE id=?")
+                ->execute([mb_substr($r['erro'], 0, 480), date('Y-m-d H:i:s'), (int)$it['id']]);
+        }
+        crmAtualizaTotaisLote($it['idLote']);
+        $n++;
+    }
+    return $n;
+}
 
 /** Tabelas/colunas dos créditos (idempotente) */
 function crmCreditosMigracao()
@@ -4081,6 +4196,21 @@ function pedidoEnviaWhats($idEmpresa, $idUser, $idMov, $mensagem, $anexarPdf, $t
     }
     $p = crmProcessaLote($idEmpresa, $idLote, 1);
     $it = ExSqlNET("SELECT * FROM crm_lote_itens WHERE idLote=? LIMIT 1", null, [$idLote])[0] ?? [];
+    if (($it['Status'] ?? '') === 'AGUARDANDO') {
+        // cliente fora da janela de 24h: foi enviado o pedido de confirmação; o PDF fica guardado até ele responder
+        if ($anexarPdf && ($pdf = pedidoPdfBytes($idMov))) {
+            $dir = __DIR__ . '/../logs/whats_pendentes';
+            if (!is_dir($dir)) @mkdir($dir, 0755, true);
+            $arq = $dir . '/item_' . (int)$it['id'] . '_' . bin2hex(random_bytes(6)) . '.pdf';
+            if (@file_put_contents($arq, $pdf['bytes']) !== false) {
+                $dbGeralNET->prepare("UPDATE crm_lote_itens SET Pendente=? WHERE id=?")
+                    ->execute([json_encode(['pdf' => $arq, 'nomePdf' => $pdf['nome']], JSON_UNESCAPED_UNICODE), $it['id']]);
+            }
+        }
+        return ['ok' => true, 'idLote' => $idLote, 'destino' => $it['Destino'], 'aguardando' => true,
+                'aviso' => 'O cliente ainda não tinha conversa aberta com você. Enviamos uma mensagem pedindo confirmação; '
+                         . 'assim que ele responder, o pedido' . ($anexarPdf ? ' e o PDF serão entregues' : ' será entregue') . ' automaticamente.'];
+    }
     if (($it['Status'] ?? '') !== 'ENVIADO') {
         return ['ok' => false, 'idLote' => $idLote, 'semCredito' => !empty($p['semCredito']),
                 'erro' => !empty($p['semCredito']) ? 'Créditos de WhatsApp insuficientes. Recarregue no CRM → Créditos.'

@@ -302,7 +302,7 @@ if ($loteSel > 0) {
         $sqlIt = "SELECT * FROM crm_lote_itens WHERE idLote=? AND idEmpresa=?";
         $parIt = [$loteSel, $idEmpresa];
         if ($histStatus !== '') { $sqlIt .= " AND Status=?"; $parIt[] = $histStatus; }
-        $loteItens = ExSqlNET($sqlIt . " ORDER BY FIELD(Status,'FALHA','INVALIDO','SEM_CONTATO','PENDENTE_API','PENDENTE','ENVIADO'), NomeCliente", null, $parIt);
+        $loteItens = ExSqlNET($sqlIt . " ORDER BY FIELD(Status,'FALHA','INVALIDO','SEM_CONTATO','PENDENTE_API','PENDENTE','AGUARDANDO','ENVIADO'), NomeCliente", null, $parIt);
     }
 }
 $statusInfo = [
@@ -312,6 +312,8 @@ $statusInfo = [
     'SEM_CONTATO'  => ['Sem contato',      'badge-muted',   'fa-user-slash'],
     'PENDENTE'     => ['Na fila',          'badge-accent',  'fa-clock'],
     'PENDENTE_API' => ['WhatsApp pendente','badge-muted',   'fa-plug-circle-xmark'],
+    'AGUARDANDO'   => ['Aguardando cliente','badge-accent', 'fa-hourglass-half'],
+    'ENVIANDO'     => ['Enviando',         'badge-accent',  'fa-paper-plane'],
 ];
 
 /* ══════════════════════════════════════════════════════
@@ -725,7 +727,7 @@ if ($filtroGrupo > 0 && !empty($listaGrupos)) {
                     <div class="crm-wa-box" id="campoWaTemplate">
                         <div class="crm-wa-head">
                             <i class="fa-brands fa-whatsapp"></i>
-                            <div><b>Template aprovado pela Meta</b><span>Obrigatório para iniciar conversa com o cliente</span></div>
+                            <div><b>Template aprovado pela Meta</b><span>Opcional — sem template, sua mensagem vai como texto</span></div>
                         </div>
                         <div class="ad-lookup">
                             <input type="text" id="waTplNome" readonly placeholder="Clique para escolher um template aprovado..." onclick="pesquisarTemplate('envio')">
@@ -733,10 +735,13 @@ if ($filtroGrupo > 0 && !empty($listaGrupos)) {
                             <button type="button" class="ad-lookup-search" title="Pesquisar" onclick="pesquisarTemplate('envio')"><i class="fa-solid fa-magnifying-glass"></i></button>
                         </div>
                         <div id="waTplParams-envio" class="crm-wa-params"></div>
-                        <label class="form-check crm-wa-livre">
-                            <input type="checkbox" id="waTextoLivre" onchange="toggleTextoLivre()">
-                            <span>Enviar texto livre (sem template) — só entrega para quem falou com você nas últimas 24h</span>
-                        </label>
+                        <input type="checkbox" id="waTextoLivre" hidden>
+                        <div class="crm-wa-livre" style="font-size:12.5px;color:var(--text-muted);line-height:1.45;">
+                            <i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent);"></i>
+                            Sem template, é só escrever: se o cliente não falou com você nas últimas 24h, o sistema envia
+                            antes um pedido de confirmação com o nome da sua empresa e entrega a sua mensagem
+                            <b>automaticamente</b> quando ele responder.
+                        </div>
                     </div>
                     <div class="form-group" id="campoAssunto" style="display:none;">
                         <label class="form-label">Assunto</label>
@@ -1555,8 +1560,7 @@ var CRM_CRED = { saldo: <?= json_encode($saldoCred) ?>, precos: <?= json_encode(
 function brl(v){ return 'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function precoAtual(){
     if(canalAtual!=='whatsapp') return null;
-    if(document.getElementById('waTextoLivre').checked) return 0;
-    if(!waSel.envio) return null;
+    if(!waSel.envio) return 0;
     return CRM_CRED.precos[waSel.envio.categoria] != null ? CRM_CRED.precos[waSel.envio.categoria] : CRM_CRED.precos.MARKETING;
 }
 function qtdComWhats(){ var q=0; document.querySelectorAll('.chk:checked').forEach(function(c){ var tr=c.closest('tr'); if(tr && tr.querySelector('.crm-ok.wa')) q++; }); return q; }
@@ -1700,11 +1704,10 @@ function confirmar(){
     var chks=document.querySelectorAll('.chk:checked'), n=chks.length;
     if(n===0){crmAviso('Nenhum contato','Selecione ao menos um contato.');return;}
     var msg=document.getElementById('txtMsg').value.trim();
-    if(!msg && !(canalAtual==='whatsapp' && waSel.envio && !document.getElementById('waTextoLivre').checked)){crmAviso('Mensagem vazia','Digite a mensagem ou escolha um modelo.');return;}
+    if(!msg && !(canalAtual==='whatsapp' && waSel.envio)){crmAviso('Mensagem vazia','Digite a mensagem ou escolha um modelo.');return;}
     if(canalAtual==='email' && !CRM_CFG.email){ avisoNaoConfigurado('email'); return; }
     if(canalAtual==='whatsapp' && !CRM_CFG.whats){ avisoNaoConfigurado('whatsapp'); return; }
-    var waLivre = canalAtual==='whatsapp' && document.getElementById('waTextoLivre').checked;
-    if(canalAtual==='whatsapp' && !waLivre && !waSel.envio){ crmAviso('Escolha um template','Para iniciar conversa no WhatsApp a Meta exige um template aprovado. Escolha um template ou marque a opção de texto livre.'); return; }
+    var waLivre = canalAtual==='whatsapp' && !waSel.envio;
     if(canalAtual==='whatsapp' && waSel.envio && paramsEnvio().some(function(v){return !v.trim();})){ crmAviso('Variáveis do template','Preencha todas as variáveis do template.'); return; }
     var assunto=document.getElementById('txtAssunto').value.trim();
     if(canalAtual==='email' && !assunto){crmAviso('Assunto vazio','Informe o assunto do e-mail.');return;}
@@ -1717,23 +1720,23 @@ function confirmar(){
     if(canalAtual==='whatsapp'){
         var pu=precoAtual(), qw=qtdComWhats(), ct=(pu||0)*qw;
         if(pu && ct > CRM_CRED.saldo + 0.0001){ semCreditoAviso(ct, CRM_CRED.saldo); return; }
-        det.push(['Créditos a gastar', pu ? brl(ct)+' ('+qw+' × '+brl(pu)+')' : 'Grátis (janela 24h)']);
+        det.push(['Créditos a gastar', pu ? brl(ct)+' ('+qw+' × '+brl(pu)+')' : 'Grátis p/ quem falou com você em 24h; demais: '+brl(CRM_CRED.precos.MARKETING||0)+' pela confirmação']);
         det.push(['Saldo após o envio', brl(CRM_CRED.saldo - ct)]);
     }
     AdConfirm.open({
         variant:'accent', icon:'fa-paper-plane',
         title:'Confirmar disparo?',
         message: canalAtual==='email' ? 'Os e-mails serão enviados agora, um por cliente, e o resultado ficará no Histórico.'
-               : (waSel.envio && !document.getElementById('waTextoLivre').checked
+               : (waSel.envio
                     ? 'Será enviado o template "'+waSel.envio.nome+'" pela API oficial da Meta. Cada mensagem é cobrada pela Meta.'
-                    : 'Texto livre: só será entregue a quem falou com você nas últimas 24h.'),
+                    : 'Quem falou com você nas últimas 24h recebe na hora. Os demais recebem um pedido de confirmação e a sua mensagem é entregue automaticamente quando responderem.'),
         details:det, confirmText:'Enviar agora',
         onConfirm:function(){
             var fd=new FormData();
             fd.append('acao','criarLote'); fd.append('canal',canalAtual);
             fd.append('mensagem',msg); fd.append('assunto',assunto);
             fd.append('idModelo',document.getElementById('iModelo').value||'0');
-            if(canalAtual==='whatsapp' && waSel.envio && !document.getElementById('waTextoLivre').checked){
+            if(canalAtual==='whatsapp' && waSel.envio){
                 fd.append('whatsTemplate',waSel.envio.nome); fd.append('whatsIdioma',waSel.envio.idioma);
                 fd.append('whatsParams',JSON.stringify(paramsEnvio()));
             }
@@ -1918,6 +1921,11 @@ var crmProgresso={
     },
     fim:function(r){
         document.getElementById('crmProgTit').textContent=this.cancelado?'Envio pausado':'Disparo concluído';
+        if(r && r.aguardando>0){
+            document.getElementById('crmProgEnv').textContent=(r.enviados||0)+r.aguardando;
+            document.getElementById('crmProgTxt').innerHTML='<i class="fa-solid fa-hourglass-half" style="color:var(--accent)"></i> '
+                + r.aguardando+' cliente(s) não falavam com você há mais de 24h: enviamos um pedido de confirmação e a sua mensagem será entregue automaticamente assim que responderem.';
+        }
         document.getElementById('crmProgParar').style.display='none';
         document.getElementById('crmProgVer').style.display='';
         if(r && r.semCredito) this.erro('Seus créditos acabaram durante o envio. Recarregue na aba Créditos e use "Continuar envio" no Histórico.');
